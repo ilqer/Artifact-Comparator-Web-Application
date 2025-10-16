@@ -104,7 +104,6 @@ const Register = () => {
             <select name="role" value={formData.role} onChange={handleChange}>
               <option value="PARTICIPANT">Participant</option>
               <option value="RESEARCHER">Researcher</option>
-              <option value="ADMIN">Admin</option>
               <option value="REVIEWER">Reviewer</option>
             </select>
           </div>

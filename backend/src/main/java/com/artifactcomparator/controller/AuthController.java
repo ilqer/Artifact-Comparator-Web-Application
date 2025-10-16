@@ -45,7 +45,18 @@ public class AuthController {
             user.setEmail(request.getEmail());
             user.setPassword(request.getPassword());
             user.setFullName(request.getFullName());
-            user.setRole(request.getRole() != null ? request.getRole() : User.Role.PARTICIPANT);
+            // Only allow specific roles during registration
+            User.Role allowedRole = User.Role.PARTICIPANT; // Default
+
+            if (request.getRole() != null) {
+                if (request.getRole() == User.Role.PARTICIPANT || 
+                    request.getRole() == User.Role.RESEARCHER || 
+                    request.getRole() == User.Role.REVIEWER) {
+                    allowedRole = request.getRole();
+                }
+            }
+
+            user.setRole(allowedRole);
             
             User createdUser = userService.createUser(user);
             UserDTO userDTO = UserDTO.fromEntity(createdUser);

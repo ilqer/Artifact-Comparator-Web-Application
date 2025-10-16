@@ -276,7 +276,6 @@ export default function SignUp(props) {
               >
                 <MenuItem value="PARTICIPANT">Participant</MenuItem>
                 <MenuItem value="RESEARCHER">Researcher</MenuItem>
-                <MenuItem value="ADMIN">Admin</MenuItem>
                 <MenuItem value="REVIEWER">Reviewer</MenuItem>
               </Select>
             </FormControl>
