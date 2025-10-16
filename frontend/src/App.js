@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import './styles/App.css';
 import SignIn from './pages/SignIn';
+import SignUp from './pages/SignUp';
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -63,6 +64,14 @@ function App() {
               element={
                 <PublicRoute>
                   <SignIn />
+                </PublicRoute>
+              }
+            />
+            <Route
+              path="/registerr"
+              element={
+                <PublicRoute>
+                  <SignUp />
                 </PublicRoute>
               }
             />
