@@ -1,0 +1,11 @@
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/security/JwtUtil.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/security/JwtAuthenticationFilter.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/dto/UserDTO.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/security/CustomUserDetailsService.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/service/UserService.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/config/SecurityConfig.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/ArtifactComparatorApplication.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/controller/UserController.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/controller/AuthController.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/repository/UserRepository.java
+/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/model/User.java
