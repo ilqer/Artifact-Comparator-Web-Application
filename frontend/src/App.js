@@ -5,6 +5,7 @@ import Register from './pages/Register';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import './styles/App.css';
+import SignIn from './pages/SignIn';
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -32,7 +33,7 @@ function App() {
       <Router>
         <div className="app">
           <Routes>
-            <Route path="/" element={<Navigate to="/login" />} />
+            <Route path="/" element={<Navigate to="/loginn" />} />
             <Route
               path="/register"
               element={
@@ -55,6 +56,14 @@ function App() {
                 <PrivateRoute>
                   <Dashboard />
                 </PrivateRoute>
+              }
+            />
+            <Route
+              path="/loginn"
+              element={
+                <PublicRoute>
+                  <SignIn />
+                </PublicRoute>
               }
             />
           </Routes>
