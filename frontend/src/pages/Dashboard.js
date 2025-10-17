@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { userService } from '../services/api';
@@ -7,23 +7,56 @@ import '../styles/Dashboard.css';
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout, updateUserData } = useAuth();
+
   const [isEditing, setIsEditing] = useState(false);
+
+  // Profil alanları
   const [formData, setFormData] = useState({
     email: user?.email || '',
     fullName: user?.fullName || '',
     currentPassword: '',
     newPassword: '',
   });
+
+  // Şifre değişimi aç/kapa + doğrulama
+  const [showPwdSection, setShowPwdSection] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // current password input’una erişmek için ref
+  const currentPwdInputRef = useRef(null);
+  // new password input’una erişmek için ref
+  const newPwdInputRef = useRef(null);
+  // alan temizleme yardımcıları
+  const clearCurrentPassword = (focus = true) => {
+    setFormData((prev) => ({ ...prev, currentPassword: '' }));
+    if (focus) setTimeout(() => currentPwdInputRef.current?.focus(), 0);
+  };
+
+  const clearNewPasswords = (focus = true) => {
+    setFormData((prev) => ({ ...prev, newPassword: '' }));
+    setConfirmPassword('');
+    if (focus) setTimeout(() => newPwdInputRef.current?.focus(), 0);
+  };
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
+    setFormData((prev) => ({
+      ...prev,
       [e.target.name]: e.target.value,
-    });
+    }));
+  };
+
+  const resetPasswordPart = () => {
+    setShowPwdSection(false);
+    setConfirmPassword('');
+    setFormData((prev) => ({
+      ...prev,
+      currentPassword: '',
+      newPassword: '',
+    }));
   };
 
   const handleUpdate = async (e) => {
@@ -38,30 +71,74 @@ const Dashboard = () => {
         fullName: formData.fullName,
       };
 
-      if (formData.newPassword) {
+      // Şifre bölümü açıksa validasyon + payload'a ekleme
+      if (showPwdSection) {
         if (!formData.currentPassword) {
-          setError('Current password is required to change password');
+          setError('Current password is required.');
           setLoading(false);
           return;
         }
+        if (!formData.newPassword) {
+          setError('New password is required.');
+          setLoading(false);
+          return;
+        }
+        if (formData.newPassword.length < 6) {
+          setError('New password must be at least 6 characters.');
+          setLoading(false);
+          return;
+        }
+        if (formData.newPassword !== confirmPassword) {
+          setError('New passwords do not match.');
+          clearNewPasswords(true); 
+          setLoading(false);
+          return;
+        }
+
         updateData.currentPassword = formData.currentPassword;
         updateData.newPassword = formData.newPassword;
       }
 
       const response = await userService.updateUser(user.id, updateData);
       updateUserData(response.data);
+
       setMessage('Profile updated successfully!');
       setIsEditing(false);
-      setFormData({
-        ...formData,
-        currentPassword: '',
-        newPassword: '',
-      });
+      resetPasswordPart();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to update profile');
+      const msg =
+      err?.response?.data?.message ||
+      err?.response?.data?.error ||
+      'Failed to update profile';
+
+      setError(msg);
+
+      // 🔹 Eğer hata current password ile ilgiliyse
+      if (
+        /current\s*password/i.test(msg) &&
+        /(invalid|wrong|mismatch|incorrect)/i.test(msg)
+      ) {
+        setFormData((prev) => ({
+          ...prev,
+          currentPassword: '',
+        }));
+        setTimeout(() => currentPwdInputRef.current?.focus(), 0);
+      }
+      // 🔹 Eğer hata new password uyuşmamasıyla ilgiliyse:
+      if (
+        /(new\s*password|passwords)/i.test(msg) &&
+        /(mismatch|match|dont|do\s*not)/i.test(msg)
+      ) {
+        setFormData((prev) => ({
+          ...prev,
+          newPassword: '',
+        }));
+        setConfirmPassword('');
+        setTimeout(() => newPwdInputRef.current?.focus(), 0);
+      }
+    } finally {
+      setLoading(false);
     }
-    
-    setLoading(false);
   };
 
   const handleDelete = async () => {
@@ -72,7 +149,8 @@ const Dashboard = () => {
       logout();
       navigate('/login');
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete account');
+      setError(err?.response?.data?.message || 'Failed to delete account');
+    } finally {
       setLoading(false);
     }
   };
@@ -158,28 +236,66 @@ const Dashboard = () => {
                 />
               </div>
 
-              <div className="form-group">
-                <label>Current Password (required to change password)</label>
-                <input
-                  type="password"
-                  name="currentPassword"
-                  value={formData.currentPassword}
-                  onChange={handleChange}
-                  placeholder="Leave blank if not changing password"
-                />
-              </div>
+              {/* Şifre bölümü aç/kapa butonu */}
+              <button
+                type="button"
+                className="edit-button"
+                onClick={() => {
+                if (showPwdSection) {
+                  // kapatırken tüm şifre alanlarını temizle
+                  clearCurrentPassword(false);
+                  clearNewPasswords(false);
+                  setShowPwdSection(false);
+                } else {
+                  setShowPwdSection(true);
+                }
+               }}
+               style={{ marginBottom: 12 }}
+              >
+                {showPwdSection ? 'Cancel change password' : 'Change password'}
+              </button>
 
-              <div className="form-group">
-                <label>New Password</label>
-                <input
-                  type="password"
-                  name="newPassword"
-                  value={formData.newPassword}
-                  onChange={handleChange}
-                  minLength="6"
-                  placeholder="Leave blank if not changing password"
-                />
-              </div>
+              {/* Şifre alanları sadece açılınca görünsün */}
+              {showPwdSection && (
+                <>
+                  <div className="form-group">
+                    <label>Current Password</label>
+                    <input
+                      type="password"
+                      name="currentPassword"
+                      value={formData.currentPassword}
+                      onChange={handleChange}
+                      ref={currentPwdInputRef} 
+                      required
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>New Password</label>
+                    <input
+                      type="password"
+                      name="newPassword"
+                      value={formData.newPassword}
+                      onChange={handleChange}
+                      minLength={6}
+                      ref={newPwdInputRef}
+                      required
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>Confirm New Password</label>
+                    <input
+                      type="password"
+                      name="confirmPassword"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      minLength={6}
+                      required
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="form-actions">
                 <button type="submit" className="save-button" disabled={loading}>
@@ -196,6 +312,7 @@ const Dashboard = () => {
                       newPassword: '',
                     });
                     setError('');
+                    resetPasswordPart();
                   }}
                   className="cancel-button"
                 >

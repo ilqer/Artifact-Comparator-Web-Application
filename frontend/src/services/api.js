@@ -45,6 +45,7 @@ export const userService = {
   getCurrentUser: () => api.get('/api/users/me'),
   updateUser: (id, userData) => api.put(`/api/users/${id}`, userData),
   deleteUser: (id) => api.delete(`/api/users/${id}`),
+  changePassword: (id, payload) => api.post(`/api/users/${id}/change-password`, payload),
 };
 
 export default api;
