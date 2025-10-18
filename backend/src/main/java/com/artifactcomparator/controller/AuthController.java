@@ -1,5 +1,6 @@
 package com.artifactcomparator.controller;
 
+import com.artifactcomparator.dto.ErrorResponse;
 import com.artifactcomparator.dto.UserDTO;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.security.JwtUtil;
@@ -11,6 +12,8 @@ import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,11 +23,14 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.bind.annotation.*;
 
+
 @RestController
 @RequestMapping("/api/auth")
 @CrossOrigin(origins = "http://localhost:3000")
 public class AuthController {
-    
+
+    private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
+
     @Autowired
     private UserService userService;
     
@@ -39,6 +45,7 @@ public class AuthController {
     
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
+        logger.info("Registration attempt for username: {}", request.getUsername());
         try {
             User user = new User();
             user.setUsername(request.getUsername());
@@ -60,9 +67,11 @@ public class AuthController {
             
             User createdUser = userService.createUser(user);
             UserDTO userDTO = UserDTO.fromEntity(createdUser);
-            
+
+            logger.info("User registered successfully: {}", request.getUsername());
             return ResponseEntity.status(HttpStatus.CREATED).body(userDTO);
         } catch (Exception e) {
+            logger.error("Registration failed for {}: {}", request.getUsername(), e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ErrorResponse(e.getMessage()));
         }
@@ -70,6 +79,7 @@ public class AuthController {
     
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+        logger.info("Login attempt for username: {}", request.getUsername());
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
@@ -78,9 +88,11 @@ public class AuthController {
             UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUsername());
             String token = jwtUtil.generateToken(userDetails);
             UserDTO userDTO = userService.getUserByUsername(request.getUsername());
-            
+
+            logger.info("Login successful: {}", request.getUsername());
             return ResponseEntity.ok(new AuthResponse(token, userDTO));
         } catch (Exception e) {
+            logger.error("Login failed for {}: {}", request.getUsername(), e.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new ErrorResponse("Invalid username or password"));
         }

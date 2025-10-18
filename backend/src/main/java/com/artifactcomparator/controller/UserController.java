@@ -1,11 +1,15 @@
 package com.artifactcomparator.controller;
 
+import com.artifactcomparator.dto.ErrorResponse;
+import com.artifactcomparator.dto.MessageResponse;
 import com.artifactcomparator.dto.UserDTO;
 import com.artifactcomparator.service.UserService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +23,9 @@ import java.util.List;
 @RequestMapping("/api/users")
 @CrossOrigin(origins = "http://localhost:3000")
 public class UserController {
-    
+
+    private static final Logger logger = LoggerFactory.getLogger(UserController.class);
+
     @Autowired
     private UserService userService;
     
@@ -54,6 +60,7 @@ public class UserController {
     
     @PutMapping("/{id}")
     public ResponseEntity<?> updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
+        logger.info("Update request for user ID: {}", id);
         try {
             UserDTO updatedUser = userService.updateUser(
                     id,
@@ -62,8 +69,10 @@ public class UserController {
                     request.getCurrentPassword(),
                     request.getNewPassword()
             );
+            logger.info("User updated successfully: {}", id);
             return ResponseEntity.ok(updatedUser);
         } catch (Exception e) {
+            logger.error("Update failed for user {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ErrorResponse(e.getMessage()));
         }
@@ -71,10 +80,12 @@ public class UserController {
     
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
+        logger.info("Delete request for user ID: {}", id);
         try {
             userService.deleteUser(id);
             return ResponseEntity.ok(new MessageResponse("User deleted successfully"));
         } catch (Exception e) {
+            logger.error("Delete failed for user {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponse(e.getMessage()));
         }
