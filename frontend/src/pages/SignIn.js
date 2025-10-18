@@ -243,7 +243,7 @@ export default function SignIn(props) {
             <Typography sx={{ textAlign: 'center' }}>
               Don&apos;t have an account?{' '}
               <Link
-                href="/registerr"
+                href="/register"
                 variant="body2"
                 sx={{ alignSelf: 'center' }}
               >

@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Register from './pages/Register';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import Dashboardnew from './pages/Dashboardnew';
 import './styles/App.css';
 import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
@@ -34,33 +35,9 @@ function App() {
       <Router>
         <div className="app">
           <Routes>
-            <Route path="/" element={<Navigate to="/loginn" />} />
-            <Route
-              path="/register"
-              element={
-                <PublicRoute>
-                  <Register />
-                </PublicRoute>
-              }
-            />
+            <Route path="/" element={<Navigate to="/login" />} />
             <Route
               path="/login"
-              element={
-                <PublicRoute>
-                  <Login />
-                </PublicRoute>
-              }
-            />
-            <Route
-              path="/dashboard"
-              element={
-                <PrivateRoute>
-                  <Dashboard />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/loginn"
               element={
                 <PublicRoute>
                   <SignIn />
@@ -68,11 +45,43 @@ function App() {
               }
             />
             <Route
-              path="/registerr"
+              path="/register"
               element={
                 <PublicRoute>
                   <SignUp />
                 </PublicRoute>
+              }
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <PrivateRoute>
+                  <Dashboardnew />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/registerold"
+              element={
+                <PublicRoute>
+                  <Register />
+                </PublicRoute>
+              }
+            />
+            <Route
+              path="/loginold"
+              element={
+                <PublicRoute>
+                  <Login />
+                </PublicRoute>
+              }
+            />
+            <Route
+              path="/dashboardold"
+              element={
+                <PrivateRoute>
+                  <Dashboard />
+                </PrivateRoute>
               }
             />
           </Routes>

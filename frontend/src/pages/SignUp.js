@@ -45,6 +45,7 @@ const SignUpContainer = styled(Stack)(({ theme }) => ({
   height: 'calc((1 - var(--template-frame-height, 0)) * 100dvh)',
   minHeight: '100%',
   padding: theme.spacing(2),
+  overflowY: 'auto',
   [theme.breakpoints.up('sm')]: {
     padding: theme.spacing(4),
   },
@@ -165,7 +166,7 @@ export default function SignUp(props) {
     
     if (result.success) {
       alert('Registration successful! Please log in.');
-      navigate('/loginn');
+      navigate('/login');
     } else {
       setError(result.error);
     }
@@ -177,8 +178,8 @@ export default function SignUp(props) {
     <AppTheme {...props}>
       <CssBaseline enableColorScheme />
       <ColorModeSelect sx={{ position: 'fixed', top: '1rem', right: '1rem' }} />
-      <SignUpContainer direction="column" justifyContent="space-between">
-        <Card variant="outlined">
+      <SignUpContainer direction="column" justifyContent="center">
+        <Card variant="outlined" sx={{ my: 'auto' }}>
           <SitemarkIcon />
           <Typography
             component="h1"
@@ -299,7 +300,7 @@ export default function SignUp(props) {
             <Typography sx={{ textAlign: 'center' }}>
               Already have an account?{' '}
               <Link
-                href="/loginn"
+                href="/login"
                 variant="body2"
                 sx={{ alignSelf: 'center' }}
               >
