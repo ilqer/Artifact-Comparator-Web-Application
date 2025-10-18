@@ -101,10 +101,3 @@ class UpdateUserRequest {
     private String currentPassword;
     private String newPassword;
 }
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class MessageResponse {
-    private String message;
-}
