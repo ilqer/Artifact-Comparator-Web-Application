@@ -117,9 +117,14 @@ export default function SignUp(props) {
       setUsernameError(true);
       setUsernameErrorMessage('Username must be at least 3 characters long.');
       isValid = false;
+    }
+    else if (formData.username.trim().length > 30) {
+        setUsernameError(true);
+        setUsernameErrorMessage('Username must be at most 30 characters long.');
+        isValid = false;
     } else {
-      setUsernameError(false);
-      setUsernameErrorMessage('');
+        setUsernameError(false);
+        setUsernameErrorMessage('');
     }
 
     if (!formData.email || !/\S+@\S+\.\S+/.test(formData.email)) {
@@ -144,9 +149,14 @@ export default function SignUp(props) {
       setPasswordError(true);
       setPasswordErrorMessage('Password must be at least 6 characters long.');
       isValid = false;
+    }
+    else if (formData.password.length > 30) {
+        setPasswordError(true);
+        setPasswordErrorMessage('Password must be at most 30 characters long.');
+        isValid = false;
     } else {
-      setPasswordError(false);
-      setPasswordErrorMessage('');
+        setPasswordError(false);
+        setPasswordErrorMessage('');
     }
 
     return isValid;
