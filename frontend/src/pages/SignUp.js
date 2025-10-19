@@ -190,7 +190,7 @@ export default function SignUp(props) {
       <ColorModeSelect sx={{ position: 'fixed', top: '1rem', right: '1rem' }} />
       <SignUpContainer direction="column" justifyContent="center">
         <Card variant="outlined" sx={{ my: 'auto' }}>
-          <SitemarkIcon />
+          
           <Typography
             component="h1"
             variant="h4"
