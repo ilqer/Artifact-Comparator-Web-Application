@@ -175,7 +175,8 @@ export default function SignUp(props) {
     const result = await register(formData);
     
     if (result.success) {
-      alert('Registration successful! Please log in.');
+      const msg = result.info || 'Registration successful! Please log in.';
+      alert(msg);
       navigate('/login');
     } else {
       setError(result.error);

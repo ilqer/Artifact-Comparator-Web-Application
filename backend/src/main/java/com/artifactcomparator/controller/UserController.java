@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
@@ -87,6 +88,36 @@ public class UserController {
         } catch (Exception e) {
             logger.error("Delete failed for user {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/researcher-requests")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<UserDTO>> getResearcherRequests() {
+        return ResponseEntity.ok(userService.getPendingResearcherRequests());
+    }
+
+    @PostMapping("/{id}/approve-researcher")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> approveResearcher(@PathVariable Long id) {
+        try {
+            UserDTO updated = userService.approveResearcherRequest(id);
+            return ResponseEntity.ok(updated);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/reject-researcher")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> rejectResearcher(@PathVariable Long id) {
+        try {
+            UserDTO updated = userService.rejectResearcherRequest(id);
+            return ResponseEntity.ok(updated);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ErrorResponse(e.getMessage()));
         }
     }

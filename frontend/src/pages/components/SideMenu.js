@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { styled } from '@mui/material/styles';
+import { Link as RouterLink } from 'react-router-dom';
 import Avatar from '@mui/material/Avatar';
 import MuiDrawer, { drawerClasses } from '@mui/material/Drawer';
 import Box from '@mui/material/Box';
@@ -10,6 +11,7 @@ import SelectContent from './SelectContent';
 import MenuContent from './MenuContent';
 import CardAlert from './CardAlert';
 import OptionsMenu from './OptionsMenu';
+import Button from '@mui/material/Button';
 
 const drawerWidth = 240;
 
@@ -54,6 +56,18 @@ export default function SideMenu({ currentTab, onTabChange, onLogout, onProfileC
         }}
       >
         <MenuContent currentTab={currentTab} onTabChange={onTabChange} />
+        {user?.role === 'ADMIN' && (
+          <Box sx={{ p: 2 }}>
+            <Button
+              component={RouterLink}
+              to="/admin/researcher-requests"
+              variant="contained"
+              size="small"
+            >
+              Researcher Requests
+            </Button>
+          </Box>
+        )}
         <CardAlert />
       </Box>
       <Stack

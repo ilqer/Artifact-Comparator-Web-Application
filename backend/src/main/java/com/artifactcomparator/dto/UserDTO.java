@@ -29,6 +29,8 @@ public class UserDTO {
     
     private User.Role role;
     private Boolean active;
+    private Boolean researcherRequested;
+    private Boolean researcherRejected;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     
@@ -40,6 +42,8 @@ public class UserDTO {
         dto.setFullName(user.getFullName());
         dto.setRole(user.getRole());
         dto.setActive(user.getActive());
+        dto.setResearcherRequested(user.getResearcherRequested());
+        dto.setResearcherRejected(user.getResearcherRejected());
         dto.setCreatedAt(user.getCreatedAt());
         dto.setUpdatedAt(user.getUpdatedAt());
         return dto;

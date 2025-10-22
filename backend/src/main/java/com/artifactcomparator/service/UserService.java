@@ -49,6 +49,40 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
         return UserDTO.fromEntity(user);
     }
+
+    public List<UserDTO> getPendingResearcherRequests() {
+        return userRepository.findByResearcherRequestedTrue().stream()
+                .map(UserDTO::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public UserDTO approveResearcherRequest(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        if (!Boolean.TRUE.equals(user.getResearcherRequested())) {
+            throw new RuntimeException("No pending researcher request for this user");
+        }
+        user.setRole(User.Role.RESEARCHER);
+        user.setResearcherRequested(false);
+        user.setResearcherRejected(false);
+        User saved = userRepository.save(user);
+        return UserDTO.fromEntity(saved);
+    }
+
+    @Transactional
+    public UserDTO rejectResearcherRequest(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        if (!Boolean.TRUE.equals(user.getResearcherRequested())) {
+            throw new RuntimeException("No pending researcher request for this user");
+        }
+        // Keep role as is (likely PARTICIPANT), clear request and mark rejected
+        user.setResearcherRequested(false);
+        user.setResearcherRejected(true);
+        User saved = userRepository.save(user);
+        return UserDTO.fromEntity(saved);
+    }
     
     @Transactional
     public UserDTO updateUser(Long id, String email, String fullName, String currentPassword, String newPassword) {

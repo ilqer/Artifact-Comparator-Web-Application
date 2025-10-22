@@ -37,8 +37,13 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (userData) => {
     try {
-      await authService.register(userData);
-      return { success: true };
+      const res = await authService.register(userData);
+      const registered = res.data; // UserDTO
+      let info = null;
+      if (userData.role === 'RESEARCHER') {
+        info = 'Your researcher access request has been sent to admin for approval.';
+      }
+      return { success: true, info, user: registered };
     } catch (error) {
       return {
         success: false,

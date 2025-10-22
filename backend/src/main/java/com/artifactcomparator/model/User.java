@@ -44,6 +44,12 @@ public class User {
     private Role role = Role.PARTICIPANT;
     
     @Column(nullable = false)
+    private Boolean researcherRequested = false;
+
+    @Column(nullable = false)
+    private Boolean researcherRejected = false;
+
+    @Column(nullable = false)
     private Boolean active = true;
     
     @Column(name = "created_at", nullable = false, updatable = false)
