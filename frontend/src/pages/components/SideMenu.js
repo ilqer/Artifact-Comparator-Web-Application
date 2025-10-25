@@ -9,7 +9,6 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import SelectContent from './SelectContent';
 import MenuContent from './MenuContent';
-import CardAlert from './CardAlert';
 import OptionsMenu from './OptionsMenu';
 import Button from '@mui/material/Button';
 
@@ -60,15 +59,14 @@ export default function SideMenu({ currentTab, onTabChange, onLogout, onProfileC
           <Box sx={{ p: 2 }}>
             <Button
               component={RouterLink}
-              to="/admin/researcher-requests"
+              to="/admin"
               variant="contained"
               size="small"
             >
-              Researcher Requests
+                Admin Panel
             </Button>
           </Box>
         )}
-        <CardAlert />
       </Box>
       <Stack
         direction="row"

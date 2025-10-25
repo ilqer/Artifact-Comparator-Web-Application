@@ -52,6 +52,7 @@ export const userService = {
   getResearcherRequests: () => api.get('/api/users/researcher-requests'),
   approveResearcher: (id) => api.post(`/api/users/${id}/approve-researcher`),
   rejectResearcher: (id) => api.post(`/api/users/${id}/reject-researcher`),
+  adminUpdateUser: (id, userData) => api.put(`/api/users/${id}/admin-update`, userData),
 };
 
 export default api;

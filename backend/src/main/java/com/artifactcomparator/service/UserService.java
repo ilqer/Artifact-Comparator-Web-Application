@@ -13,13 +13,13 @@ import java.util.stream.Collectors;
 
 @Service
 public class UserService {
-    
+
     @Autowired
     private UserRepository userRepository;
-    
+
     @Autowired
     private PasswordEncoder passwordEncoder;
-    
+
     public User createUser(User user) {
         if (userRepository.existsByUsername(user.getUsername())) {
             throw new RuntimeException("Username already exists");
@@ -27,23 +27,23 @@ public class UserService {
         if (userRepository.existsByEmail(user.getEmail())) {
             throw new RuntimeException("Email already exists");
         }
-        
+
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         return userRepository.save(user);
     }
-    
+
     public List<UserDTO> getAllUsers() {
         return userRepository.findAll().stream()
                 .map(UserDTO::fromEntity)
                 .collect(Collectors.toList());
     }
-    
+
     public UserDTO getUserById(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         return UserDTO.fromEntity(user);
     }
-    
+
     public UserDTO getUserByUsername(String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -83,41 +83,77 @@ public class UserService {
         User saved = userRepository.save(user);
         return UserDTO.fromEntity(saved);
     }
-    
+
     @Transactional
-    public UserDTO updateUser(Long id, String email, String fullName, String currentPassword, String newPassword) {
+    public UserDTO updateUser(Long id,String email, String fullName, String currentPassword, String newPassword) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        
+
         if (email != null && !email.equals(user.getEmail())) {
             if (userRepository.existsByEmail(email)) {
                 throw new RuntimeException("Email already exists");
             }
             user.setEmail(email);
         }
-        
+
         if (fullName != null && !fullName.isEmpty()) {
             user.setFullName(fullName);
         }
-        
+
         if (newPassword != null && !newPassword.isEmpty()) {
             if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
                 throw new RuntimeException("Current password is incorrect");
             }
             user.setPassword(passwordEncoder.encode(newPassword));
         }
-        
+
         User updatedUser = userRepository.save(user);
         return UserDTO.fromEntity(updatedUser);
     }
-    
+
+    @Transactional
+    public UserDTO adminUpdateUser(Long id, String username, String email, String fullName, User.Role role, String newPassword) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (username != null && !username.equals(user.getUsername())) {
+            if (userRepository.existsByUsername(username)) {
+                throw new RuntimeException("Username already exists");
+            }
+            user.setUsername(username);
+        }
+
+        if (email != null && !email.equals(user.getEmail())) {
+            if (userRepository.existsByEmail(email)) {
+                throw new RuntimeException("Email already exists");
+            }
+            user.setEmail(email);
+        }
+
+        if (fullName != null && !fullName.isEmpty()) {
+            user.setFullName(fullName);
+        }
+
+        if (role != null) {
+            user.setRole(role);
+        }
+
+        if (newPassword != null && !newPassword.isEmpty()) {
+            user.setPassword(passwordEncoder.encode(newPassword));
+        }
+
+        User updatedUser = userRepository.save(user);
+        return UserDTO.fromEntity(updatedUser);
+    }
+
+
     public void deleteUser(Long id) {
         if (!userRepository.existsById(id)) {
             throw new RuntimeException("User not found");
         }
         userRepository.deleteById(id);
     }
-    
+
     public boolean validatePassword(String username, String password) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));

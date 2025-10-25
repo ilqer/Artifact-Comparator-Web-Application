@@ -3,6 +3,7 @@ package com.artifactcomparator.controller;
 import com.artifactcomparator.dto.ErrorResponse;
 import com.artifactcomparator.dto.MessageResponse;
 import com.artifactcomparator.dto.UserDTO;
+import com.artifactcomparator.model.User;
 import com.artifactcomparator.service.UserService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
@@ -121,6 +122,25 @@ public class UserController {
                     .body(new ErrorResponse(e.getMessage()));
         }
     }
+    
+    @PutMapping("/{id}/admin-update")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> adminUpdateUser(@PathVariable Long id, @Valid @RequestBody AdminUpdateUserRequest request) {
+        try {
+            UserDTO updatedUser = userService.adminUpdateUser(
+                    id,
+                    request.getUsername(),
+                    request.getEmail(),
+                    request.getFullName(),
+                    request.getRole(),
+                    request.getNewPassword()
+            );
+            return ResponseEntity.ok(updatedUser);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
 }
 
 @Data
@@ -130,5 +150,16 @@ class UpdateUserRequest {
     private String email;
     private String fullName;
     private String currentPassword;
+    private String newPassword;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class AdminUpdateUserRequest {
+    private String username;
+    private String email;
+    private String fullName;
+    private User.Role role;
     private String newPassword;
 }
