@@ -166,7 +166,17 @@ const AdminUsers = () => {
                           primary={
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                               {u.fullName || u.username}
-                              <Chip label={u.role} size="small" color="primary" />
+                              <Chip 
+                                label={u.role} 
+                                size="small" 
+                                color={
+                                  u.role === 'RESEARCHER' ? 'primary' : 
+                                  u.role === 'REVIEWER' ? 'secondary' : 
+                                  u.role === 'PARTICIPANT' ? 'default' : 
+                                  'primary'
+                                }
+                                sx={u.role === 'PARTICIPANT' ? { bgcolor: 'success.main', color: 'white' } : {}}
+                              />
                               {!u.active && <Chip label="Deactivated" size="small" color="error" />}
                               {u.active && u.reactivationRejected && <Chip label="Reactivation Rejected" size="small" color="warning" />}
                             </Box>
