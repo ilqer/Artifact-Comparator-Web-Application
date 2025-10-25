@@ -1,5 +1,6 @@
 package com.artifactcomparator.controller;
 
+import com.artifactcomparator.dto.MessageResponse;
 import com.artifactcomparator.dto.UserDTO;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.security.JwtUtil;
@@ -21,6 +22,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.artifactcomparator.dto.MessageResponse;
 
 
 @RestController
@@ -72,23 +74,44 @@ public class AuthController {
     }
     
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
-        logger.info("Login attempt for username: {}", request.getUsername());
-        try {
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
-            );
-            
-            UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUsername());
-            String token = jwtUtil.generateToken(userDetails);
-            UserDTO userDTO = userService.getUserByUsername(request.getUsername());
+public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+    logger.info("Login attempt for username: {}", request.getUsername());
+    try {
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
+        );
+        
+        UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUsername());
+        String token = jwtUtil.generateToken(userDetails);
+        UserDTO userDTO = userService.getUserByUsername(request.getUsername());
 
-            logger.info("Login successful: {}", request.getUsername());
-            return ResponseEntity.ok(new AuthResponse(token, userDTO));
+        logger.info("Login successful: {}", request.getUsername());
+        // Return user data regardless of active status - frontend will handle it
+        return ResponseEntity.ok(new AuthResponse(token, userDTO));
+    } catch (Exception e) {
+        logger.error("Login failed for {}: {}", request.getUsername(), e.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ErrorResponse("Invalid username or password"));
+    }
+}
+    // User requests reactivation (no auth needed since account is deactivated)
+    @PostMapping("/request-reactivation")
+    public ResponseEntity<?> requestReactivation(@Valid @RequestBody ReactivationRequest request) {
+        logger.info("Reactivation request for username: {}", request.getUsername());
+        try {
+            // First validate the password
+            if (!userService.validatePassword(request.getUsername(), request.getPassword())) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ErrorResponse("Invalid credentials"));
+            }
+            
+            UserDTO updated = userService.requestReactivation(request.getUsername());
+            logger.info("Reactivation requested successfully: {}", request.getUsername());
+            return ResponseEntity.ok(new MessageResponse("Reactivation request sent to admin"));
         } catch (Exception e) {
-            logger.error("Login failed for {}: {}", request.getUsername(), e.getMessage());
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new ErrorResponse("Invalid username or password"));
+            logger.error("Reactivation request failed for {}: {}", request.getUsername(), e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
         }
     }
 }
@@ -139,4 +162,15 @@ class AuthResponse {
 @AllArgsConstructor
 class ErrorResponse {
     private String message;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ReactivationRequest {
+    @NotBlank(message = "Username is required")
+    private String username;
+    
+    @NotBlank(message = "Password is required")
+    private String password;
 }

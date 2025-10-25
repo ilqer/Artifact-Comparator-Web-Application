@@ -33,6 +33,8 @@ public class UserDTO {
     private Boolean researcherRejected;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Boolean reactivationRequested;
+    private Boolean reactivationRejected;
     
     public static UserDTO fromEntity(User user) {
         UserDTO dto = new UserDTO();
@@ -46,6 +48,8 @@ public class UserDTO {
         dto.setResearcherRejected(user.getResearcherRejected());
         dto.setCreatedAt(user.getCreatedAt());
         dto.setUpdatedAt(user.getUpdatedAt());
+        dto.setReactivationRequested(user.getReactivationRequested());
+        dto.setReactivationRejected(user.getReactivationRejected());
         return dto;
     }
 }

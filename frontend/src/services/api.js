@@ -40,6 +40,7 @@ api.interceptors.response.use(
 export const authService = {
   register: (userData) => api.post('/api/auth/register', userData),
   login: (credentials) => api.post('/api/auth/login', credentials),
+  requestReactivation: (credentials) => api.post('/api/auth/request-reactivation', credentials),
 };
 
 export const userService = {
@@ -49,9 +50,20 @@ export const userService = {
   updateUser: (id, userData) => api.put(`/api/users/${id}`, userData),
   deleteUser: (id) => api.delete(`/api/users/${id}`),
   changePassword: (id, payload) => api.post(`/api/users/${id}/change-password`, payload),
+  
+  // Researcher requests
   getResearcherRequests: () => api.get('/api/users/researcher-requests'),
   approveResearcher: (id) => api.post(`/api/users/${id}/approve-researcher`),
   rejectResearcher: (id) => api.post(`/api/users/${id}/reject-researcher`),
+  
+  // Account deactivation/reactivation
+  deactivateAccount: (id) => api.post(`/api/users/${id}/deactivate`),
+  getReactivationRequests: () => api.get('/api/users/reactivation-requests'),
+  approveReactivation: (id) => api.post(`/api/users/${id}/approve-reactivation`),
+  rejectReactivation: (id) => api.post(`/api/users/${id}/reject-reactivation`),
+  adminToggleUserStatus: (id, active) => api.post(`/api/users/${id}/toggle-status`, { active }),
+  
+  // Admin
   adminUpdateUser: (id, userData) => api.put(`/api/users/${id}/admin-update`, userData),
 };
 

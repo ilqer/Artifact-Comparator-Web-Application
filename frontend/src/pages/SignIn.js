@@ -6,7 +6,6 @@ import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import CssBaseline from '@mui/material/CssBaseline';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import Divider from '@mui/material/Divider';
 import FormLabel from '@mui/material/FormLabel';
 import FormControl from '@mui/material/FormControl';
 import Link from '@mui/material/Link';
@@ -17,9 +16,9 @@ import MuiCard from '@mui/material/Card';
 import { styled } from '@mui/material/styles';
 import Alert from '@mui/material/Alert';
 import ForgotPassword from './components/ForgotPassword';
+import ReactivationDialog from './components/ReactivationDialog';
 import AppTheme from '../shared-theme/AppTheme';
 import ColorModeSelect from '../shared-theme/ColorModeSelect';
-import { GoogleIcon, FacebookIcon, SitemarkIcon } from './components/CustomIcons';
 
 const Card = styled(MuiCard)(({ theme }) => ({
   display: 'flex',
@@ -78,6 +77,10 @@ export default function SignIn(props) {
   const [error, setError] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [open, setOpen] = React.useState(false);
+  
+  // Reactivation dialog state
+  const [reactivationOpen, setReactivationOpen] = React.useState(false);
+  const [deactivatedUsername, setDeactivatedUsername] = React.useState('');
 
   const handleClickOpen = () => {
     setOpen(true);
@@ -141,6 +144,11 @@ export default function SignIn(props) {
     if (result.success) {
       // Navigate to dashboard on success
       navigate('/dashboard', { replace: true });
+    } else if (result.deactivated) {
+      // Show reactivation dialog if account is deactivated
+      setDeactivatedUsername(result.username);
+      setReactivationOpen(true);
+      setLoading(false);
     } else {
       setError(result.error);
       setLoading(false);
@@ -253,6 +261,12 @@ export default function SignIn(props) {
           </Box>
         </Card>
       </SignInContainer>
+      
+      <ReactivationDialog
+        open={reactivationOpen}
+        onClose={() => setReactivationOpen(false)}
+        username={deactivatedUsername}
+      />
     </AppTheme>
   );
 }

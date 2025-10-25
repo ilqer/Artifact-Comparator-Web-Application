@@ -361,6 +361,35 @@ export default function Dashboard(props) {
         </CardContent>
       </Card>
       
+      <Card variant="outlined" sx={{ mb: 3 }}>
+        <CardContent>
+          <Typography variant="h6" gutterBottom>
+            Account Status
+          </Typography>
+          <Typography variant="body2" color="text.secondary" paragraph>
+            Deactivating your account will temporarily disable your access. You can request reactivation at any time.
+          </Typography>
+          
+          <Button
+            variant="outlined"
+            color="warning"
+            onClick={async () => {
+              if (window.confirm('Are you sure you want to deactivate your account? You will need admin approval to reactivate it.')) {
+                try {
+                  await userService.deactivateAccount(user.id);
+                  alert('Account deactivated successfully');
+                  logout();
+                  navigate('/login');
+                } catch (err) {
+                  setError(err?.response?.data?.message || 'Failed to deactivate account');
+                }
+              }
+            }}
+          >
+            Deactivate Account
+          </Button>
+        </CardContent>
+      </Card>
       <Card variant="outlined" sx={{ borderColor: 'error.main' }}>
         <CardContent>
           <Typography variant="h6" color="error.main" gutterBottom>

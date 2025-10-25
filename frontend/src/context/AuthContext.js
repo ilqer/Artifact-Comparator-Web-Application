@@ -22,6 +22,16 @@ export const AuthProvider = ({ children }) => {
       const response = await authService.login(credentials);
       const { token, user } = response.data;
       
+      // Check if account is deactivated
+      if (!user.active) {
+        return {
+          success: false,
+          deactivated: true,
+          username: credentials.username,
+          error: 'Your account has been deactivated.',
+        };
+      }
+      
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
       setUser(user);

@@ -31,6 +31,8 @@ import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
+import Switch from '@mui/material/Switch';
+import FormControlLabel from '@mui/material/FormControlLabel';
 
 const AdminUsers = () => {
   const { user } = useAuth();
@@ -82,6 +84,18 @@ const AdminUsers = () => {
     setDeleteDialog(true);
   };
 
+  const handleToggleStatus = async (u) => {
+    const action = u.active ? 'deactivate' : 'activate';
+    if (window.confirm(`Are you sure you want to ${action} ${u.fullName || u.username}'s account?`)) {
+      try {
+        await userService.adminToggleUserStatus(u.id, !u.active);
+        loadUsers();
+      } catch (e) {
+        setError(e.response?.data?.message || `Failed to ${action} user`);
+      }
+    }
+  };
+
   const handleSave = async () => {
     try {
       const updateData = {
@@ -91,8 +105,8 @@ const AdminUsers = () => {
         newPassword: formData.newPassword || undefined,
         role: formData.role
       };
-        await userService.adminUpdateUser(selectedUser.id, updateData);
-        setEditDialog(false);
+      await userService.adminUpdateUser(selectedUser.id, updateData);
+      setEditDialog(false);
       loadUsers();
     } catch (e) {
       setError(e.response?.data?.message || 'Failed to update user');
@@ -152,21 +166,25 @@ const AdminUsers = () => {
                           primary={
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                               {u.fullName || u.username}
-                              <Chip 
-                                label={u.role} 
-                                size="small" 
-                                color={
-                                  u.role === 'REVIEWER' ? 'success' : 
-                                  u.role === 'RESEARCHER' ? 'primary' : 
-                                  'default'
-                                } 
-                              />
-                              {!u.active && <Chip label="Inactive" size="small" color="error" />}
+                              <Chip label={u.role} size="small" color="primary" />
+                              {!u.active && <Chip label="Deactivated" size="small" color="error" />}
+                              {u.active && u.reactivationRejected && <Chip label="Reactivation Rejected" size="small" color="warning" />}
                             </Box>
                           }
                           secondary={`${u.email} • ${u.username} • Joined: ${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A'}`}
                         />
-                        <Stack direction="row" spacing={1}>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <FormControlLabel
+                            control={
+                              <Switch
+                                checked={u.active}
+                                onChange={() => handleToggleStatus(u)}
+                                color="success"
+                              />
+                            }
+                            label={u.active ? 'Active' : 'Inactive'}
+                            labelPlacement="start"
+                          />
                           <Button size="small" variant="outlined" onClick={() => handleEdit(u)}>Edit</Button>
                           <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(u)}>Delete</Button>
                         </Stack>

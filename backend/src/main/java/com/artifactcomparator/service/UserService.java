@@ -159,4 +159,97 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
         return passwordEncoder.matches(password, user.getPassword());
     }
+
+    // User self-deactivation
+    @Transactional
+    public UserDTO deactivateAccount(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        if (!user.getActive()) {
+            throw new RuntimeException("Account is already deactivated");
+        }
+        
+        user.setActive(false);
+        user.setReactivationRequested(false);
+        user.setReactivationRejected(false);
+        User saved = userRepository.save(user);
+        return UserDTO.fromEntity(saved);
+    }
+
+    // User requests reactivation
+    @Transactional
+    public UserDTO requestReactivation(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        if (user.getActive()) {
+            throw new RuntimeException("Account is already active");
+        }
+        
+        if (Boolean.TRUE.equals(user.getReactivationRequested())) {
+            throw new RuntimeException("Reactivation request already pending");
+        }
+        
+        user.setReactivationRequested(true);
+        user.setReactivationRejected(false);
+        User saved = userRepository.save(user);
+        return UserDTO.fromEntity(saved);
+    }
+
+    // Admin gets pending reactivation requests
+    public List<UserDTO> getPendingReactivationRequests() {
+        return userRepository.findByReactivationRequestedTrue().stream()
+                .map(UserDTO::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    // Admin approves reactivation
+    @Transactional
+    public UserDTO approveReactivation(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        if (!Boolean.TRUE.equals(user.getReactivationRequested())) {
+            throw new RuntimeException("No pending reactivation request for this user");
+        }
+        
+        user.setActive(true);
+        user.setReactivationRequested(false);
+        user.setReactivationRejected(false);
+        User saved = userRepository.save(user);
+        return UserDTO.fromEntity(saved);
+    }
+
+    // Admin rejects reactivation
+    @Transactional
+    public UserDTO rejectReactivation(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        if (!Boolean.TRUE.equals(user.getReactivationRequested())) {
+            throw new RuntimeException("No pending reactivation request for this user");
+        }
+        
+        user.setReactivationRequested(false);
+        user.setReactivationRejected(true);
+        User saved = userRepository.save(user);
+        return UserDTO.fromEntity(saved);
+    }
+
+    // Admin activates/deactivates user directly
+    @Transactional
+    public UserDTO adminToggleUserStatus(Long userId, boolean active) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        user.setActive(active);
+        if (active) {
+            // Clear any pending requests when admin activates
+            user.setReactivationRequested(false);
+            user.setReactivationRejected(false);
+        }
+        User saved = userRepository.save(user);
+        return UserDTO.fromEntity(saved);
+    }
 }

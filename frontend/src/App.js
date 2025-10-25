@@ -9,6 +9,7 @@ import './styles/App.css';
 import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
 import AdminResearcherRequests from './pages/AdminResearcherRequests';
+import AdminReactivationRequests from './pages/AdminReactivationRequests';
 import AdminPanel from './pages/AdminPanel';
 import AdminUsers from './pages/AdminUsers';
 import PendingApproval from './pages/PendingApproval';
@@ -104,6 +105,14 @@ function App() {
               element={
                 <PrivateRoute>
                   <AdminResearcherRequests />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/admin/reactivation-requests"
+              element={
+                <PrivateRoute>
+                  <AdminReactivationRequests />
                 </PrivateRoute>
               }
             />

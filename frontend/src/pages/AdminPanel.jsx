@@ -18,6 +18,8 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PeopleIcon from '@mui/icons-material/People';
+import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import LockOpenIcon from '@mui/icons-material/LockOpen';
 
 const AdminPanel = () => {
   const { user } = useAuth();
@@ -53,11 +55,22 @@ const AdminPanel = () => {
                 <ListItem disablePadding>
                   <ListItemButton onClick={() => navigate('/admin/researcher-requests')}>
                     <ListItemIcon>
-                      <PeopleIcon />
+                      <PersonAddIcon />
                     </ListItemIcon>
                     <ListItemText 
                       primary="Researcher Requests" 
                       secondary="Review and approve researcher role requests"
+                    />
+                  </ListItemButton>
+                </ListItem>
+                <ListItem disablePadding>
+                  <ListItemButton onClick={() => navigate('/admin/reactivation-requests')}>
+                    <ListItemIcon>
+                      <LockOpenIcon />
+                    </ListItemIcon>
+                    <ListItemText 
+                      primary="Reactivation Requests" 
+                      secondary="Review and approve account reactivation requests"
                     />
                   </ListItemButton>
                 </ListItem>
@@ -68,7 +81,7 @@ const AdminPanel = () => {
                     </ListItemIcon>
                     <ListItemText 
                       primary="View All Users" 
-                      secondary="See all registered users"
+                      secondary="See all registered users and manage accounts"
                     />
                   </ListItemButton>
                 </ListItem>

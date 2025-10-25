@@ -141,6 +141,63 @@ public class UserController {
                     .body(new ErrorResponse(e.getMessage()));
         }
     }
+    // User deactivates their own account
+    @PostMapping("/{id}/deactivate")
+    public ResponseEntity<?> deactivateAccount(@PathVariable Long id) {
+        try {
+            UserDTO updated = userService.deactivateAccount(id);
+            return ResponseEntity.ok(updated);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    // Get pending reactivation requests (Admin only)
+    @GetMapping("/reactivation-requests")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<UserDTO>> getReactivationRequests() {
+        return ResponseEntity.ok(userService.getPendingReactivationRequests());
+    }
+
+    // Admin approves reactivation
+    @PostMapping("/{id}/approve-reactivation")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> approveReactivation(@PathVariable Long id) {
+        try {
+            UserDTO updated = userService.approveReactivation(id);
+            return ResponseEntity.ok(updated);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    // Admin rejects reactivation
+    @PostMapping("/{id}/reject-reactivation")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> rejectReactivation(@PathVariable Long id) {
+        try {
+            UserDTO updated = userService.rejectReactivation(id);
+            return ResponseEntity.ok(updated);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    // Admin toggles user active status directly
+    @PostMapping("/{id}/toggle-status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> toggleUserStatus(@PathVariable Long id, @RequestBody ToggleStatusRequest request) {
+        try {
+            UserDTO updated = userService.adminToggleUserStatus(id, request.isActive());
+            return ResponseEntity.ok(updated);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
 }
 
 @Data
@@ -162,4 +219,11 @@ class AdminUpdateUserRequest {
     private String fullName;
     private User.Role role;
     private String newPassword;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ToggleStatusRequest {
+    private boolean active;
 }

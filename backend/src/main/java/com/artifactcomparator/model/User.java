@@ -57,7 +57,13 @@ public class User {
     
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
-    
+
+    @Column(nullable = false)
+    private Boolean reactivationRequested = false;
+
+    @Column(nullable = false)
+    private Boolean reactivationRejected = false;
+        
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
