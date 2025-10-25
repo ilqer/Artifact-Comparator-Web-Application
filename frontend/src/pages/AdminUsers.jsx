@@ -152,7 +152,15 @@ const AdminUsers = () => {
                           primary={
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                               {u.fullName || u.username}
-                              <Chip label={u.role} size="small" color="primary" />
+                              <Chip 
+                                label={u.role} 
+                                size="small" 
+                                color={
+                                  u.role === 'REVIEWER' ? 'success' : 
+                                  u.role === 'RESEARCHER' ? 'primary' : 
+                                  'default'
+                                } 
+                              />
                               {!u.active && <Chip label="Inactive" size="small" color="error" />}
                             </Box>
                           }
