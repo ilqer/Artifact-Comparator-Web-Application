@@ -63,7 +63,7 @@ const CreateEditStudy = () => {
 
   const handleSave = () => {
     alert(isEdit ? 'Study updated successfully!' : 'Study created successfully!');
-    navigate('/researcher/dashboard');
+    navigate('/dashboard');
   };
 
   return (
