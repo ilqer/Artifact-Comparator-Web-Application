@@ -46,6 +46,7 @@ import NotificationsPage from './pages/shared/NotificationsPage';
 import StudyHistory from './pages/shared/StudyHistory';
 import ErrorPage from './pages/shared/ErrorPage';
 import AccessDenied from './pages/shared/AccessDenied';
+import NotFound from './pages/shared/NotFound';
 
 import './styles/App.css';
 
@@ -381,7 +382,7 @@ function App() {
             <Route path="/error" element={<ErrorPage />} />
 
             {/* ==================== CATCH-ALL (404) ==================== */}
-            <Route path="*" element={<ErrorPage />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </div>
       </Router>
