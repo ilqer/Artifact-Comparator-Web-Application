@@ -2,7 +2,6 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
-
 import Dashboard from './pages/Dashboard';
 import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
@@ -51,7 +50,7 @@ import AccessDenied from './pages/shared/AccessDenied';
 import './styles/App.css';
 
 // ==================== ROUTE GUARDS ====================
-const PrivateRoute = ({ children }) => {
+const PrivateRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
   
@@ -66,25 +65,7 @@ const PrivateRoute = ({ children }) => {
     return <Navigate to="/rejected" replace />;
   }
   
-  return children;
-};
-
-const RoleRoute = ({ children, allowedRoles }) => {
-  const { user, loading } = useAuth();
-  const location = useLocation();
-  
-  if (loading) return <div className="loading">Loading...</div>;
-  if (!user) return <Navigate to="/login" />;
-  
-  if (user.researcherRequested && location.pathname !== '/pending-approval') {
-    return <Navigate to="/pending-approval" replace />;
-  }
-  
-  if (user.researcherRejected && location.pathname !== '/rejected') {
-    return <Navigate to="/rejected" replace />;
-  }
-  
-  if (!allowedRoles.includes(user.role)) {
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/access-denied" replace />;
   }
   
@@ -156,81 +137,81 @@ function App() {
             <Route
               path="/researcher/dashboard"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <ResearcherDashboard />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/create-study"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <CreateEditStudy />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/study/:studyId/edit"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <CreateEditStudy />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/study/:studyId"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <StudyPreview />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/study/:studyId/artifacts"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <AssignArtifacts />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/study/:studyId/participants"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <ParticipantEnrollment />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/study/:studyId/statistics"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <StudyStatistics />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/study/:studyId/results"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <StudyResults />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/ai-generator"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <AIArtifactGenerator />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/researcher/create-quiz"
               element={
-                <RoleRoute allowedRoles={['RESEARCHER']}>
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <CreateQuiz />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
 
@@ -238,41 +219,41 @@ function App() {
             <Route
               path="/participant/dashboard"
               element={
-                <RoleRoute allowedRoles={['PARTICIPANT']}>
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
                   <ParticipantDashboard />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/participant/study/:studyId"
               element={
-                <RoleRoute allowedRoles={['PARTICIPANT']}>
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
                   <AssignedStudyDetail />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/participant/study/:studyId/task/:taskId"
               element={
-                <RoleRoute allowedRoles={['PARTICIPANT']}>
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
                   <SideBySideComparator />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/participant/quiz/:quizId"
               element={
-                <RoleRoute allowedRoles={['PARTICIPANT']}>
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
                   <QuizPage />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/participant/results"
               element={
-                <RoleRoute allowedRoles={['PARTICIPANT']}>
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
                   <ResultsFeedback />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
 
@@ -280,33 +261,33 @@ function App() {
             <Route
               path="/reviewer/dashboard"
               element={
-                <RoleRoute allowedRoles={['REVIEWER']}>
+                <PrivateRoute allowedRoles={['REVIEWER']}>
                   <ReviewerDashboard />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/reviewer/reviews"
               element={
-                <RoleRoute allowedRoles={['REVIEWER']}>
+                <PrivateRoute allowedRoles={['REVIEWER']}>
                   <AssignedReviews />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/reviewer/review/:reviewId"
               element={
-                <RoleRoute allowedRoles={['REVIEWER']}>
+                <PrivateRoute allowedRoles={['REVIEWER']}>
                   <ArtifactReview />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/reviewer/history"
               element={
-                <RoleRoute allowedRoles={['REVIEWER']}>
+                <PrivateRoute allowedRoles={['REVIEWER']}>
                   <ReviewHistory />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
 
@@ -314,57 +295,57 @@ function App() {
             <Route
               path="/admin"
               element={
-                <RoleRoute allowedRoles={['ADMIN']}>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminPanel />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/admin/dashboard"
               element={
-                <RoleRoute allowedRoles={['ADMIN']}>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminDashboard />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/admin/researcher-requests"
               element={
-                <RoleRoute allowedRoles={['ADMIN']}>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminResearcherRequests />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/admin/reactivation-requests"
               element={
-                <RoleRoute allowedRoles={['ADMIN']}>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminReactivationRequests />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/admin/users"
               element={
-                <RoleRoute allowedRoles={['ADMIN']}>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminUsers />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/admin/studies"
               element={
-                <RoleRoute allowedRoles={['ADMIN']}>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <MonitorStudies />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
             <Route
               path="/admin/reports"
               element={
-                <RoleRoute allowedRoles={['ADMIN']}>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <ViewReports />
-                </RoleRoute>
+                </PrivateRoute>
               }
             />
 
