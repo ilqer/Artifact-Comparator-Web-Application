@@ -13,7 +13,6 @@ import PendingApproval from './pages/PendingApproval';
 import Rejected from './pages/Rejected';
 
 // ==================== NEW IMPORTS - Researcher Pages ====================
-import ResearcherDashboard from './pages/researcher/ResearcherDashboard';
 import CreateEditStudy from './pages/researcher/CreateEditStudy';
 import StudyPreview from './pages/researcher/StudyPreview';
 import AssignArtifacts from './pages/researcher/AssignArtifacts';
@@ -24,19 +23,16 @@ import CreateQuiz from './pages/researcher/CreateQuiz';
 import StudyResults from './pages/researcher/StudyResults';
 
 // ==================== NEW IMPORTS - Participant Pages ====================
-import ParticipantDashboard from './pages/participant/ParticipantDashboard';
 import AssignedStudyDetail from './pages/participant/AssignedStudyDetail';
 import QuizPage from './pages/participant/QuizPage';
 import ResultsFeedback from './pages/participant/ResultsFeedback';
 
 // ==================== NEW IMPORTS - Reviewer Pages ====================
-import ReviewerDashboard from './pages/reviewer/ReviewerDashboard';
 import AssignedReviews from './pages/reviewer/AssignedReviews';
 import ArtifactReview from './pages/reviewer/ArtifactReview';
 import ReviewHistory from './pages/reviewer/ReviewHistory';
 
 // ==================== NEW IMPORTS - Admin Pages (additional) ====================
-import AdminDashboard from './pages/admin/AdminDashboard';
 import MonitorStudies from './pages/admin/MonitorStudies';
 import ViewReports from './pages/admin/ViewReports';
 
@@ -136,14 +132,6 @@ function App() {
 
             {/* ==================== RESEARCHER ROUTES ==================== */}
             <Route
-              path="/researcher/dashboard"
-              element={
-                <PrivateRoute allowedRoles={['RESEARCHER']}>
-                  <ResearcherDashboard />
-                </PrivateRoute>
-              }
-            />
-            <Route
               path="/researcher/create-study"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
@@ -218,14 +206,6 @@ function App() {
 
             {/* ==================== PARTICIPANT ROUTES ==================== */}
             <Route
-              path="/participant/dashboard"
-              element={
-                <PrivateRoute allowedRoles={['PARTICIPANT']}>
-                  <ParticipantDashboard />
-                </PrivateRoute>
-              }
-            />
-            <Route
               path="/participant/study/:studyId"
               element={
                 <PrivateRoute allowedRoles={['PARTICIPANT']}>
@@ -260,14 +240,6 @@ function App() {
 
             {/* ==================== REVIEWER ROUTES ==================== */}
             <Route
-              path="/reviewer/dashboard"
-              element={
-                <PrivateRoute allowedRoles={['REVIEWER']}>
-                  <ReviewerDashboard />
-                </PrivateRoute>
-              }
-            />
-            <Route
               path="/reviewer/reviews"
               element={
                 <PrivateRoute allowedRoles={['REVIEWER']}>
@@ -298,14 +270,6 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminPanel />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/admin/dashboard"
-              element={
-                <PrivateRoute allowedRoles={['ADMIN']}>
-                  <AdminDashboard />
                 </PrivateRoute>
               }
             />

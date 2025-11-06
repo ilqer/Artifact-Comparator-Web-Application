@@ -10,6 +10,7 @@ import AppNavbar from './components/AppNavbar';
 import Header from './components/Header';
 import MainGrid from './components/MainGrid';
 import SideMenu from './components/SideMenu';
+import RoleDashboard from './components/RoleDashboard';
 import AppTheme from '../shared-theme/AppTheme';
 import {
   chartsCustomizations,
@@ -462,8 +463,10 @@ export default function Dashboard(props) {
   // Render content based on selected tab
   const renderContent = () => {
     switch (currentTab) {
-      case 'Home':
-        return <MainGrid />;
+        case 'Home':
+            return <MainGrid />;
+        case 'Role Specific':
+            return <RoleDashboard user={user} />;
       case 'Analytics':
         return (
           <Box sx={{ p: 3, width: '100%', maxWidth: 1400 }}>
