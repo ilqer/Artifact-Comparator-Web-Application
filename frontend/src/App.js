@@ -2,7 +2,6 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Dashboard from './pages/Dashboard';
-import Dashboardnew from './pages/Dashboardnew';
 import './styles/App.css';
 import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
@@ -70,7 +69,7 @@ function App() {
               path="/dashboard"
               element={
                 <PrivateRoute>
-                  <Dashboardnew />
+                  <Dashboard />
                 </PrivateRoute>
               }
             />
