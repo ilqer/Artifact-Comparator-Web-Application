@@ -495,7 +495,7 @@ export default function Dashboard(props) {
                   </CardContent>
                   <Divider />
                   <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/admin/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
                       Open
                     </Button>
                   </CardActions>
@@ -633,7 +633,7 @@ export default function Dashboard(props) {
                   </CardContent>
                   <Divider />
                   <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
                       Open
                     </Button>
                   </CardActions>
@@ -727,7 +727,7 @@ export default function Dashboard(props) {
                   </CardContent>
                   <Divider />
                   <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/participant/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
                       Open
                     </Button>
                   </CardActions>
@@ -777,7 +777,7 @@ export default function Dashboard(props) {
                   </CardContent>
                   <Divider />
                   <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/reviewer/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
                       Open
                     </Button>
                   </CardActions>
