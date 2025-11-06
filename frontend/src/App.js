@@ -5,49 +5,86 @@ import Dashboard from './pages/Dashboard';
 import './styles/App.css';
 import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
+import AdminPanel from './pages/AdminPanel';
 import AdminResearcherRequests from './pages/AdminResearcherRequests';
 import AdminReactivationRequests from './pages/AdminReactivationRequests';
-import AdminPanel from './pages/AdminPanel';
 import AdminUsers from './pages/AdminUsers';
 import PendingApproval from './pages/PendingApproval';
 import Rejected from './pages/Rejected';
 
-const PrivateRoute = ({ children }) => {
+// ==================== NEW IMPORTS - Researcher Pages ====================
+import CreateEditStudy from './pages/researcher/CreateEditStudy';
+import StudyPreview from './pages/researcher/StudyPreview';
+import AssignArtifacts from './pages/researcher/AssignArtifacts';
+import ParticipantEnrollment from './pages/researcher/ParticipantEnrollment';
+import StudyStatistics from './pages/researcher/StudyStatistics';
+import AIArtifactGenerator from './pages/researcher/AIArtifactGenerator';
+import CreateQuiz from './pages/researcher/CreateQuiz';
+import StudyResults from './pages/researcher/StudyResults';
+
+// ==================== NEW IMPORTS - Participant Pages ====================
+import AssignedStudyDetail from './pages/participant/AssignedStudyDetail';
+import QuizPage from './pages/participant/QuizPage';
+import ResultsFeedback from './pages/participant/ResultsFeedback';
+
+// ==================== NEW IMPORTS - Reviewer Pages ====================
+import AssignedReviews from './pages/reviewer/AssignedReviews';
+import ArtifactReview from './pages/reviewer/ArtifactReview';
+import ReviewHistory from './pages/reviewer/ReviewHistory';
+
+// ==================== NEW IMPORTS - Admin Pages (additional) ====================
+import MonitorStudies from './pages/admin/MonitorStudies';
+import ViewReports from './pages/admin/ViewReports';
+
+// ==================== NEW IMPORTS - Shared Pages ====================
+import SideBySideComparator from './pages/shared/SideBySideComparator';
+import NotificationsPage from './pages/shared/NotificationsPage';
+import StudyHistory from './pages/shared/StudyHistory';
+import ErrorPage from './pages/shared/ErrorPage';
+import AccessDenied from './pages/shared/AccessDenied';
+import NotFound from './pages/shared/NotFound';
+
+import './styles/App.css';
+
+// ==================== ROUTE GUARDS ====================
+const PrivateRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
   
-  if (loading) {
-    return <div className="loading">Loading...</div>;
-  }
-  
+  if (loading) return <div className="loading">Loading...</div>;
   if (!user) return <Navigate to="/login" />;
-  // If user requested researcher, allow only the pending page
+  
   if (user.researcherRequested && location.pathname !== '/pending-approval') {
     return <Navigate to="/pending-approval" replace />;
   }
-  // If user was rejected, send to rejection info page
+  
   if (user.researcherRejected && location.pathname !== '/rejected') {
     return <Navigate to="/rejected" replace />;
   }
+  
+  // Allow ADMIN to access all pages, or check if user role is in allowedRoles
+  if (allowedRoles && user.role !== 'ADMIN' && !allowedRoles.includes(user.role)) {
+    return <Navigate to="/access-denied" replace />;
+  }
+  
   return children;
 };
 
 const PublicRoute = ({ children }) => {
   const { user, loading } = useAuth();
   
-  if (loading) {
-    return <div className="loading">Loading...</div>;
-  }
-  
+  if (loading) return <div className="loading">Loading...</div>;
   return user ? <Navigate to="/dashboard" /> : children;
 };
 
+// ==================== MAIN APP COMPONENT ====================
 function App() {
   return (
     <AuthProvider>
       <Router>
         <div className="app">
           <Routes>
+            {/* ==================== PUBLIC ROUTES ==================== */}
             <Route path="/" element={<Navigate to="/login" />} />
             <Route
               path="/login"
@@ -65,6 +102,8 @@ function App() {
                 </PublicRoute>
               }
             />
+
+            {/* ==================== MAIN DASHBOARD ==================== */}
             <Route
               path="/dashboard"
               element={
@@ -73,6 +112,8 @@ function App() {
                 </PrivateRoute>
               }
             />
+
+            {/* ==================== AUTH STATUS PAGES ==================== */}
             <Route
               path="/pending-approval"
               element={
@@ -89,10 +130,146 @@ function App() {
                 </PrivateRoute>
               }
             />
+
+            {/* ==================== RESEARCHER ROUTES ==================== */}
+            <Route
+              path="/researcher/create-study"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <CreateEditStudy />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/study/:studyId/edit"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <CreateEditStudy />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/study/:studyId"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <StudyPreview />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/study/:studyId/artifacts"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <AssignArtifacts />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/study/:studyId/participants"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <ParticipantEnrollment />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/study/:studyId/statistics"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <StudyStatistics />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/study/:studyId/results"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <StudyResults />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/ai-generator"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <AIArtifactGenerator />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/create-quiz"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <CreateQuiz />
+                </PrivateRoute>
+              }
+            />
+
+            {/* ==================== PARTICIPANT ROUTES ==================== */}
+            <Route
+              path="/participant/study/:studyId"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <AssignedStudyDetail />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/participant/study/:studyId/task/:taskId"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <SideBySideComparator />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/participant/quiz/:quizId"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <QuizPage />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/participant/results"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <ResultsFeedback />
+                </PrivateRoute>
+              }
+            />
+
+            {/* ==================== REVIEWER ROUTES ==================== */}
+            <Route
+              path="/reviewer/reviews"
+              element={
+                <PrivateRoute allowedRoles={['REVIEWER']}>
+                  <AssignedReviews />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/reviewer/review/:reviewId"
+              element={
+                <PrivateRoute allowedRoles={['REVIEWER']}>
+                  <ArtifactReview />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/reviewer/history"
+              element={
+                <PrivateRoute allowedRoles={['REVIEWER']}>
+                  <ReviewHistory />
+                </PrivateRoute>
+              }
+            />
+
+            {/* ==================== ADMIN ROUTES ==================== */}
             <Route
               path="/admin"
               element={
-                <PrivateRoute>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminPanel />
                 </PrivateRoute>
               }
@@ -100,7 +277,7 @@ function App() {
             <Route
               path="/admin/researcher-requests"
               element={
-                <PrivateRoute>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminResearcherRequests />
                 </PrivateRoute>
               }
@@ -108,7 +285,7 @@ function App() {
             <Route
               path="/admin/reactivation-requests"
               element={
-                <PrivateRoute>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminReactivationRequests />
                 </PrivateRoute>
               }
@@ -116,11 +293,60 @@ function App() {
             <Route
               path="/admin/users"
               element={
-                <PrivateRoute>
+                <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminUsers />
                 </PrivateRoute>
               }
             />
+            <Route
+              path="/admin/studies"
+              element={
+                <PrivateRoute allowedRoles={['ADMIN']}>
+                  <MonitorStudies />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <PrivateRoute allowedRoles={['ADMIN']}>
+                  <ViewReports />
+                </PrivateRoute>
+              }
+            />
+
+            {/* ==================== SHARED ROUTES ==================== */}
+            <Route
+              path="/notifications"
+              element={
+                <PrivateRoute>
+                  <NotificationsPage />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/history"
+              element={
+                <PrivateRoute>
+                  <StudyHistory />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/comparator/:studyId/:taskId"
+              element={
+                <PrivateRoute>
+                  <SideBySideComparator />
+                </PrivateRoute>
+              }
+            />
+
+            {/* ==================== ERROR PAGES ==================== */}
+            <Route path="/access-denied" element={<AccessDenied />} />
+            <Route path="/error" element={<ErrorPage />} />
+
+            {/* ==================== CATCH-ALL (404) ==================== */}
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </div>
       </Router>
