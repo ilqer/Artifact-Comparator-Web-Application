@@ -1,8 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import Register from './pages/Register';
-import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Dashboardnew from './pages/Dashboardnew';
 import './styles/App.css';
@@ -121,30 +119,6 @@ function App() {
               element={
                 <PrivateRoute>
                   <AdminUsers />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/registerold"
-              element={
-                <PublicRoute>
-                  <Register />
-                </PublicRoute>
-              }
-            />
-            <Route
-              path="/loginold"
-              element={
-                <PublicRoute>
-                  <Login />
-                </PublicRoute>
-              }
-            />
-            <Route
-              path="/dashboardold"
-              element={
-                <PrivateRoute>
-                  <Dashboard />
                 </PrivateRoute>
               }
             />
