@@ -65,7 +65,8 @@ const PrivateRoute = ({ children, allowedRoles }) => {
     return <Navigate to="/rejected" replace />;
   }
   
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  // Allow ADMIN to access all pages, or check if user role is in allowedRoles
+  if (allowedRoles && user.role !== 'ADMIN' && !allowedRoles.includes(user.role)) {
     return <Navigate to="/access-denied" replace />;
   }
   
