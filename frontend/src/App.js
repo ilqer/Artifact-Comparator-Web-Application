@@ -28,6 +28,7 @@ import QuizPage from './pages/participant/QuizPage';
 import ResultsFeedback from './pages/participant/ResultsFeedback';
 
 // ==================== NEW IMPORTS - Reviewer Pages ====================
+import ReviewerDashboard from './pages/reviewer/ReviewerDashboard';
 import AssignedReviews from './pages/reviewer/AssignedReviews';
 import ArtifactReview from './pages/reviewer/ArtifactReview';
 import ReviewHistory from './pages/reviewer/ReviewHistory';
@@ -240,30 +241,10 @@ function App() {
             />
 
             {/* ==================== REVIEWER ROUTES ==================== */}
-            <Route
-              path="/reviewer/reviews"
-              element={
-                <PrivateRoute allowedRoles={['REVIEWER']}>
-                  <AssignedReviews />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/reviewer/review/:reviewId"
-              element={
-                <PrivateRoute allowedRoles={['REVIEWER']}>
-                  <ArtifactReview />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/reviewer/history"
-              element={
-                <PrivateRoute allowedRoles={['REVIEWER']}>
-                  <ReviewHistory />
-                </PrivateRoute>
-              }
-            />
+            <Route path="/reviewer/dashboard" element={<PrivateRoute><ReviewerDashboard /></PrivateRoute>} />
+            <Route path="/reviewer/reviews" element={<PrivateRoute><AssignedReviews /></PrivateRoute>} />
+            <Route path="/reviewer/review/:reviewId" element={<PrivateRoute><ArtifactReview /></PrivateRoute>} />
+            <Route path="/reviewer/history" element={<PrivateRoute><ReviewHistory /></PrivateRoute>} />
 
             {/* ==================== ADMIN ROUTES ==================== */}
             <Route

@@ -1,56 +1,524 @@
-import React from 'react';
+import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import AppTheme from '../../shared-theme/AppTheme';
-import ColorModeSelect from '../../shared-theme/ColorModeSelect';
-import AppBar from '@mui/material/AppBar';
-import Toolbar from '@mui/material/Toolbar';
+import { alpha } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import AppNavbar from '../components/AppNavbar';
+import Header from '../components/Header';
+import SideMenu from '../components/SideMenu';
+import AppTheme from '../../shared-theme/AppTheme';
+import {
+  chartsCustomizations,
+  dataGridCustomizations,
+  datePickersCustomizations,
+  treeViewCustomizations,
+} from '../theme/customizations';
+
+// Import MUI components
 import Typography from '@mui/material/Typography';
-import Container from '@mui/material/Container';
 import Paper from '@mui/material/Paper';
 import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import Card from '@mui/material/CardContent';
+import LinearProgress from '@mui/material/LinearProgress';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Divider from '@mui/material/Divider';
+import TextField from '@mui/material/TextField';
+import MenuItem from '@mui/material/MenuItem';
 
-const ReviewHistory = () => {
+// Icons
+import DownloadIcon from '@mui/icons-material/Download';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import FlagIcon from '@mui/icons-material/Flag';
+import CancelIcon from '@mui/icons-material/Cancel';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import BarChartIcon from '@mui/icons-material/BarChart';
+
+const xThemeComponents = {
+  ...chartsCustomizations,
+  ...dataGridCustomizations,
+  ...datePickersCustomizations,
+  ...treeViewCustomizations,
+};
+
+export default function ReviewHistory(props) {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  
+  const [currentTab, setCurrentTab] = React.useState('Review History');
+  const [history, setHistory] = React.useState([]);
+  const [loading, setLoading] = React.useState(false);
+  const [timeFilter, setTimeFilter] = React.useState('all');
+
+  // Load history
+  React.useEffect(() => {
+    setLoading(true);
+    setTimeout(() => {
+      const mockHistory = [
+        {
+          id: 1,
+          studyName: 'Code Quality Comparison Study',
+          participantName: 'John Doe',
+          reviewDate: '2025-11-05T14:30:00',
+          decision: 'approved',
+          qualityScore: 4.5,
+          issuesFound: 2,
+          timeSpent: '18 minutes'
+        },
+        {
+          id: 2,
+          studyName: 'AI vs Human Documentation',
+          participantName: 'Jane Smith',
+          reviewDate: '2025-11-04T10:15:00',
+          decision: 'approved',
+          qualityScore: 5.0,
+          issuesFound: 0,
+          timeSpent: '12 minutes'
+        },
+        {
+          id: 3,
+          studyName: 'Test Case Evaluation',
+          participantName: 'Bob Johnson',
+          reviewDate: '2025-11-03T16:45:00',
+          decision: 'approved',
+          qualityScore: 4.0,
+          issuesFound: 1,
+          timeSpent: '15 minutes'
+        },
+        {
+          id: 4,
+          studyName: 'Code Quality Comparison Study',
+          participantName: 'Alice Williams',
+          reviewDate: '2025-11-02T09:20:00',
+          decision: 'flagged',
+          qualityScore: 2.5,
+          issuesFound: 5,
+          timeSpent: '25 minutes'
+        },
+        {
+          id: 5,
+          studyName: 'UML Diagram Assessment',
+          participantName: 'Charlie Brown',
+          reviewDate: '2025-11-01T13:00:00',
+          decision: 'rejected',
+          qualityScore: 2.0,
+          issuesFound: 4,
+          timeSpent: '20 minutes'
+        },
+        {
+          id: 6,
+          studyName: 'API Design Comparison',
+          participantName: 'David Lee',
+          reviewDate: '2025-10-31T11:30:00',
+          decision: 'approved',
+          qualityScore: 4.5,
+          issuesFound: 1,
+          timeSpent: '14 minutes'
+        },
+        {
+          id: 7,
+          studyName: 'Database Schema Review',
+          participantName: 'Emma Wilson',
+          reviewDate: '2025-10-30T15:20:00',
+          decision: 'approved',
+          qualityScore: 5.0,
+          issuesFound: 0,
+          timeSpent: '10 minutes'
+        },
+        {
+          id: 8,
+          studyName: 'Security Analysis Study',
+          participantName: 'Frank Miller',
+          reviewDate: '2025-10-29T10:45:00',
+          decision: 'approved',
+          qualityScore: 4.0,
+          issuesFound: 2,
+          timeSpent: '16 minutes'
+        },
+      ];
+      setHistory(mockHistory);
+      setLoading(false);
+    }, 800);
+  }, []);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+  
+  const handleProfileClick = () => {
+    navigate('/dashboard');
+  };
+
+  const getDecisionColor = (decision) => {
+    switch (decision) {
+      case 'approved': return 'success';
+      case 'rejected': return 'error';
+      case 'flagged': return 'warning';
+      default: return 'default';
+    }
+  };
+
+  const getDecisionIcon = (decision) => {
+    switch (decision) {
+      case 'approved': return <CheckCircleIcon fontSize="small" />;
+      case 'rejected': return <CancelIcon fontSize="small" />;
+      case 'flagged': return <FlagIcon fontSize="small" />;
+      default: return null;
+    }
+  };
+
+  // Filter by time
+  const filteredHistory = React.useMemo(() => {
+    if (timeFilter === 'all') return history;
+    
+    const now = new Date();
+    const filtered = history.filter(item => {
+      const reviewDate = new Date(item.reviewDate);
+      const diffDays = (now - reviewDate) / (1000 * 60 * 60 * 24);
+      
+      switch (timeFilter) {
+        case 'week':
+          return diffDays <= 7;
+        case 'month':
+          return diffDays <= 30;
+        case '3months':
+          return diffDays <= 90;
+        default:
+          return true;
+      }
+    });
+    
+    return filtered;
+  }, [history, timeFilter]);
+
+  // Calculate statistics
+  const stats = React.useMemo(() => {
+    const total = filteredHistory.length;
+    const approved = filteredHistory.filter(h => h.decision === 'approved').length;
+    const rejected = filteredHistory.filter(h => h.decision === 'rejected').length;
+    const flagged = filteredHistory.filter(h => h.decision === 'flagged').length;
+    const avgQuality = total > 0 
+      ? (filteredHistory.reduce((sum, h) => sum + h.qualityScore, 0) / total).toFixed(2)
+      : 0;
+    const totalIssues = filteredHistory.reduce((sum, h) => sum + h.issuesFound, 0);
+    
+    return {
+      total,
+      approved,
+      rejected,
+      flagged,
+      avgQuality,
+      totalIssues,
+      approvalRate: total > 0 ? ((approved / total) * 100).toFixed(1) : 0
+    };
+  }, [filteredHistory]);
+
+  const handleExport = () => {
+    // Create CSV content
+    const headers = ['Study Name', 'Participant', 'Review Date', 'Decision', 'Quality Score', 'Issues Found', 'Time Spent'];
+    const rows = filteredHistory.map(item => [
+      item.studyName,
+      item.participantName,
+      new Date(item.reviewDate).toLocaleString(),
+      item.decision,
+      item.qualityScore,
+      item.issuesFound,
+      item.timeSpent
+    ]);
+    
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.join(','))
+    ].join('\n');
+    
+    // Create download link
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `review-history-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const renderHistoryContent = () => (
+    <Box sx={{ width: '100%', maxWidth: 1400, mx: 'auto' }}>
+      {/* Statistics Cards */}
+      <Grid container spacing={3} sx={{ mb: 4 }}>
+        <Grid item xs={12} sm={6} md={3}>
+          <Paper sx={{ p: 3, textAlign: 'center' }}>
+            <BarChartIcon color="primary" sx={{ fontSize: 40, mb: 1 }} />
+            <Typography variant="h3">{stats.total}</Typography>
+            <Typography variant="body2" color="text.secondary">Total Reviews</Typography>
+          </Paper>
+        </Grid>
+        <Grid item xs={12} sm={6} md={3}>
+          <Paper sx={{ p: 3, textAlign: 'center', bgcolor: 'success.50' }}>
+            <CheckCircleIcon color="success" sx={{ fontSize: 40, mb: 1 }} />
+            <Typography variant="h3">{stats.approved}</Typography>
+            <Typography variant="body2" color="text.secondary">Approved</Typography>
+            <Typography variant="caption" color="success.main">
+              {stats.approvalRate}% approval rate
+            </Typography>
+          </Paper>
+        </Grid>
+        <Grid item xs={12} sm={6} md={3}>
+          <Paper sx={{ p: 3, textAlign: 'center' }}>
+            <TrendingUpIcon color="info" sx={{ fontSize: 40, mb: 1 }} />
+            <Typography variant="h3">{stats.avgQuality}</Typography>
+            <Typography variant="body2" color="text.secondary">Avg Quality Score</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Out of 5.0
+            </Typography>
+          </Paper>
+        </Grid>
+        <Grid item xs={12} sm={6} md={3}>
+          <Paper sx={{ p: 3, textAlign: 'center', bgcolor: 'warning.50' }}>
+            <FlagIcon color="warning" sx={{ fontSize: 40, mb: 1 }} />
+            <Typography variant="h3">{stats.totalIssues}</Typography>
+            <Typography variant="body2" color="text.secondary">Total Issues Found</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {stats.flagged} flagged, {stats.rejected} rejected
+            </Typography>
+          </Paper>
+        </Grid>
+      </Grid>
+
+      {/* Filters and Actions */}
+      <Paper sx={{ p: 3, mb: 3 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+          <Typography variant="h6">Review History</Typography>
+          <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+            <TextField
+              select
+              label="Time Period"
+              value={timeFilter}
+              onChange={(e) => setTimeFilter(e.target.value)}
+              sx={{ minWidth: 150 }}
+              size="small"
+            >
+              <MenuItem value="all">All Time</MenuItem>
+              <MenuItem value="week">Last 7 Days</MenuItem>
+              <MenuItem value="month">Last 30 Days</MenuItem>
+              <MenuItem value="3months">Last 3 Months</MenuItem>
+            </TextField>
+            <Button
+              variant="contained"
+              startIcon={<DownloadIcon />}
+              onClick={handleExport}
+              disabled={filteredHistory.length === 0}
+            >
+              Export CSV
+            </Button>
+          </Box>
+        </Box>
+      </Paper>
+
+      {/* History Table */}
+      <TableContainer component={Paper}>
+        {loading ? (
+          <Box sx={{ p: 3 }}>
+            <LinearProgress />
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
+              Loading history...
+            </Typography>
+          </Box>
+        ) : filteredHistory.length === 0 ? (
+          <Box sx={{ p: 5, textAlign: 'center' }}>
+            <Typography variant="h6" gutterBottom>No review history</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {timeFilter !== 'all' 
+                ? 'No reviews found in the selected time period' 
+                : 'You haven\'t completed any reviews yet'}
+            </Typography>
+          </Box>
+        ) : (
+          <>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Study Name</TableCell>
+                  <TableCell>Participant</TableCell>
+                  <TableCell>Review Date</TableCell>
+                  <TableCell>Decision</TableCell>
+                  <TableCell align="center">Quality Score</TableCell>
+                  <TableCell align="center">Issues Found</TableCell>
+                  <TableCell>Time Spent</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredHistory.map((item) => (
+                  <TableRow key={item.id} hover>
+                    <TableCell>
+                      <Typography variant="body2" fontWeight="medium">
+                        {item.studyName}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{item.participantName}</Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2">
+                        {new Date(item.reviewDate).toLocaleDateString()}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {new Date(item.reviewDate).toLocaleTimeString([], { 
+                          hour: '2-digit', 
+                          minute: '2-digit' 
+                        })}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        icon={getDecisionIcon(item.decision)}
+                        label={item.decision.charAt(0).toUpperCase() + item.decision.slice(1)}
+                        size="small"
+                        color={getDecisionColor(item.decision)}
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <Typography variant="body1" fontWeight="bold">
+                          {item.qualityScore.toFixed(1)}
+                        </Typography>
+                        <LinearProgress 
+                          variant="determinate" 
+                          value={(item.qualityScore / 5) * 100} 
+                          sx={{ width: 60, height: 4, borderRadius: 1 }}
+                          color={
+                            item.qualityScore >= 4 ? 'success' : 
+                            item.qualityScore >= 3 ? 'warning' : 
+                            'error'
+                          }
+                        />
+                      </Box>
+                    </TableCell>
+                    <TableCell align="center">
+                      {item.issuesFound > 0 ? (
+                        <Chip 
+                          label={item.issuesFound} 
+                          size="small" 
+                          color="warning"
+                          icon={<FlagIcon />}
+                        />
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">-</Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{item.timeSpent}</Typography>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            
+            <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
+              <Typography variant="body2" color="text.secondary">
+                Showing {filteredHistory.length} review{filteredHistory.length !== 1 ? 's' : ''}
+              </Typography>
+            </Box>
+          </>
+        )}
+      </TableContainer>
+
+      {/* Performance Insights */}
+      {filteredHistory.length > 0 && (
+        <Paper sx={{ p: 3, mt: 3 }}>
+          <Typography variant="h6" gutterBottom>Performance Insights</Typography>
+          <Divider sx={{ mb: 2 }} />
+          <Grid container spacing={3}>
+            <Grid item xs={12} md={4}>
+              <Card>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                  Review Efficiency
+                </Typography>
+                <Typography variant="h5" color="primary">
+                  {(filteredHistory.length / Math.max(1, Math.ceil((new Date() - new Date(filteredHistory[filteredHistory.length - 1]?.reviewDate)) / (1000 * 60 * 60 * 24)))).toFixed(1)}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Reviews per day
+                </Typography>
+              </Card>
+            </Grid>
+            <Grid item xs={12} md={4}>
+              <Card>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                  Quality Trend
+                </Typography>
+                <Typography variant="h5" color="success.main">
+                  {stats.avgQuality >= 4 ? '↑ Excellent' : stats.avgQuality >= 3 ? '→ Good' : '↓ Needs Improvement'}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Average score: {stats.avgQuality}/5.0
+                </Typography>
+              </Card>
+            </Grid>
+            <Grid item xs={12} md={4}>
+              <Card>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                  Issue Detection Rate
+                </Typography>
+                <Typography variant="h5" color="info.main">
+                  {((stats.totalIssues / Math.max(1, stats.total)) * 100).toFixed(0)}%
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {stats.totalIssues} issues in {stats.total} reviews
+                </Typography>
+              </Card>
+            </Grid>
+          </Grid>
+        </Paper>
+      )}
+    </Box>
+  );
 
   return (
-    <AppTheme>
+    <AppTheme {...props} themeComponents={xThemeComponents}>
+      <CssBaseline enableColorScheme />
       <Box sx={{ display: 'flex' }}>
-        <CssBaseline />
-        <AppBar position="fixed" color="default" elevation={0}>
-          <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
-              <ArrowBackIcon />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>Review History</Typography>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
-        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
-          <Toolbar />
-          <Container maxWidth="lg">
-            <Paper sx={{ p: 3 }}>
-              <Typography variant="h4" gutterBottom>Review History</Typography>
-              <Typography variant="body1" paragraph>
-                This is a dummy page for Review History. Content will be implemented here.
-              </Typography>
-              <Typography>Your past review history and statistics.</Typography>
-              <Box sx={{ mt: 3 }}>
-                <Button variant="outlined" onClick={() => navigate(-1)}>
-                  Go Back
-                </Button>
-              </Box>
-            </Paper>
-          </Container>
+        <SideMenu 
+          currentTab={currentTab} 
+          onTabChange={setCurrentTab} 
+          onLogout={handleLogout} 
+          onProfileClick={handleProfileClick} 
+          user={user} 
+        />
+        <AppNavbar />
+        <Box
+          component="main"
+          sx={(theme) => ({
+            flexGrow: 1,
+            backgroundColor: theme.vars
+              ? `rgba(${theme.vars.palette.background.defaultChannel} / 1)`
+              : alpha(theme.palette.background.default, 1),
+            overflow: 'auto',
+            minHeight: '100vh',
+          })}
+        >
+          <Stack
+            spacing={2}
+            sx={{
+              alignItems: 'center',
+              mx: 3,
+              pb: 5,
+              mt: { xs: 8, md: 0 },
+            }}
+          >
+            <Header currentTab={currentTab} />
+            {renderHistoryContent()}
+          </Stack>
         </Box>
       </Box>
     </AppTheme>
   );
-};
-
-export default ReviewHistory;
+}
