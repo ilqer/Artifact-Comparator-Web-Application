@@ -9,6 +9,10 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+<<<<<<< Updated upstream
+=======
+import java.util.List;
+>>>>>>> Stashed changes
 
 @Entity
 @Table(name = "users")
@@ -43,11 +47,16 @@ public class User {
     @Column(nullable = false)
     private Role role = Role.PARTICIPANT;
     
+<<<<<<< Updated upstream
     @Column(nullable = false)
     private Boolean researcherRequested = false;
 
     @Column(nullable = false)
     private Boolean researcherRejected = false;
+=======
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private List<ResearcherRequest> researcherRequests;
+>>>>>>> Stashed changes
 
     @Column(nullable = false)
     private Boolean active = true;

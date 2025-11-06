@@ -2,7 +2,13 @@ package com.artifactcomparator.controller;
 
 import com.artifactcomparator.dto.MessageResponse;
 import com.artifactcomparator.dto.UserDTO;
+<<<<<<< Updated upstream
 import com.artifactcomparator.model.User;
+=======
+import com.artifactcomparator.model.ResearcherRequest;
+import com.artifactcomparator.model.User;
+import com.artifactcomparator.repository.ResearcherRequestRepository;
+>>>>>>> Stashed changes
 import com.artifactcomparator.security.JwtUtil;
 import com.artifactcomparator.service.UserService;
 import jakarta.validation.Valid;
@@ -22,7 +28,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+<<<<<<< Updated upstream
 import com.artifactcomparator.dto.MessageResponse;
+=======
+>>>>>>> Stashed changes
 
 
 @RestController
@@ -36,6 +45,12 @@ public class AuthController {
     private UserService userService;
     
     @Autowired
+<<<<<<< Updated upstream
+=======
+    private ResearcherRequestRepository researcherRequestRepository;
+    
+    @Autowired
+>>>>>>> Stashed changes
     private AuthenticationManager authenticationManager;
     
     @Autowired
@@ -53,16 +68,36 @@ public class AuthController {
             user.setEmail(request.getEmail());
             user.setPassword(request.getPassword());
             user.setFullName(request.getFullName());
+<<<<<<< Updated upstream
             // Default to participant role; if RESEARCHER requested, set a pending flag
             user.setRole(User.Role.PARTICIPANT);
             if (request.getRole() == User.Role.RESEARCHER) {
                 user.setResearcherRequested(true);
             } else if (request.getRole() == User.Role.REVIEWER) {
+=======
+            // Default to participant role; if RESEARCHER requested, create a request
+            user.setRole(User.Role.PARTICIPANT);
+            if (request.getRole() == User.Role.REVIEWER) {
+>>>>>>> Stashed changes
                 user.setRole(User.Role.REVIEWER);
             }
             
             User createdUser = userService.createUser(user);
+<<<<<<< Updated upstream
             UserDTO userDTO = UserDTO.fromEntity(createdUser);
+=======
+            
+            // If RESEARCHER role was requested, create a researcher request
+            if (request.getRole() == User.Role.RESEARCHER) {
+                ResearcherRequest researcherRequest = new ResearcherRequest();
+                researcherRequest.setUser(createdUser);
+                researcherRequest.setStatus(ResearcherRequest.Status.PENDING);
+                researcherRequestRepository.save(researcherRequest);
+            }
+            
+            // Fetch user again with requests to get updated DTO
+            UserDTO userDTO = userService.getUserById(createdUser.getId());
+>>>>>>> Stashed changes
 
             logger.info("User registered successfully: {}", request.getUsername());
             return ResponseEntity.status(HttpStatus.CREATED).body(userDTO);

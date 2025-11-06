@@ -10,3 +10,7 @@ import lombok.NoArgsConstructor;
 public class MessageResponse {
     private String message;
 }
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes

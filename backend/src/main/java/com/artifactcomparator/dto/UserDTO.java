@@ -1,5 +1,9 @@
 package com.artifactcomparator.dto;
 
+<<<<<<< Updated upstream
+=======
+import com.artifactcomparator.model.ResearcherRequest;
+>>>>>>> Stashed changes
 import com.artifactcomparator.model.User;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -9,6 +13,10 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+<<<<<<< Updated upstream
+=======
+import java.util.Comparator;
+>>>>>>> Stashed changes
 
 @Data
 @NoArgsConstructor
@@ -29,8 +37,13 @@ public class UserDTO {
     
     private User.Role role;
     private Boolean active;
+<<<<<<< Updated upstream
     private Boolean researcherRequested;
     private Boolean researcherRejected;
+=======
+    private Boolean researcherRequested; // Computed from latest request status
+    private Boolean researcherRejected; // Computed from latest request status
+>>>>>>> Stashed changes
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private Boolean reactivationRequested;
@@ -44,16 +57,42 @@ public class UserDTO {
         dto.setFullName(user.getFullName());
         dto.setRole(user.getRole());
         dto.setActive(user.getActive());
+<<<<<<< Updated upstream
         dto.setResearcherRequested(user.getResearcherRequested());
         dto.setResearcherRejected(user.getResearcherRejected());
+=======
+>>>>>>> Stashed changes
         dto.setCreatedAt(user.getCreatedAt());
         dto.setUpdatedAt(user.getUpdatedAt());
         dto.setReactivationRequested(user.getReactivationRequested());
         dto.setReactivationRejected(user.getReactivationRejected());
+<<<<<<< Updated upstream
+=======
+        
+        // Get the latest researcher request status
+        if (user.getResearcherRequests() != null && !user.getResearcherRequests().isEmpty()) {
+            ResearcherRequest latestRequest = user.getResearcherRequests().stream()
+                    .max(Comparator.comparing(ResearcherRequest::getRequestedAt))
+                    .orElse(null);
+            
+            if (latestRequest != null) {
+                dto.setResearcherRequested(latestRequest.getStatus() == ResearcherRequest.Status.PENDING);
+                dto.setResearcherRejected(latestRequest.getStatus() == ResearcherRequest.Status.REJECTED);
+            } else {
+                dto.setResearcherRequested(false);
+                dto.setResearcherRejected(false);
+            }
+        } else {
+            dto.setResearcherRequested(false);
+            dto.setResearcherRejected(false);
+        }
+        
+>>>>>>> Stashed changes
         return dto;
     }
 }
 
+<<<<<<< Updated upstream
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -104,3 +143,5 @@ class AuthResponse {
     private String token;
     private UserDTO user;
 }
+=======
+>>>>>>> Stashed changes

@@ -1,14 +1,30 @@
 package com.artifactcomparator.service;
 
 import com.artifactcomparator.dto.UserDTO;
+<<<<<<< Updated upstream
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+=======
+import com.artifactcomparator.model.ResearcherRequest;
+import com.artifactcomparator.model.User;
+import com.artifactcomparator.repository.ResearcherRequestRepository;
+import com.artifactcomparator.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+>>>>>>> Stashed changes
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+<<<<<<< Updated upstream
 import java.util.List;
+=======
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+>>>>>>> Stashed changes
 import java.util.stream.Collectors;
 
 @Service
@@ -18,6 +34,12 @@ public class UserService {
     private UserRepository userRepository;
 
     @Autowired
+<<<<<<< Updated upstream
+=======
+    private ResearcherRequestRepository researcherRequestRepository;
+
+    @Autowired
+>>>>>>> Stashed changes
     private PasswordEncoder passwordEncoder;
 
     public User createUser(User user) {
@@ -33,31 +55,79 @@ public class UserService {
     }
 
     public List<UserDTO> getAllUsers() {
+<<<<<<< Updated upstream
         return userRepository.findAll().stream()
+=======
+        return userRepository.findAllWithRequests().stream()
+>>>>>>> Stashed changes
                 .map(UserDTO::fromEntity)
                 .collect(Collectors.toList());
     }
 
     public UserDTO getUserById(Long id) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(id)
+=======
+        User user = userRepository.findByIdWithRequests(id)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
         return UserDTO.fromEntity(user);
     }
 
     public UserDTO getUserByUsername(String username) {
+<<<<<<< Updated upstream
         User user = userRepository.findByUsername(username)
+=======
+        User user = userRepository.findByUsernameWithRequests(username)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
         return UserDTO.fromEntity(user);
     }
 
+<<<<<<< Updated upstream
     public List<UserDTO> getPendingResearcherRequests() {
         return userRepository.findByResearcherRequestedTrue().stream()
                 .map(UserDTO::fromEntity)
+=======
+    @Transactional
+    public ResearcherRequest requestResearcherRole(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        // Check if there's already a pending request
+        Optional<ResearcherRequest> pendingRequest = researcherRequestRepository
+                .findByUserIdAndStatus(userId, ResearcherRequest.Status.PENDING);
+        if (pendingRequest.isPresent()) {
+            throw new RuntimeException("A pending researcher request already exists for this user");
+        }
+        
+        ResearcherRequest request = new ResearcherRequest();
+        request.setUser(user);
+        request.setStatus(ResearcherRequest.Status.PENDING);
+        request.setRequestedAt(LocalDateTime.now());
+        
+        return researcherRequestRepository.save(request);
+    }
+
+    public List<UserDTO> getPendingResearcherRequests() {
+        List<ResearcherRequest> pendingRequests = researcherRequestRepository
+                .findByStatus(ResearcherRequest.Status.PENDING);
+        // Fetch users with their requests to avoid lazy loading issues
+        return pendingRequests.stream()
+                .map(ResearcherRequest::getUser)
+                .map(user -> {
+                    // Ensure requests are loaded
+                    User userWithRequests = userRepository.findByIdWithRequests(user.getId())
+                            .orElse(user);
+                    return UserDTO.fromEntity(userWithRequests);
+                })
+>>>>>>> Stashed changes
                 .collect(Collectors.toList());
     }
 
     @Transactional
     public UserDTO approveResearcherRequest(Long userId) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         if (!Boolean.TRUE.equals(user.getResearcherRequested())) {
@@ -68,10 +138,37 @@ public class UserService {
         user.setResearcherRejected(false);
         User saved = userRepository.save(user);
         return UserDTO.fromEntity(saved);
+=======
+        User user = userRepository.findByIdWithRequests(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        ResearcherRequest request = researcherRequestRepository
+                .findByUserIdAndStatus(userId, ResearcherRequest.Status.PENDING)
+                .orElseThrow(() -> new RuntimeException("No pending researcher request for this user"));
+        
+        // Get current admin user for reviewedBy
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String adminUsername = authentication.getName();
+        User admin = userRepository.findByUsername(adminUsername)
+                .orElse(null);
+        
+        request.setStatus(ResearcherRequest.Status.APPROVED);
+        request.setReviewedAt(LocalDateTime.now());
+        request.setReviewedBy(admin);
+        researcherRequestRepository.save(request);
+        
+        user.setRole(User.Role.RESEARCHER);
+        User saved = userRepository.save(user);
+        // Fetch again with requests to return updated DTO
+        User updatedUser = userRepository.findByIdWithRequests(saved.getId())
+                .orElse(saved);
+        return UserDTO.fromEntity(updatedUser);
+>>>>>>> Stashed changes
     }
 
     @Transactional
     public UserDTO rejectResearcherRequest(Long userId) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         if (!Boolean.TRUE.equals(user.getResearcherRequested())) {
@@ -82,11 +179,41 @@ public class UserService {
         user.setResearcherRejected(true);
         User saved = userRepository.save(user);
         return UserDTO.fromEntity(saved);
+=======
+        User user = userRepository.findByIdWithRequests(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        ResearcherRequest request = researcherRequestRepository
+                .findByUserIdAndStatus(userId, ResearcherRequest.Status.PENDING)
+                .orElseThrow(() -> new RuntimeException("No pending researcher request for this user"));
+        
+        // Get current admin user for reviewedBy
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String adminUsername = authentication.getName();
+        User admin = userRepository.findByUsername(adminUsername)
+                .orElse(null);
+        
+        request.setStatus(ResearcherRequest.Status.REJECTED);
+        request.setReviewedAt(LocalDateTime.now());
+        request.setReviewedBy(admin);
+        researcherRequestRepository.save(request);
+        
+        // Keep role as is (likely PARTICIPANT)
+        User saved = userRepository.save(user);
+        // Fetch again with requests to return updated DTO
+        User updatedUser = userRepository.findByIdWithRequests(saved.getId())
+                .orElse(saved);
+        return UserDTO.fromEntity(updatedUser);
+>>>>>>> Stashed changes
     }
 
     @Transactional
     public UserDTO updateUser(Long id,String email, String fullName, String currentPassword, String newPassword) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(id)
+=======
+        User user = userRepository.findByIdWithRequests(id)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (email != null && !email.equals(user.getEmail())) {
@@ -108,12 +235,23 @@ public class UserService {
         }
 
         User updatedUser = userRepository.save(user);
+<<<<<<< Updated upstream
         return UserDTO.fromEntity(updatedUser);
+=======
+        // Fetch again with requests to return updated DTO
+        User userWithRequests = userRepository.findByIdWithRequests(updatedUser.getId())
+                .orElse(updatedUser);
+        return UserDTO.fromEntity(userWithRequests);
+>>>>>>> Stashed changes
     }
 
     @Transactional
     public UserDTO adminUpdateUser(Long id, String username, String email, String fullName, User.Role role, String newPassword) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(id)
+=======
+        User user = userRepository.findByIdWithRequests(id)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (username != null && !username.equals(user.getUsername())) {
@@ -143,7 +281,14 @@ public class UserService {
         }
 
         User updatedUser = userRepository.save(user);
+<<<<<<< Updated upstream
         return UserDTO.fromEntity(updatedUser);
+=======
+        // Fetch again with requests to return updated DTO
+        User userWithRequests = userRepository.findByIdWithRequests(updatedUser.getId())
+                .orElse(updatedUser);
+        return UserDTO.fromEntity(userWithRequests);
+>>>>>>> Stashed changes
     }
 
 
@@ -163,7 +308,11 @@ public class UserService {
     // User self-deactivation
     @Transactional
     public UserDTO deactivateAccount(Long userId) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(userId)
+=======
+        User user = userRepository.findByIdWithRequests(userId)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
         
         if (!user.getActive()) {
@@ -174,13 +323,24 @@ public class UserService {
         user.setReactivationRequested(false);
         user.setReactivationRejected(false);
         User saved = userRepository.save(user);
+<<<<<<< Updated upstream
         return UserDTO.fromEntity(saved);
+=======
+        // Fetch again with requests to return updated DTO
+        User userWithRequests = userRepository.findByIdWithRequests(saved.getId())
+                .orElse(saved);
+        return UserDTO.fromEntity(userWithRequests);
+>>>>>>> Stashed changes
     }
 
     // User requests reactivation
     @Transactional
     public UserDTO requestReactivation(String username) {
+<<<<<<< Updated upstream
         User user = userRepository.findByUsername(username)
+=======
+        User user = userRepository.findByUsernameWithRequests(username)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
         
         if (user.getActive()) {
@@ -194,20 +354,40 @@ public class UserService {
         user.setReactivationRequested(true);
         user.setReactivationRejected(false);
         User saved = userRepository.save(user);
+<<<<<<< Updated upstream
         return UserDTO.fromEntity(saved);
+=======
+        // Fetch again with requests to return updated DTO
+        User userWithRequests = userRepository.findByIdWithRequests(saved.getId())
+                .orElse(saved);
+        return UserDTO.fromEntity(userWithRequests);
+>>>>>>> Stashed changes
     }
 
     // Admin gets pending reactivation requests
     public List<UserDTO> getPendingReactivationRequests() {
         return userRepository.findByReactivationRequestedTrue().stream()
+<<<<<<< Updated upstream
                 .map(UserDTO::fromEntity)
+=======
+                .map(user -> {
+                    // Fetch with requests to avoid lazy loading issues
+                    User userWithRequests = userRepository.findByIdWithRequests(user.getId())
+                            .orElse(user);
+                    return UserDTO.fromEntity(userWithRequests);
+                })
+>>>>>>> Stashed changes
                 .collect(Collectors.toList());
     }
 
     // Admin approves reactivation
     @Transactional
     public UserDTO approveReactivation(Long userId) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(userId)
+=======
+        User user = userRepository.findByIdWithRequests(userId)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
         
         if (!Boolean.TRUE.equals(user.getReactivationRequested())) {
@@ -218,13 +398,24 @@ public class UserService {
         user.setReactivationRequested(false);
         user.setReactivationRejected(false);
         User saved = userRepository.save(user);
+<<<<<<< Updated upstream
         return UserDTO.fromEntity(saved);
+=======
+        // Fetch again with requests to return updated DTO
+        User userWithRequests = userRepository.findByIdWithRequests(saved.getId())
+                .orElse(saved);
+        return UserDTO.fromEntity(userWithRequests);
+>>>>>>> Stashed changes
     }
 
     // Admin rejects reactivation
     @Transactional
     public UserDTO rejectReactivation(Long userId) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(userId)
+=======
+        User user = userRepository.findByIdWithRequests(userId)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
         
         if (!Boolean.TRUE.equals(user.getReactivationRequested())) {
@@ -234,13 +425,24 @@ public class UserService {
         user.setReactivationRequested(false);
         user.setReactivationRejected(true);
         User saved = userRepository.save(user);
+<<<<<<< Updated upstream
         return UserDTO.fromEntity(saved);
+=======
+        // Fetch again with requests to return updated DTO
+        User userWithRequests = userRepository.findByIdWithRequests(saved.getId())
+                .orElse(saved);
+        return UserDTO.fromEntity(userWithRequests);
+>>>>>>> Stashed changes
     }
 
     // Admin activates/deactivates user directly
     @Transactional
     public UserDTO adminToggleUserStatus(Long userId, boolean active) {
+<<<<<<< Updated upstream
         User user = userRepository.findById(userId)
+=======
+        User user = userRepository.findByIdWithRequests(userId)
+>>>>>>> Stashed changes
                 .orElseThrow(() -> new RuntimeException("User not found"));
         
         user.setActive(active);
@@ -250,6 +452,13 @@ public class UserService {
             user.setReactivationRejected(false);
         }
         User saved = userRepository.save(user);
+<<<<<<< Updated upstream
         return UserDTO.fromEntity(saved);
+=======
+        // Fetch again with requests to return updated DTO
+        User userWithRequests = userRepository.findByIdWithRequests(saved.getId())
+                .orElse(saved);
+        return UserDTO.fromEntity(userWithRequests);
+>>>>>>> Stashed changes
     }
 }
