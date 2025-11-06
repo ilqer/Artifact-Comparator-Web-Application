@@ -42,12 +42,6 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role = Role.PARTICIPANT;
-    
-    @Column(nullable = false)
-    private Boolean researcherRequested = false;
-
-    @Column(nullable = false)
-    private Boolean researcherRejected = false;
 
     @Column(nullable = false)
     private Boolean active = true;
