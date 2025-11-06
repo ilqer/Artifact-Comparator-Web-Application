@@ -53,15 +53,19 @@ public class AuthController {
             user.setEmail(request.getEmail());
             user.setPassword(request.getPassword());
             user.setFullName(request.getFullName());
-            // Default to participant role; if RESEARCHER requested, set a pending flag
+            // Default to participant role; if RESEARCHER requested, create a researcher request
             user.setRole(User.Role.PARTICIPANT);
-            if (request.getRole() == User.Role.RESEARCHER) {
-                user.setResearcherRequested(true);
-            } else if (request.getRole() == User.Role.REVIEWER) {
+            if (request.getRole() == User.Role.REVIEWER) {
                 user.setRole(User.Role.REVIEWER);
             }
             
             User createdUser = userService.createUser(user);
+            
+            // If RESEARCHER role was requested, create a researcher request
+            if (request.getRole() == User.Role.RESEARCHER) {
+                userService.createResearcherRequest(createdUser);
+            }
+            
             UserDTO userDTO = UserDTO.fromEntity(createdUser);
 
             logger.info("User registered successfully: {}", request.getUsername());

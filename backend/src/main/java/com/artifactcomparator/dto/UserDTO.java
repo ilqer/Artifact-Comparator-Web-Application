@@ -29,12 +29,12 @@ public class UserDTO {
     
     private User.Role role;
     private Boolean active;
-    private Boolean researcherRequested;
-    private Boolean researcherRejected;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private Boolean reactivationRequested;
     private Boolean reactivationRejected;
+    private Boolean researcherRequested;
+    private Boolean researcherRejected;
     
     public static UserDTO fromEntity(User user) {
         UserDTO dto = new UserDTO();
@@ -44,12 +44,11 @@ public class UserDTO {
         dto.setFullName(user.getFullName());
         dto.setRole(user.getRole());
         dto.setActive(user.getActive());
-        dto.setResearcherRequested(user.getResearcherRequested());
-        dto.setResearcherRejected(user.getResearcherRejected());
         dto.setCreatedAt(user.getCreatedAt());
         dto.setUpdatedAt(user.getUpdatedAt());
         dto.setReactivationRequested(user.getReactivationRequested());
         dto.setReactivationRejected(user.getReactivationRejected());
+        // researcherRequested and researcherRejected will be set separately by UserService
         return dto;
     }
 }
