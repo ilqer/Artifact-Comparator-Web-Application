@@ -20,9 +20,17 @@ const MonitorStudies = () => {
 
   return (
     <AppTheme>
-      <Box sx={{ display: 'flex' }}>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
         <CssBaseline />
-        <AppBar position="fixed" color="default" elevation={0}>
+        <AppBar 
+          position="fixed" 
+          sx={{ 
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: 'divider'
+          }}
+          elevation={0}
+        >
           <Toolbar>
             <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
               <ArrowBackIcon />
@@ -31,7 +39,15 @@ const MonitorStudies = () => {
             <ColorModeSelect />
           </Toolbar>
         </AppBar>
-        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+        <Box 
+          component="main" 
+          sx={{ 
+            flexGrow: 1, 
+            p: 3, 
+            minHeight: '100vh',
+            bgcolor: 'background.default'
+          }}
+        >
           <Toolbar />
           <Container maxWidth="lg">
             <Paper sx={{ p: 3 }}>
