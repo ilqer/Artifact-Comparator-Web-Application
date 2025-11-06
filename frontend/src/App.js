@@ -1,8 +1,8 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-
 import Dashboard from './pages/Dashboard';
+import './styles/App.css';
 import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
 import AdminPanel from './pages/AdminPanel';

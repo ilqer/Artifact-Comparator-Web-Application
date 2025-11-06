@@ -1,7 +1,9 @@
 package com.artifactcomparator.service;
 
 import com.artifactcomparator.dto.UserDTO;
+import com.artifactcomparator.model.ResearcherRequest;
 import com.artifactcomparator.model.User;
+import com.artifactcomparator.repository.ResearcherRequestRepository;
 import com.artifactcomparator.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,6 +18,9 @@ public class UserService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private ResearcherRequestRepository researcherRequestRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -34,54 +39,100 @@ public class UserService {
 
     public List<UserDTO> getAllUsers() {
         return userRepository.findAll().stream()
-                .map(UserDTO::fromEntity)
+                .map(user -> {
+                    UserDTO dto = UserDTO.fromEntity(user);
+                    enrichWithResearcherRequestStatus(dto, user.getId());
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
 
     public UserDTO getUserById(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        return UserDTO.fromEntity(user);
+        UserDTO dto = UserDTO.fromEntity(user);
+        enrichWithResearcherRequestStatus(dto, user.getId());
+        return dto;
     }
 
     public UserDTO getUserByUsername(String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        return UserDTO.fromEntity(user);
+        UserDTO dto = UserDTO.fromEntity(user);
+        enrichWithResearcherRequestStatus(dto, user.getId());
+        return dto;
+    }
+    
+    private void enrichWithResearcherRequestStatus(UserDTO dto, Long userId) {
+        // Check for pending request
+        boolean hasPending = researcherRequestRepository
+                .findByUser_IdAndStatus(userId, ResearcherRequest.RequestStatus.PENDING)
+                .isPresent();
+        dto.setResearcherRequested(hasPending);
+        
+        // Check for rejected request (most recent one)
+        List<ResearcherRequest> userRequests = researcherRequestRepository
+                .findByUser_IdOrderByCreatedAtDesc(userId);
+        boolean hasRejected = userRequests.stream()
+                .anyMatch(req -> req.getStatus() == ResearcherRequest.RequestStatus.REJECTED);
+        dto.setResearcherRejected(hasRejected);
+    }
+
+    @Transactional
+    public ResearcherRequest createResearcherRequest(User user) {
+        // Check if there's already a pending request for this user
+        researcherRequestRepository.findByUser_IdAndStatus(user.getId(), ResearcherRequest.RequestStatus.PENDING)
+                .ifPresent(existing -> {
+                    throw new RuntimeException("A pending researcher request already exists for this user");
+                });
+        
+        ResearcherRequest request = new ResearcherRequest();
+        request.setUser(user);
+        request.setStatus(ResearcherRequest.RequestStatus.PENDING);
+        return researcherRequestRepository.save(request);
     }
 
     public List<UserDTO> getPendingResearcherRequests() {
-        return userRepository.findByResearcherRequestedTrue().stream()
-                .map(UserDTO::fromEntity)
+        List<ResearcherRequest> pendingRequests = researcherRequestRepository.findByStatus(ResearcherRequest.RequestStatus.PENDING);
+        return pendingRequests.stream()
+                .map(ResearcherRequest::getUser)
+                .map(user -> {
+                    UserDTO dto = UserDTO.fromEntity(user);
+                    enrichWithResearcherRequestStatus(dto, user.getId());
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
 
     @Transactional
     public UserDTO approveResearcherRequest(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        if (!Boolean.TRUE.equals(user.getResearcherRequested())) {
-            throw new RuntimeException("No pending researcher request for this user");
-        }
+        ResearcherRequest request = researcherRequestRepository.findByUser_IdAndStatus(userId, ResearcherRequest.RequestStatus.PENDING)
+                .orElseThrow(() -> new RuntimeException("No pending researcher request for this user"));
+        
+        User user = request.getUser();
         user.setRole(User.Role.RESEARCHER);
-        user.setResearcherRequested(false);
-        user.setResearcherRejected(false);
-        User saved = userRepository.save(user);
-        return UserDTO.fromEntity(saved);
+        userRepository.save(user);
+        
+        request.setStatus(ResearcherRequest.RequestStatus.APPROVED);
+        researcherRequestRepository.save(request);
+        
+        UserDTO dto = UserDTO.fromEntity(user);
+        enrichWithResearcherRequestStatus(dto, user.getId());
+        return dto;
     }
 
     @Transactional
     public UserDTO rejectResearcherRequest(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        if (!Boolean.TRUE.equals(user.getResearcherRequested())) {
-            throw new RuntimeException("No pending researcher request for this user");
-        }
-        // Keep role as is (likely PARTICIPANT), clear request and mark rejected
-        user.setResearcherRequested(false);
-        user.setResearcherRejected(true);
-        User saved = userRepository.save(user);
-        return UserDTO.fromEntity(saved);
+        ResearcherRequest request = researcherRequestRepository.findByUser_IdAndStatus(userId, ResearcherRequest.RequestStatus.PENDING)
+                .orElseThrow(() -> new RuntimeException("No pending researcher request for this user"));
+        
+        // Keep role as is (likely PARTICIPANT), mark request as rejected
+        request.setStatus(ResearcherRequest.RequestStatus.REJECTED);
+        researcherRequestRepository.save(request);
+        
+        UserDTO dto = UserDTO.fromEntity(request.getUser());
+        enrichWithResearcherRequestStatus(dto, request.getUser().getId());
+        return dto;
     }
 
     @Transactional
