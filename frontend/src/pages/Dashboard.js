@@ -27,7 +27,6 @@ import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import Grid from '@mui/material/Grid';
-import Paper from '@mui/material/Paper';
 import Divider from '@mui/material/Divider';
 import CardActions from '@mui/material/CardActions';
 
@@ -43,7 +42,6 @@ import ScienceIcon from '@mui/icons-material/Science';
 import CreateIcon from '@mui/icons-material/Create';
 import FolderIcon from '@mui/icons-material/Folder';
 import GroupsIcon from '@mui/icons-material/Groups';
-import BarChartIcon from '@mui/icons-material/BarChart';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import QuizIcon from '@mui/icons-material/Quiz';
 import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
