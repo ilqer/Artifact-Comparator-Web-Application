@@ -69,7 +69,6 @@ const difficultyColors = { beginner: '#4caf50', intermediate: '#ff9800', advance
 const CreateQuiz = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { mode } = useColorScheme();
   
   const [formData, setFormData] = useState({
     title: '',
