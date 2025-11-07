@@ -113,7 +113,7 @@ public class GeneratedArtifact {
             <IconButton 
               edge="start" 
               color="inherit" 
-              onClick={() => navigate('/researcher/dashboard')} 
+              onClick={() => navigate('/dashboard')}
               sx={{ mr: 2 }}
             >
               <ArrowBackIcon />
