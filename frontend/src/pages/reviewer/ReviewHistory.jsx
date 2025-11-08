@@ -38,7 +38,7 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import BarChartIcon from '@mui/icons-material/BarChart';
 
-export default function ReviewHistory() {
+export default function ReviewHistory({ embedded = false }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   
@@ -460,6 +460,14 @@ export default function ReviewHistory() {
       )}
     </Box>
   );
+
+  if (embedded) {
+    return (
+      <Container maxWidth="xl" sx={{ py: 3 }}>
+        {renderHistoryContent()}
+      </Container>
+    );
+  }
 
   return (
     <AppTheme>

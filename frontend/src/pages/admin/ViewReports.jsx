@@ -40,7 +40,7 @@ import DownloadIcon from "@mui/icons-material/Download";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import BarChartIcon from "@mui/icons-material/BarChart";
 
-const ViewReports = () => {
+const ViewReports = ({ embedded = false }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -150,43 +150,8 @@ const ViewReports = () => {
     console.log("download report:", id);
   };
 
-  return (
-    <AppTheme>
-      <Box sx={{ display: "flex", minHeight: "100vh" }}>
-        <CssBaseline />
-        <AppBar
-          position="fixed"
-          sx={{
-            bgcolor: "background.paper",
-            borderBottom: 1,
-            borderColor: "divider",
-          }}
-          elevation={0}
-        >
-          <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate("/dashboard")} sx={{ mr: 2 }}>
-              <ArrowBackIcon />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
-              View Reports
-            </Typography>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
-
-        <Box
-          component="main"
-          sx={{
-            flexGrow: 1,
-            bgcolor: "background.default",
-            minHeight: "100vh",
-            pt: 3,
-            pb: 6,
-            px: 3,
-          }}
-        >
-          <Toolbar />
-          <Container maxWidth="xl">
+  const content = (
+    <Container maxWidth="xl">
             {/* Header */}
             <Box sx={{ mb: 4 }}>
               <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
@@ -390,7 +355,27 @@ const ViewReports = () => {
                 </Button>
               </CardActions>
             </Card>
-          </Container>
+    </Container>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: "flex", minHeight: "100vh" }}>
+        <CssBaseline />
+        <AppBar position="fixed" sx={{ bgcolor: "background.paper", borderBottom: 1, borderColor: "divider" }} elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate("/dashboard")} sx={{ mr: 2 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>View Reports</Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, bgcolor: "background.default", minHeight: "100vh", pt: 3, pb: 6, px: 3 }}>
+          <Toolbar />
+          {content}
         </Box>
       </Box>
     </AppTheme>

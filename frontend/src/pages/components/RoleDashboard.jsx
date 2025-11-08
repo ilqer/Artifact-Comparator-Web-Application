@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Button, Chip, Stack, Divider, LinearProgress, Paper, Tabs, Tab } from '@mui/material';
-import { Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon, Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon, Visibility as VisibilityIcon, BarChart as BarChartIcon, Dashboard, Settings, People, Assessment, Folder } from '@mui/icons-material';
+import { Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon, Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon, Visibility as VisibilityIcon, BarChart as BarChartIcon, Dashboard, Settings, People, Assessment, Folder, Assignment, Description, History } from '@mui/icons-material';
 import AdminOverview from '../admin/dashboard/AdminOverview';
 import UserManagement from '../admin/dashboard/UserManagement';
-import StudyManagement from '../admin/dashboard/StudyManagement';
 import ArtifactManagement from '../admin/dashboard/ArtifactManagement';
 import SystemSettings from '../admin/dashboard/SystemSettings';
+import MonitorStudies from '../admin/MonitorStudies';
+import ViewReports from '../admin/ViewReports';
+import ReviewerOverview from '../reviewer/dashboard/ReviewerOverview';
+import AssignedReviews from '../reviewer/AssignedReviews';
+import ReviewHistory from '../reviewer/ReviewHistory';
 
 const ResearcherContent = ({ user }) => {
   const navigate = useNavigate();
@@ -125,6 +129,7 @@ const AdminContent = ({ user }) => {
             <Tab icon={<People />} label="Users" iconPosition="start" />
             <Tab icon={<Assessment />} label="Studies" iconPosition="start" />
             <Tab icon={<Folder />} label="Artifacts" iconPosition="start" />
+            <Tab icon={<Description />} label="Reports" iconPosition="start" />
             <Tab icon={<Settings />} label="Settings" iconPosition="start" />
           </Tabs>
         </Container>
@@ -132,9 +137,10 @@ const AdminContent = ({ user }) => {
       <Box sx={{ py: 3 }}>
         {activeTab === 0 && <AdminOverview user={user} />}
         {activeTab === 1 && <UserManagement />}
-        {activeTab === 2 && <StudyManagement />}
+        {activeTab === 2 && <MonitorStudies embedded />}
         {activeTab === 3 && <ArtifactManagement />}
-        {activeTab === 4 && <SystemSettings />}
+        {activeTab === 4 && <ViewReports embedded />}
+        {activeTab === 5 && <SystemSettings />}
       </Box>
     </Box>
   );
@@ -156,17 +162,25 @@ const ParticipantContent = ({ user }) => {
 };
 
 const ReviewerContent = ({ user }) => {
-  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState(0);
+
   return (
-    <Container maxWidth="lg">
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h4" gutterBottom>Reviewer Dashboard</Typography>
-        <Typography variant="body1" paragraph>Manage your review assignments.</Typography>
-        <Box sx={{ mt: 3 }}>
-          <Button variant="outlined" onClick={() => navigate('/reviewer/reviews')}>View Reviews</Button>
-        </Box>
-      </Paper>
-    </Container>
+    <Box sx={{ width: '100%' }}>
+      <Box sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Container maxWidth="xl">
+          <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)}>
+            <Tab icon={<Dashboard />} label="Overview" iconPosition="start" />
+            <Tab icon={<Assignment />} label="Assigned Reviews" iconPosition="start" />
+            <Tab icon={<History />} label="Review History" iconPosition="start" />
+          </Tabs>
+        </Container>
+      </Box>
+      <Box sx={{ py: 3 }}>
+        {activeTab === 0 && <ReviewerOverview user={user} />}
+        {activeTab === 1 && <AssignedReviews embedded />}
+        {activeTab === 2 && <ReviewHistory embedded />}
+      </Box>
+    </Box>
   );
 };
 

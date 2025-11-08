@@ -140,7 +140,7 @@ function formatDate(d) {
   return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function MonitorStudies() {
+export default function MonitorStudies({ embedded = false }) {
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -237,43 +237,8 @@ export default function MonitorStudies() {
     setOrderBy(property);
   };
 
-  return (
-    <AppTheme>
-      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-        <CssBaseline />
-        <AppBar
-          position="fixed"
-          sx={{
-            bgcolor: 'background.paper',
-            borderBottom: 1,
-            borderColor: 'divider',
-          }}
-          elevation={0}
-        >
-          <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
-              <ArrowBackIcon />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
-              Monitor Studies
-            </Typography>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
-
-        <Box
-          component="main"
-          sx={{
-            flexGrow: 1,
-            bgcolor: 'background.default',
-            minHeight: '100vh',
-            pt: 3,
-            pb: 6,
-            px: 3,
-          }}
-        >
-          <Toolbar />
-          <Container maxWidth="xl">
+  const content = (
+    <Container maxWidth="xl">
             {/* Header */}
             <Box sx={{ mb: 4 }}>
               <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
@@ -557,11 +522,14 @@ export default function MonitorStudies() {
                   rowsPerPageOptions={[5, 10, 25]}
                 />
               </Paper>
-            </Container>
-          </Box>
-        </Box>
+    </Container>
+  );
 
-      {/* Confirm Dialog (demo) */}
+  if (embedded) {
+    return (
+      <>
+        {content}
+        {/* Confirm Dialog (demo) */}
       <Dialog open={confirm.open} onClose={handleCancel}>
         <DialogTitle>
           {confirm.action === 'archive' ? 'Archive Study' : 'Delete Study'}
@@ -585,16 +553,41 @@ export default function MonitorStudies() {
         </DialogActions>
       </Dialog>
 
+        {/* Snackbar */}
+        <Snackbar open={snack.open} autoHideDuration={3000} onClose={() => setSnack({ ...snack, open: false })} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+          <Alert severity={snack.severity} onClose={() => setSnack({ ...snack, open: false })}>{snack.message}</Alert>
+        </Snackbar>
+      </>
+    );
+  }
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        <CssBaseline />
+        <AppBar position="fixed" sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }} elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>Monitor Studies</Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default', minHeight: '100vh', pt: 3, pb: 6, px: 3 }}>
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+      {/* Confirm Dialog (demo) */}
+      <Dialog open={confirm.open} onClose={handleCancel}>
+        <DialogTitle>{confirm.action === 'archive' ? 'Archive Study' : 'Delete Study'}</DialogTitle>
+        <DialogContent><DialogContentText>Demo only. This will {confirm.action === 'archive' ? 'archive' : 'permanently delete'}:<br /><b>{confirm.study?.title}</b></DialogContentText></DialogContent>
+        <DialogActions><Button onClick={handleCancel}>Cancel</Button><Button variant={confirm.action === 'delete' ? 'contained' : 'outlined'} color={confirm.action === 'delete' ? 'error' : 'primary'} onClick={handleConfirm}>Confirm</Button></DialogActions>
+      </Dialog>
       {/* Snackbar */}
-      <Snackbar
-        open={snack.open}
-        autoHideDuration={3000}
-        onClose={() => setSnack({ ...snack, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert severity={snack.severity} onClose={() => setSnack({ ...snack, open: false })}>
-          {snack.message}
-        </Alert>
+      <Snackbar open={snack.open} autoHideDuration={3000} onClose={() => setSnack({ ...snack, open: false })} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        <Alert severity={snack.severity} onClose={() => setSnack({ ...snack, open: false })}>{snack.message}</Alert>
       </Snackbar>
     </AppTheme>
   );

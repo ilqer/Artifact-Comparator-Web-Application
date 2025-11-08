@@ -39,7 +39,7 @@ import FilterListIcon from '@mui/icons-material/FilterList';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import FlagIcon from '@mui/icons-material/Flag';
 
-export default function AssignedReviews() {
+export default function AssignedReviews({ embedded = false }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   
@@ -516,6 +516,14 @@ export default function AssignedReviews() {
       </TableContainer>
     </Box>
   );
+
+  if (embedded) {
+    return (
+      <Container maxWidth="xl" sx={{ py: 3 }}>
+        {renderReviewsContent()}
+      </Container>
+    );
+  }
 
   return (
     <AppTheme>
