@@ -2,21 +2,13 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { alpha } from '@mui/material/styles';
 
 import AppTheme from '../../shared-theme/AppTheme';
-import AppNavbar from '../components/AppNavbar';
-import SideMenu from '../components/SideMenu';
-import Header from '../components/Header';
-
-import {
-  chartsCustomizations,
-  dataGridCustomizations,
-  datePickersCustomizations,
-  treeViewCustomizations,
-} from '../theme/customizations';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 import CssBaseline from '@mui/material/CssBaseline';
+import AppBar from '@mui/material/AppBar';
+import Toolbar from '@mui/material/Toolbar';
 import Chip from '@mui/material/Chip';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
@@ -54,6 +46,7 @@ import TableSortLabel from '@mui/material/TableSortLabel';
 
 import LinearProgress from '@mui/material/LinearProgress';
 
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SearchIcon from '@mui/icons-material/Search';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -63,14 +56,6 @@ import TodayIcon from '@mui/icons-material/Today';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import PeopleIcon from '@mui/icons-material/People';
 import PercentIcon from '@mui/icons-material/Percent';
-
-// ---------- theme merges ----------
-const xThemeComponents = {
-  ...chartsCustomizations,
-  ...dataGridCustomizations,
-  ...datePickersCustomizations,
-  ...treeViewCustomizations,
-};
 
 // ---------- demo data (no real names) ----------
 const DEMO_STUDIES = [
@@ -155,11 +140,10 @@ function formatDate(d) {
   return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function MonitorStudies(props) {
+export default function MonitorStudies() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
 
-  const [currentTab, setCurrentTab] = useState('Monitor Studies');
   const [studies] = useState(DEMO_STUDIES);
 
   // filters
@@ -177,12 +161,6 @@ export default function MonitorStudies(props) {
   // demo actions
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'info' });
   const [confirm, setConfirm] = useState({ open: false, action: null, study: null });
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-  const handleProfileClick = () => navigate('/dashboard');
 
   const filtered = useMemo(() => {
     return studies.filter(s => {
@@ -260,153 +238,165 @@ export default function MonitorStudies(props) {
   };
 
   return (
-    <AppTheme {...props} themeComponents={xThemeComponents}>
-      <CssBaseline enableColorScheme />
-      <Box sx={{ display: 'flex' }}>
-        <SideMenu
-          currentTab={currentTab}
-          onTabChange={setCurrentTab}
-          onLogout={handleLogout}
-          onProfileClick={handleProfileClick}
-          user={user}
-        />
-        <AppNavbar />
+    <AppTheme>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        <CssBaseline />
+        <AppBar
+          position="fixed"
+          sx={{
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+          elevation={0}
+        >
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
+              Monitor Studies
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
 
         <Box
           component="main"
-          sx={(theme) => ({
+          sx={{
             flexGrow: 1,
-            backgroundColor: theme.vars
-              ? `rgba(${theme.vars.palette.background.defaultChannel} / 1)`
-              : alpha(theme.palette.background.default, 1),
-            overflow: 'auto',
+            bgcolor: 'background.default',
             minHeight: '100vh',
-          })}
+            pt: 3,
+            pb: 6,
+            px: 3,
+          }}
         >
-          <Stack
-            spacing={2}
-            sx={{
-              alignItems: 'center',
-              mx: 3,
-              pb: 6,
-              mt: { xs: 8, md: 0 },
-            }}
-          >
-            <Header currentTab="Monitor Studies" />
+          <Toolbar />
+          <Container maxWidth="xl">
+            {/* Header */}
+            <Box sx={{ mb: 4 }}>
+              <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+                All Researchers' Studies
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Hi Admin, monitor and manage all ongoing research studies.
+              </Typography>
+            </Box>
 
-            <Container maxWidth="lg" sx={{ px: 0 }}>
-              {/* Top bar (no Demo chip) */}
-              <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-                <Typography variant="h5">All Researchers’ Studies</Typography>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Avatar sx={{ width: 28, height: 28 }}>{(user?.name || 'AD')[0]}</Avatar>
-                  <Typography variant="body2" color="text.secondary">Admin view</Typography>
-                </Stack>
-              </Stack>
-
-              {/* KPI cards */}
-              <Grid container spacing={2} sx={{ mb: 2 }}>
-                <Grid item xs={12} sm={6} md={3}>
-                  <Paper variant="outlined" sx={{ p: 2 }}>
-                    <Stack direction="row" spacing={2} alignItems="center">
-                      <TodayIcon />
-                      <Box>
-                        <Typography variant="overline">Studies (Shown)</Typography>
-                        <Typography variant="h6">{kpis.shown}</Typography>
-                      </Box>
-                    </Stack>
-                  </Paper>
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                  <Paper variant="outlined" sx={{ p: 2 }}>
-                    <Stack direction="row" spacing={2} alignItems="center">
-                      <AssessmentIcon />
-                      <Box>
-                        <Typography variant="overline">Active Studies</Typography>
-                        <Typography variant="h6">{kpis.activeCount}</Typography>
-                      </Box>
-                    </Stack>
-                  </Paper>
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                  <Paper variant="outlined" sx={{ p: 2 }}>
-                    <Stack direction="row" spacing={2} alignItems="center">
-                      <PeopleIcon />
-                      <Box>
-                        <Typography variant="overline">Active Participants</Typography>
-                        <Typography variant="h6">{kpis.totalParticipants}</Typography>
-                      </Box>
-                    </Stack>
-                  </Paper>
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                  <Paper variant="outlined" sx={{ p: 2 }}>
-                    <Stack direction="row" spacing={2} alignItems="center">
-                      <PercentIcon />
-                      <Box>
-                        <Typography variant="overline">Avg. Completion</Typography>
-                        <Typography variant="h6">{kpis.completionAvg}%</Typography>
-                      </Box>
-                    </Stack>
-                  </Paper>
-                </Grid>
+            {/* KPI cards */}
+            <Grid container spacing={3} sx={{ mb: 3 }}>
+              <Grid item xs={12} sm={6} md={3}>
+                <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'primary.50' }}>
+                      <TodayIcon sx={{ color: 'primary.main' }} />
+                    </Box>
+                  </Stack>
+                  <Typography variant="h3" fontWeight={700}>{kpis.shown}</Typography>
+                  <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                    Studies (Shown)
+                  </Typography>
+                </Paper>
               </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'success.50' }}>
+                      <AssessmentIcon sx={{ color: 'success.main' }} />
+                    </Box>
+                  </Stack>
+                  <Typography variant="h3" fontWeight={700}>{kpis.activeCount}</Typography>
+                  <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                    Active Studies
+                  </Typography>
+                </Paper>
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50' }}>
+                      <PeopleIcon sx={{ color: 'info.main' }} />
+                    </Box>
+                  </Stack>
+                  <Typography variant="h3" fontWeight={700}>{kpis.totalParticipants}</Typography>
+                  <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                    Active Participants
+                  </Typography>
+                </Paper>
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'warning.50' }}>
+                      <PercentIcon sx={{ color: 'warning.main' }} />
+                    </Box>
+                  </Stack>
+                  <Typography variant="h3" fontWeight={700}>{kpis.completionAvg}%</Typography>
+                  <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                    Avg. Completion
+                  </Typography>
+                </Paper>
+              </Grid>
+            </Grid>
 
-              {/* Filters (owner select removed) */}
-              <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-                <Stack direction="row" spacing={2} alignItems="center" useFlexGap flexWrap="wrap">
-                  <TextField
-                    size="small"
-                    placeholder="Search by title or owner…"
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    sx={{ minWidth: 260, flexGrow: 1 }}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <SearchIcon />
-                        </InputAdornment>
-                      )
-                    }}
-                  />
-                  <FormControl size="small" sx={{ minWidth: 160 }}>
-                    <InputLabel>Status</InputLabel>
-                    <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-                      <MenuItem value="all">All Statuses</MenuItem>
-                      <MenuItem value="Draft">Draft</MenuItem>
-                      <MenuItem value="Active">Active</MenuItem>
-                      <MenuItem value="Archived">Archived</MenuItem>
-                    </Select>
-                  </FormControl>
-                  <TextField
-                    size="small"
-                    label="From"
-                    type="date"
-                    value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                    InputLabelProps={{ shrink: true }}
-                  />
-                  <TextField
-                    size="small"
-                    label="To"
-                    type="date"
-                    value={to}
-                    onChange={(e) => setTo(e.target.value)}
-                    InputLabelProps={{ shrink: true }}
-                  />
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<FilterListIcon />}
-                    onClick={() => { setQ(''); setStatus('all'); setFrom(''); setTo(''); }}
-                  >
-                    Reset
-                  </Button>
-                </Stack>
-              </Paper>
+            {/* Filters */}
+            <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3, mb: 3 }}>
+              <Stack direction="row" spacing={2} alignments="center" useFlexGap flexWrap="wrap">
+                <TextField
+                  size="small"
+                  placeholder="Search by title or owner…"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  sx={{ minWidth: 280, flexGrow: 1 }}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchIcon />
+                      </InputAdornment>
+                    )
+                  }}
+                />
+                <FormControl size="small" sx={{ minWidth: 160 }}>
+                  <InputLabel>Status</InputLabel>
+                  <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                    <MenuItem value="all">All Statuses</MenuItem>
+                    <MenuItem value="Draft">Draft</MenuItem>
+                    <MenuItem value="Active">Active</MenuItem>
+                    <MenuItem value="Archived">Archived</MenuItem>
+                  </Select>
+                </FormControl>
+                <TextField
+                  size="small"
+                  label="From"
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  sx={{ minWidth: 160 }}
+                />
+                <TextField
+                  size="small"
+                  label="To"
+                  type="date"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  sx={{ minWidth: 160 }}
+                />
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<FilterListIcon />}
+                  onClick={() => { setQ(''); setStatus('all'); setFrom(''); setTo(''); }}
+                >
+                  Reset
+                </Button>
+              </Stack>
+            </Paper>
 
-              {/* Table */}
-              <Paper variant="outlined">
+            {/* Table */}
+            <Paper elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
                 <TableContainer>
                   <Table size="small">
                     <TableHead>
@@ -568,9 +558,8 @@ export default function MonitorStudies(props) {
                 />
               </Paper>
             </Container>
-          </Stack>
+          </Box>
         </Box>
-      </Box>
 
       {/* Confirm Dialog (demo) */}
       <Dialog open={confirm.open} onClose={handleCancel}>

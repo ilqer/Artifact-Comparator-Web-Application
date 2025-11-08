@@ -1,20 +1,13 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { alpha } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import AppNavbar from '../components/AppNavbar';
-import Header from '../components/Header';
-import SideMenu from '../components/SideMenu';
+import AppBar from '@mui/material/AppBar';
+import Toolbar from '@mui/material/Toolbar';
 import AppTheme from '../../shared-theme/AppTheme';
-import {
-  chartsCustomizations,
-  dataGridCustomizations,
-  datePickersCustomizations,
-  treeViewCustomizations,
-} from '../theme/customizations';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 // Import MUI components
 import Typography from '@mui/material/Typography';
@@ -51,8 +44,10 @@ import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import LinearProgress from '@mui/material/LinearProgress';
+import Container from '@mui/material/Container';
 
 // Icons
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SearchIcon from '@mui/icons-material/Search';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import VisibilityIcon from '@mui/icons-material/Visibility';
@@ -70,18 +65,10 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import CodeIcon from '@mui/icons-material/Code';
 import BugReportIcon from '@mui/icons-material/BugReport';
 
-const xThemeComponents = {
-  ...chartsCustomizations,
-  ...dataGridCustomizations,
-  ...datePickersCustomizations,
-  ...treeViewCustomizations,
-};
-
-export default function StudyHistory(props) {
+export default function StudyHistory() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   
-  const [currentTab, setCurrentTab] = React.useState('Study History');
   const [studies, setStudies] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
   
@@ -287,15 +274,6 @@ export default function StudyHistory(props) {
       setStudies(mockStudies);
       setLoading(false);
     }, 800);
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-  
-  const handleProfileClick = () => {
-    navigate('/dashboard');
   };
 
   const handleRequestSort = (property) => {
@@ -1076,40 +1054,44 @@ export default function StudyHistory(props) {
   );
 
   return (
-    <AppTheme {...props} themeComponents={xThemeComponents}>
-      <CssBaseline enableColorScheme />
-      <Box sx={{ display: 'flex' }}>
-        <SideMenu 
-          currentTab={currentTab} 
-          onTabChange={setCurrentTab} 
-          onLogout={handleLogout} 
-          onProfileClick={handleProfileClick} 
-          user={user} 
-        />
-        <AppNavbar />
+    <AppTheme>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        <CssBaseline />
+        <AppBar
+          position="fixed"
+          sx={{
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+          elevation={0}
+        >
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
+              Study History
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+
         <Box
           component="main"
-          sx={(theme) => ({
+          sx={{
             flexGrow: 1,
-            backgroundColor: theme.vars
-              ? `rgba(${theme.vars.palette.background.defaultChannel} / 1)`
-              : alpha(theme.palette.background.default, 1),
-            overflow: 'auto',
+            bgcolor: 'background.default',
             minHeight: '100vh',
-          })}
+            pt: 3,
+            pb: 6,
+            px: 3,
+          }}
         >
-          <Stack
-            spacing={2}
-            sx={{
-              alignItems: 'center',
-              mx: 3,
-              pb: 5,
-              mt: { xs: 8, md: 0 },
-            }}
-          >
-            <Header currentTab={currentTab} />
+          <Toolbar />
+          <Container maxWidth="xl">
             {renderContent()}
-          </Stack>
+          </Container>
         </Box>
       </Box>
     </AppTheme>

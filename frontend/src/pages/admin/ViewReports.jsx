@@ -164,7 +164,7 @@ const ViewReports = () => {
           elevation={0}
         >
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate("/researcher")} sx={{ mr: 2 }}>
+            <IconButton edge="start" color="inherit" onClick={() => navigate("/dashboard")} sx={{ mr: 2 }}>
               <ArrowBackIcon />
             </IconButton>
             <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
