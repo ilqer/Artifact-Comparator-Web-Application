@@ -1,7 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Button, Chip, Stack, Divider, LinearProgress, Paper } from '@mui/material';
-import { Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon, Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon, Visibility as VisibilityIcon, BarChart as BarChartIcon } from '@mui/icons-material';
+import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Button, Chip, Stack, Divider, LinearProgress, Paper, Tabs, Tab } from '@mui/material';
+import { Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon, Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon, Visibility as VisibilityIcon, BarChart as BarChartIcon, Dashboard, Settings, People, Assessment, Folder } from '@mui/icons-material';
+import AdminOverview from '../admin/dashboard/AdminOverview';
+import UserManagement from '../admin/dashboard/UserManagement';
+import StudyManagement from '../admin/dashboard/StudyManagement';
+import ArtifactManagement from '../admin/dashboard/ArtifactManagement';
+import SystemSettings from '../admin/dashboard/SystemSettings';
 
 const ResearcherContent = ({ user }) => {
   const navigate = useNavigate();
@@ -109,17 +114,29 @@ const ResearcherContent = ({ user }) => {
 };
 
 const AdminContent = ({ user }) => {
-  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState(0);
+
   return (
-    <Container maxWidth="lg">
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h4" gutterBottom>Admin Dashboard</Typography>
-        <Typography variant="body1" paragraph>System-wide statistics and management.</Typography>
-        <Box sx={{ mt: 3 }}>
-          <Button variant="outlined" onClick={() => navigate('/admin/users')}>Manage Users</Button>
-        </Box>
-      </Paper>
-    </Container>
+    <Box sx={{ width: '100%' }}>
+      <Box sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Container maxWidth="xl">
+          <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)}>
+            <Tab icon={<Dashboard />} label="Overview" iconPosition="start" />
+            <Tab icon={<People />} label="Users" iconPosition="start" />
+            <Tab icon={<Assessment />} label="Studies" iconPosition="start" />
+            <Tab icon={<Folder />} label="Artifacts" iconPosition="start" />
+            <Tab icon={<Settings />} label="Settings" iconPosition="start" />
+          </Tabs>
+        </Container>
+      </Box>
+      <Box sx={{ py: 3 }}>
+        {activeTab === 0 && <AdminOverview user={user} />}
+        {activeTab === 1 && <UserManagement />}
+        {activeTab === 2 && <StudyManagement />}
+        {activeTab === 3 && <ArtifactManagement />}
+        {activeTab === 4 && <SystemSettings />}
+      </Box>
+    </Box>
   );
 };
 
@@ -159,7 +176,7 @@ const RoleDashboard = ({ user }) => {
     case 'ADMIN': return <AdminContent user={user} />;
     case 'PARTICIPANT': return <ParticipantContent user={user} />;
     case 'REVIEWER': return <ReviewerContent user={user} />;
-    default: return <Container><Typography>No dashboard available for your role.</Typography></Container>;
+    default: return <ParticipantContent user={user} />;
   }
 };
 
