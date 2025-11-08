@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Container, Grid, Card, CardContent, Button, Chip, Stack, LinearProgress, Divider } from '@mui/material';
-import { Assignment, CheckCircle, Flag, TrendingUp, Schedule } from '@mui/icons-material';
+import { Assignment, CheckCircle, Flag, Schedule } from '@mui/icons-material';
 
 const ReviewerOverview = ({ user }) => {
   const navigate = useNavigate();

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Button, Chip, Stack, Divider, LinearProgress, Paper, Tabs, Tab } from '@mui/material';
-import { Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon, Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon, Visibility as VisibilityIcon, BarChart as BarChartIcon, Dashboard, Settings, People, Assessment, Folder, Assignment, Description, History, AutoAwesome, Leaderboard } from '@mui/icons-material';
+import { Box, Container, Tabs, Tab } from '@mui/material';
+import { Dashboard, Settings, People, Assessment, Folder, Assignment, Description, History, AutoAwesome, Leaderboard } from '@mui/icons-material';
 import AdminOverview from '../admin/dashboard/AdminOverview';
 import UserManagement from '../admin/dashboard/UserManagement';
 import ArtifactManagement from '../admin/dashboard/ArtifactManagement';
