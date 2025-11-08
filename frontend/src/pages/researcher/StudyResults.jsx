@@ -14,9 +14,32 @@ import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 
-const StudyResults = () => {
+const StudyResults = ({ embedded = false }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
+
+  const content = (
+    <Container maxWidth="lg" sx={embedded ? { py: 3 } : undefined}>
+      <Paper sx={{ p: 3 }}>
+        <Typography variant="h4" gutterBottom>Study Results</Typography>
+        <Typography variant="body1" paragraph>
+          This is a dummy page for Study Results. Content will be implemented here.
+        </Typography>
+        <Typography>View and export study results and data.</Typography>
+        {!embedded && (
+          <Box sx={{ mt: 3 }}>
+            <Button variant="outlined" onClick={() => navigate(-1)}>
+              Go Back
+            </Button>
+          </Box>
+        )}
+      </Paper>
+    </Container>
+  );
+
+  if (embedded) {
+    return content;
+  }
 
   return (
     <AppTheme>
@@ -33,20 +56,7 @@ const StudyResults = () => {
         </AppBar>
         <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
           <Toolbar />
-          <Container maxWidth="lg">
-            <Paper sx={{ p: 3 }}>
-              <Typography variant="h4" gutterBottom>Study Results</Typography>
-              <Typography variant="body1" paragraph>
-                This is a dummy page for Study Results. Content will be implemented here.
-              </Typography>
-              <Typography>View and export study results and data.</Typography>
-              <Box sx={{ mt: 3 }}>
-                <Button variant="outlined" onClick={() => navigate(-1)}>
-                  Go Back
-                </Button>
-              </Box>
-            </Paper>
-          </Container>
+          {content}
         </Box>
       </Box>
     </AppTheme>

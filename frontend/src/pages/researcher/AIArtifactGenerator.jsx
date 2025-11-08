@@ -32,7 +32,7 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SaveIcon from '@mui/icons-material/Save';
 import RefreshIcon from '@mui/icons-material/Refresh';
 
-const AIArtifactGenerator = () => {
+const AIArtifactGenerator = ({ embedded = false }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   
@@ -96,49 +96,8 @@ public class GeneratedArtifact {
     setAddErrorHandling(false);
   };
 
-  return (
-    <AppTheme>
-      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-        <CssBaseline />
-        <AppBar 
-          position="fixed" 
-          sx={{ 
-            bgcolor: 'background.paper',
-            borderBottom: 1,
-            borderColor: 'divider'
-          }}
-          elevation={0}
-        >
-          <Toolbar>
-            <IconButton 
-              edge="start" 
-              color="inherit" 
-              onClick={() => navigate('/dashboard')}
-              sx={{ mr: 2 }}
-            >
-              <ArrowBackIcon />
-            </IconButton>
-            <AutoAwesomeIcon sx={{ mr: 1, color: 'primary.main' }} />
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
-              AI Artifact Generator
-            </Typography>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
-        
-        <Box 
-          component="main" 
-          sx={{ 
-            flexGrow: 1, 
-            bgcolor: 'background.default',
-            minHeight: '100vh',
-            pt: 3,
-            pb: 6,
-            px: 3
-          }}
-        >
-          <Toolbar />
-          <Container maxWidth="xl">
+  const content = (
+    <Container maxWidth="xl" sx={embedded ? { py: 3 } : undefined}>
             {/* Header Section */}
             <Box sx={{ mb: 4 }}>
               <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
@@ -456,7 +415,56 @@ public class GeneratedArtifact {
                 </Grid>
               </CardContent>
             </Card>
-          </Container>
+    </Container>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        <CssBaseline />
+        <AppBar 
+          position="fixed" 
+          sx={{ 
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: 'divider'
+          }}
+          elevation={0}
+        >
+          <Toolbar>
+            <IconButton 
+              edge="start" 
+              color="inherit" 
+              onClick={() => navigate('/dashboard')}
+              sx={{ mr: 2 }}
+            >
+              <ArrowBackIcon />
+            </IconButton>
+            <AutoAwesomeIcon sx={{ mr: 1, color: 'primary.main' }} />
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
+              AI Artifact Generator
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        
+        <Box 
+          component="main" 
+          sx={{ 
+            flexGrow: 1, 
+            bgcolor: 'background.default',
+            minHeight: '100vh',
+            pt: 3,
+            pb: 6,
+            px: 3
+          }}
+        >
+          <Toolbar />
+          {content}
         </Box>
       </Box>
     </AppTheme>

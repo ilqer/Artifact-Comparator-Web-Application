@@ -36,7 +36,7 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 
-const ResultsFeedback = () => {
+const ResultsFeedback = ({ embedded = false }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [currentTab, setCurrentTab] = useState(0);
@@ -203,22 +203,8 @@ const ResultsFeedback = () => {
     });
   };
 
-  return (
-    <AppTheme>
-      <Box sx={{ display: 'flex' }}>
-        <CssBaseline />
-        <AppBar position="fixed" color="default" elevation={0}>
-          <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
-              <ArrowBackIcon />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>My Results & Feedback</Typography>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
-        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh', bgcolor: 'background.default' }}>
-          <Toolbar />
-          <Container maxWidth="xl">
+  const content = (
+    <Container maxWidth="xl" sx={embedded ? { py: 3 } : undefined}>
             {/* Header Stats */}
             <Grid container spacing={3} sx={{ mb: 3 }}>
               <Grid item xs={12} md={4}>
@@ -527,7 +513,29 @@ const ResultsFeedback = () => {
                 )}
               </CardContent>
             </Card>
-          </Container>
+    </Container>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>My Results & Feedback</Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh', bgcolor: 'background.default' }}>
+          <Toolbar />
+          {content}
         </Box>
       </Box>
     </AppTheme>
