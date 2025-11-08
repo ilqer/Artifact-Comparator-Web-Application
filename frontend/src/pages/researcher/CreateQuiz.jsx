@@ -23,6 +23,48 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
 import Divider from '@mui/material/Divider';
+import CodeIcon from '@mui/icons-material/Code';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Chip from '@mui/material/Chip';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import CheckIcon from '@mui/icons-material/Check';
+import { useColorScheme } from '@mui/material/styles';
+
+const aiSuggestedQuestions = {
+  'Software Testing': [
+    { text: 'Which testing technique focuses on the internal structure of the software?', type: 'MULTIPLE_CHOICE', options: ['Black Box Testing', 'White Box Testing', 'Gray Box Testing', 'Regression Testing'], correctAnswer: 'White Box Testing', difficulty: 'intermediate' },
+    { text: 'Unit testing is performed before integration testing.', type: 'TRUE_FALSE', correctAnswer: 'True', difficulty: 'beginner' },
+    { text: 'What does TDD stand for in software development?', type: 'SHORT_ANSWER', correctAnswer: 'Test-Driven Development', difficulty: 'intermediate' }
+  ],
+  'Java Programming': [
+    { text: 'Which keyword is used to inherit a class in Java?', type: 'MULTIPLE_CHOICE', options: ['implements', 'extends', 'inherits', 'super'], correctAnswer: 'extends', difficulty: 'beginner' },
+    { text: 'Java supports multiple inheritance through classes.', type: 'TRUE_FALSE', correctAnswer: 'False', difficulty: 'intermediate' },
+    { text: 'What is the main method signature in Java?', type: 'SHORT_ANSWER', correctAnswer: 'public static void main(String[] args)', difficulty: 'beginner' }
+  ],
+  'UML Diagrams': [
+    { text: 'Which UML diagram shows the sequence of messages between objects?', type: 'MULTIPLE_CHOICE', options: ['Class Diagram', 'Sequence Diagram', 'Use Case Diagram', 'Activity Diagram'], correctAnswer: 'Sequence Diagram', difficulty: 'intermediate' },
+    { text: 'A class diagram shows the dynamic behavior of a system.', type: 'TRUE_FALSE', correctAnswer: 'False', difficulty: 'beginner' },
+    { text: 'What does UML stand for?', type: 'SHORT_ANSWER', correctAnswer: 'Unified Modeling Language', difficulty: 'beginner' }
+  ],
+  'Data Structures': [
+    { text: 'Which data structure follows the LIFO principle?', type: 'MULTIPLE_CHOICE', options: ['Queue', 'Stack', 'Array', 'Linked List'], correctAnswer: 'Stack', difficulty: 'beginner' },
+    { text: 'A binary search tree allows duplicate values.', type: 'TRUE_FALSE', correctAnswer: 'False', difficulty: 'intermediate' },
+    { text: 'What is the time complexity of searching in a balanced BST?', type: 'SHORT_ANSWER', correctAnswer: 'O(log n)', difficulty: 'intermediate' }
+  ]
+};
+
+const languageLabels = { java: 'Java', python: 'Python', cpp: 'C++', javascript: 'JavaScript', typescript: 'TypeScript', csharp: 'C#' };
+
+const difficultyColors = { beginner: '#4caf50', intermediate: '#ff9800', advanced: '#ff5722', expert: '#f44336' };
 
 const CreateQuiz = () => {
   const navigate = useNavigate();
@@ -39,8 +81,14 @@ const CreateQuiz = () => {
     text: '',
     type: 'MULTIPLE_CHOICE',
     options: ['', '', '', ''],
-    correctAnswer: ''
+    correctAnswer: '',
+    codeSnippet: '',
+    codeLanguage: 'javascript',
+    difficulty: 'beginner'
   }]);
+
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [selectedTopic, setSelectedTopic] = useState('');
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -49,6 +97,17 @@ const CreateQuiz = () => {
   const handleQuestionChange = (index, field, value) => {
     const updated = [...questions];
     updated[index][field] = value;
+    if (field === 'type') {
+      if (value === 'TRUE_FALSE') {
+        updated[index].options = ['True', 'False'];
+        updated[index].correctAnswer = '';
+      } else if (value === 'MULTIPLE_CHOICE') {
+        updated[index].options = ['', '', '', ''];
+      }
+    }
+    if (field === 'codeSnippet') {
+      updated[index].correctAnswer = value;
+    }
     setQuestions(updated);
   };
 
@@ -63,8 +122,27 @@ const CreateQuiz = () => {
       text: '',
       type: 'MULTIPLE_CHOICE',
       options: ['', '', '', ''],
-      correctAnswer: ''
+      correctAnswer: '',
+      codeSnippet: '',
+      codeLanguage: 'javascript',
+      difficulty: 'beginner'
     }]);
+  };
+
+  const addSuggestedQuestions = () => {
+    const suggested = aiSuggestedQuestions[selectedTopic] || [];
+    const newQuestions = suggested.map(q => ({
+      text: q.text,
+      type: q.type,
+      options: q.options || (q.type === 'TRUE_FALSE' ? ['True', 'False'] : []),
+      correctAnswer: q.correctAnswer,
+      codeSnippet: '',
+      codeLanguage: 'javascript',
+      difficulty: q.difficulty
+    }));
+    setQuestions([...questions, ...newQuestions]);
+    setAiDialogOpen(false);
+    setSelectedTopic('');
   };
 
   const removeQuestion = (index) => {
@@ -112,8 +190,6 @@ const CreateQuiz = () => {
                   value={formData.description}
                   onChange={handleChange}
                   fullWidth
-                  multiline
-                  rows={3}
                 />
                 
                 <TextField
@@ -121,7 +197,7 @@ const CreateQuiz = () => {
                   name="domain"
                   value={formData.domain}
                   onChange={handleChange}
-                  placeholder="e.g., Software Testing, UML, Java"
+                  placeholder="e.g., Software Testing, Java Programming, UML Diagrams"
                   fullWidth
                 />
                 
@@ -133,6 +209,31 @@ const CreateQuiz = () => {
                   onChange={handleChange}
                   fullWidth
                 />
+
+                <Divider />
+                
+                <Card sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', opacity: 0.9 }}>
+                  <CardContent>
+                    <Stack spacing={2}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <AutoAwesomeIcon />
+                        <Typography variant="h6">AI Question Generator</Typography>
+                      </Box>
+                      <Typography variant="body2">
+                        Let AI help you generate quiz questions based on a topic. Select a topic to get AI-powered suggestions.
+                      </Typography>
+                      <Button 
+                        variant="contained" 
+                        color="inherit"
+                        startIcon={<AutoAwesomeIcon />}
+                        onClick={() => setAiDialogOpen(true)}
+                        fullWidth
+                      >
+                        Generate AI Questions
+                      </Button>
+                    </Stack>
+                  </CardContent>
+                </Card>
 
                 <Divider />
                 
@@ -160,8 +261,6 @@ const CreateQuiz = () => {
                         value={q.text}
                         onChange={(e) => handleQuestionChange(qIndex, 'text', e.target.value)}
                         fullWidth
-                        multiline
-                        rows={2}
                         required
                       />
                       
@@ -176,6 +275,40 @@ const CreateQuiz = () => {
                           <MenuItem value="TRUE_FALSE">True/False</MenuItem>
                           <MenuItem value="SHORT_ANSWER">Short Answer</MenuItem>
                           <MenuItem value="CODE_SNIPPET">Code Snippet</MenuItem>
+                        </Select>
+                      </FormControl>
+                      
+                      <FormControl fullWidth>
+                        <InputLabel>Difficulty Level</InputLabel>
+                        <Select
+                          value={q.difficulty || 'beginner'}
+                          label="Difficulty Level"
+                          onChange={(e) => handleQuestionChange(qIndex, 'difficulty', e.target.value)}
+                        >
+                          <MenuItem value="beginner">
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: difficultyColors.beginner }} />
+                              Beginner
+                            </Box>
+                          </MenuItem>
+                          <MenuItem value="intermediate">
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: difficultyColors.intermediate }} />
+                              Intermediate
+                            </Box>
+                          </MenuItem>
+                          <MenuItem value="advanced">
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: difficultyColors.advanced }} />
+                              Advanced
+                            </Box>
+                          </MenuItem>
+                          <MenuItem value="expert">
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: difficultyColors.expert }} />
+                              Expert
+                            </Box>
+                          </MenuItem>
                         </Select>
                       </FormControl>
                       
@@ -195,15 +328,116 @@ const CreateQuiz = () => {
                           ))}
                         </Box>
                       )}
+
+                      {q.type === 'TRUE_FALSE' && (
+                        <Box>
+                          <Typography variant="subtitle2" gutterBottom>Correct Answer *</Typography>
+                          <RadioGroup
+                            value={q.correctAnswer}
+                            onChange={(e) => handleQuestionChange(qIndex, 'correctAnswer', e.target.value)}
+                          >
+                            <FormControlLabel value="True" control={<Radio />} label="True" />
+                            <FormControlLabel value="False" control={<Radio />} label="False" />
+                          </RadioGroup>
+                        </Box>
+                      )}
+
+                      {q.type === 'CODE_SNIPPET' && (
+                        <Box>
+                          <FormControl fullWidth sx={{ mb: 2 }}>
+                            <InputLabel>Code Language</InputLabel>
+                            <Select
+                              value={q.codeLanguage || 'javascript'}
+                              label="Code Language"
+                              onChange={(e) => handleQuestionChange(qIndex, 'codeLanguage', e.target.value)}
+                            >
+                              <MenuItem value="java">Java</MenuItem>
+                              <MenuItem value="python">Python</MenuItem>
+                              <MenuItem value="cpp">C++</MenuItem>
+                              <MenuItem value="javascript">JavaScript</MenuItem>
+                              <MenuItem value="typescript">TypeScript</MenuItem>
+                              <MenuItem value="csharp">C#</MenuItem>
+                            </Select>
+                          </FormControl>
+                          
+                          <Box sx={{
+                            border: '2px solid black',
+                            borderRadius: 1,
+                            overflow: 'hidden' 
+                          }}>
+                            <Box sx={{ 
+                              display: 'flex', 
+                              justifyContent: 'space-between', 
+                              alignItems: 'center', 
+                              px: 2, 
+                              py: 1,
+                              borderBottom: '1px solid black'
+                            }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                                  <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#ff5f56' }} />
+                                  <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#ffbd2e' }} />
+                                  <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#27c93f' }} />
+                                </Box>
+                                <Chip label={languageLabels[q.codeLanguage || 'javascript']} size="small" />
+                              </Box>
+                            </Box>
+                            <Box sx={{ display: 'flex' }}>
+                              <Box sx={{
+                                px: 2, 
+                                py: 2,
+                                borderRight: '1px solid black',
+                                userSelect: 'none' 
+                              }}>
+                                <Typography component="pre" sx={{ 
+                                  fontFamily: 'monospace', 
+                                  fontSize: '0.875rem',
+                                  lineHeight: 1.5, 
+                                  m: 0, 
+                                  textAlign: 'right' 
+                                }}>
+                                  {(q.codeSnippet || '').split('\n').map((_, i) => i + 1).join('\n') || '1'}
+                                </Typography>
+                              </Box>
+                              <TextField
+                                multiline
+                                minRows={12}
+                                fullWidth
+                                value={q.codeSnippet || ''}
+                                onChange={(e) => handleQuestionChange(qIndex, 'codeSnippet', e.target.value)}
+                                placeholder="// Start typing your code here..."
+                                sx={{
+                                  '& .MuiInputBase-root': {
+                                    fontFamily: 'Consolas, Monaco, "Courier New", monospace',
+                                    fontSize: '0.875rem',
+                                    p: 2,
+                                    lineHeight: 1.5,
+                                    alignItems: 'flex-start',
+                                  },
+                                  '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
+                                  '& .MuiInputBase-input': {
+                                    fontFamily: 'Consolas, Monaco, "Courier New", monospace',
+                                    '&::placeholder': {
+                                        opacity: 1,
+                                    }
+                                  }
+                                }}
+                              />
+                            </Box>
+                          </Box>
+                        </Box>
+                      )}
                       
-                      <TextField
-                        label="Correct Answer"
-                        value={q.correctAnswer}
-                        onChange={(e) => handleQuestionChange(qIndex, 'correctAnswer', e.target.value)}
-                        fullWidth
-                        placeholder={q.type === 'MULTIPLE_CHOICE' ? 'e.g., B or Option 2' : 'Enter correct answer'}
-                        required
-                      />
+                      {q.type !== 'TRUE_FALSE' && q.type !== 'CODE_SNIPPET' && (
+                        <TextField
+                          label="Correct Answer"
+                          value={q.correctAnswer}
+                          onChange={(e) => handleQuestionChange(qIndex, 'correctAnswer', e.target.value)}
+                          placeholder={q.type === 'MULTIPLE_CHOICE' ? 'e.g., Option 1 or A' : 'Enter correct answer'}
+                          fullWidth
+                          required
+                        />
+                      )}
                     </Stack>
                   </Paper>
                 ))}
@@ -230,6 +464,89 @@ const CreateQuiz = () => {
           </Container>
         </Box>
       </Box>
+
+      {/* AI Question Generator Dialog */}
+      <Dialog open={aiDialogOpen} onClose={() => setAiDialogOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <AutoAwesomeIcon color="primary" />
+            <Typography variant="h6">AI Question Generator</Typography>
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={3} sx={{ mt: 1 }}>
+            <FormControl fullWidth>
+              <InputLabel>Select Topic</InputLabel>
+              <Select
+                value={selectedTopic}
+                label="Select Topic"
+                onChange={(e) => setSelectedTopic(e.target.value)}
+              >
+                <MenuItem value="Software Testing">Software Testing</MenuItem>
+                <MenuItem value="Java Programming">Java Programming</MenuItem>
+                <MenuItem value="UML Diagrams">UML Diagrams</MenuItem>
+                <MenuItem value="Data Structures">Data Structures</MenuItem>
+              </Select>
+            </FormControl>
+
+            {selectedTopic && aiSuggestedQuestions[selectedTopic] && (
+              <Box>
+                <Typography variant="subtitle2" gutterBottom>
+                  Suggested Questions Preview ({aiSuggestedQuestions[selectedTopic].length} questions)
+                </Typography>
+                <Stack spacing={1.5} sx={{ maxHeight: 400, overflowY: 'auto' }}>
+                  {aiSuggestedQuestions[selectedTopic].map((q, idx) => (
+                    <Card key={idx} sx={{ bgcolor: 'action.hover' }}>
+                      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+                        <Stack spacing={1}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                            <Typography variant="body2" sx={{ flex: 1 }}>{q.text}</Typography>
+                            <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
+                              <Chip 
+                                label={q.type === 'MULTIPLE_CHOICE' ? 'MCQ' : q.type === 'TRUE_FALSE' ? 'T/F' : q.type === 'SHORT_ANSWER' ? 'Short' : 'Code'} 
+                                size="small" 
+                                variant="outlined"
+                              />
+                              <Chip 
+                                label={q.difficulty.charAt(0).toUpperCase() + q.difficulty.slice(1)} 
+                                size="small"
+                                sx={{ 
+                                  bgcolor: difficultyColors[q.difficulty] + '20',
+                                  color: difficultyColors[q.difficulty],
+                                  borderColor: difficultyColors[q.difficulty]
+                                }}
+                              />
+                            </Box>
+                          </Box>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                            <CheckIcon sx={{ fontSize: 14, color: 'success.main' }} />
+                            <Typography variant="caption" color="text.secondary">
+                              Answer: {q.correctAnswer}
+                            </Typography>
+                          </Box>
+                        </Stack>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </Stack>
+              </Box>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAiDialogOpen(false)}>Cancel</Button>
+          <Button 
+            onClick={addSuggestedQuestions} 
+            disabled={!selectedTopic}
+            variant="contained"
+            startIcon={<AddIcon />}
+          >
+            Add Questions
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+
     </AppTheme>
   );
 };
