@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { studyService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 import AppBar from '@mui/material/AppBar';
@@ -24,6 +25,8 @@ import SaveIcon from '@mui/icons-material/Save';
 import PreviewIcon from '@mui/icons-material/Visibility';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 
 const CreateEditStudy = () => {
   const { studyId } = useParams();
@@ -31,18 +34,94 @@ const CreateEditStudy = () => {
   const { user } = useAuth();
   const isEdit = !!studyId;
 
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [formErrors, setFormErrors] = useState({});
+
   const [formData, setFormData] = useState({
-    studyName: isEdit ? 'Code Quality Comparison Study' : '',
-    description: isEdit ? 'Comparing AI-generated vs human-written code quality' : '',
-    comparisonType: isEdit ? 'side-by-side' : '',
-    evaluationCriteria: isEdit ? ['readability', 'correctness'] : [],
-    blindedMode: isEdit ? true : false,
-    maxParticipants: isEdit ? 20 : '',
-    deadline: isEdit ? '2025-12-31' : '',
+    title: '',
+    description: '',
+    objective: '',
+    startDate: '',
+    endDate: '',
+    comparisonType: '',
+    evaluationCriteria: [],
+    blindedMode: false,
+    maxParticipants: '',
   });
 
   const criteriaOptions = ['readability', 'correctness', 'completeness', 'maintainability', 'efficiency'];
   const comparisonTypes = ['side-by-side', '3-way', 'sequential', 'semantic'];
+
+  useEffect(() => {
+    if (isEdit) {
+      loadStudy();
+    }
+  }, [studyId]);
+
+  const loadStudy = async () => {
+    try {
+      setLoading(true);
+      const response = await studyService.getStudyById(studyId);
+      const study = response.data;
+      
+      setFormData({
+        title: study.title || '',
+        description: study.description || '',
+        objective: study.objective || '',
+        startDate: study.startDate || '',
+        endDate: study.endDate || '',
+        comparisonType: study.comparisonType || '',
+        evaluationCriteria: study.evaluationCriteria || [],
+        blindedMode: study.blindedMode || false,
+        maxParticipants: study.maxParticipants || '',
+      });
+    } catch (err) {
+      setError('Failed to load study. ' + (err.response?.data?.message || err.message));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const validateForm = () => {
+    const errors = {};
+    
+    if (!formData.title.trim()) {
+      errors.title = 'Study title is required';
+    } else if (formData.title.trim().length < 3) {
+      errors.title = 'Study title must be at least 3 characters';
+    }
+    
+    if (!formData.objective.trim()) {
+      errors.objective = 'Study objective is required';
+    }
+    
+    if (!formData.startDate) {
+      errors.startDate = 'Start date is required';
+    } else {
+      const startDate = new Date(formData.startDate);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      if (startDate < today) {
+        errors.startDate = 'Start date cannot be in the past';
+      }
+    }
+    
+    if (formData.endDate && formData.startDate) {
+      if (new Date(formData.endDate) < new Date(formData.startDate)) {
+        errors.endDate = 'End date must be after start date';
+      }
+    }
+    
+    if (formData.maxParticipants && formData.maxParticipants < 1) {
+      errors.maxParticipants = 'Maximum participants must be at least 1';
+    }
+    
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleChange = (e) => {
     const { name, value, checked } = e.target;
@@ -50,6 +129,14 @@ const CreateEditStudy = () => {
       ...prev,
       [name]: name === 'blindedMode' ? checked : value
     }));
+    
+    // Clear field error when user starts typing
+    if (formErrors[name]) {
+      setFormErrors(prev => ({
+        ...prev,
+        [name]: ''
+      }));
+    }
   };
 
   const handleCriteriaToggle = (criterion) => {
@@ -61,9 +148,53 @@ const CreateEditStudy = () => {
     }));
   };
 
-  const handleSave = () => {
-    alert(isEdit ? 'Study updated successfully!' : 'Study created successfully!');
-    navigate('/dashboard');
+  const handleSave = async () => {
+    setError('');
+    setSuccess('');
+    
+    if (!validateForm()) {
+      setError('Please fix the validation errors before saving');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      
+      // Prepare data for API
+      const studyData = {
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        objective: formData.objective.trim(),
+        startDate: formData.startDate,
+        endDate: formData.endDate || null,
+        comparisonType: formData.comparisonType || null,
+        evaluationCriteria: formData.evaluationCriteria,
+        blindedMode: formData.blindedMode,
+        maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
+      };
+
+      if (isEdit) {
+        await studyService.updateStudy(studyId, studyData);
+        setSuccess('Study updated successfully!');
+      } else {
+        await studyService.createStudy(studyData);
+        setSuccess('Study created successfully! The study is saved as a draft.');
+      }
+      
+      // Redirect after a short delay
+      setTimeout(() => {
+        navigate('/dashboard');
+      }, 1500);
+    } catch (err) {
+      console.error('Error saving study:', err);
+      setError(
+        isEdit 
+          ? 'Failed to update study. ' + (err.response?.data?.message || err.message)
+          : 'Failed to create study. ' + (err.response?.data?.message || err.message)
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -84,119 +215,172 @@ const CreateEditStudy = () => {
         <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
           <Toolbar />
           <Container maxWidth="md">
-            <Paper sx={{ p: 3 }}>
-              <Stack spacing={3}>
-                <TextField
-                  label="Study Name"
-                  name="studyName"
-                  value={formData.studyName}
-                  onChange={handleChange}
-                  fullWidth
-                  required
-                />
-
-                <TextField
-                  label="Description"
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  fullWidth
-                  multiline
-                  rows={4}
-                  required
-                />
-
-                <FormControl fullWidth>
-                  <InputLabel>Comparison Type</InputLabel>
-                  <Select
-                    name="comparisonType"
-                    value={formData.comparisonType}
-                    label="Comparison Type"
+            {loading && !isEdit ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <Paper sx={{ p: 3 }}>
+                {error && (
+                  <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
+                    {error}
+                  </Alert>
+                )}
+                {success && (
+                  <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess('')}>
+                    {success}
+                  </Alert>
+                )}
+                
+                <Stack spacing={3}>
+                  <TextField
+                    label="Study Title"
+                    name="title"
+                    value={formData.title}
                     onChange={handleChange}
-                  >
-                    {comparisonTypes.map(type => (
-                      <MenuItem key={type} value={type}>
-                        {type.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                    fullWidth
+                    required
+                    error={!!formErrors.title}
+                    helperText={formErrors.title}
+                    disabled={loading}
+                  />
 
-                <Box>
-                  <Typography variant="subtitle1" gutterBottom>
-                    Evaluation Criteria
-                  </Typography>
-                  <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                    {criteriaOptions.map(criterion => (
-                      <Chip
-                        key={criterion}
-                        label={criterion.charAt(0).toUpperCase() + criterion.slice(1)}
-                        onClick={() => handleCriteriaToggle(criterion)}
-                        color={formData.evaluationCriteria.includes(criterion) ? 'primary' : 'default'}
-                        variant={formData.evaluationCriteria.includes(criterion) ? 'filled' : 'outlined'}
-                      />
-                    ))}
-                  </Box>
-                </Box>
+                  <TextField
+                    label="Description"
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    fullWidth
+                    disabled={loading}
+                    helperText="Provide a brief description of the study"
+                  />
 
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={formData.blindedMode}
+                  <TextField
+                    label="Objective"
+                    name="objective"
+                    value={formData.objective}
+                    onChange={handleChange}
+                    fullWidth
+                    required
+                    error={!!formErrors.objective}
+                    helperText={formErrors.objective || "Define the main goal and purpose of this study"}
+                    disabled={loading}
+                  />
+
+                  <TextField
+                    label="Start Date"
+                    name="startDate"
+                    type="date"
+                    value={formData.startDate}
+                    onChange={handleChange}
+                    fullWidth
+                    required
+                    error={!!formErrors.startDate}
+                    helperText={formErrors.startDate || "Participants cannot start tasks before this date"}
+                    InputLabelProps={{ shrink: true }}
+                    disabled={loading}
+                  />
+
+                  <TextField
+                    label="End Date (Optional)"
+                    name="endDate"
+                    type="date"
+                    value={formData.endDate}
+                    onChange={handleChange}
+                    fullWidth
+                    error={!!formErrors.endDate}
+                    helperText={formErrors.endDate || "Leave blank for no deadline"}
+                    InputLabelProps={{ shrink: true }}
+                    disabled={loading}
+                  />
+
+                  <FormControl fullWidth disabled={loading}>
+                    <InputLabel>Comparison Type</InputLabel>
+                    <Select
+                      name="comparisonType"
+                      value={formData.comparisonType}
+                      label="Comparison Type"
                       onChange={handleChange}
-                      name="blindedMode"
-                    />
-                  }
-                  label="Blinded Evaluation Mode (hide artifact authorship)"
-                />
+                    >
+                      <MenuItem value="">
+                        <em>None</em>
+                      </MenuItem>
+                      {comparisonTypes.map(type => (
+                        <MenuItem key={type} value={type}>
+                          {type.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
 
-                <TextField
-                  label="Maximum Participants"
-                  name="maxParticipants"
-                  type="number"
-                  value={formData.maxParticipants}
-                  onChange={handleChange}
-                  fullWidth
-                />
+                  <Box>
+                    <Typography variant="subtitle1" gutterBottom>
+                      Evaluation Criteria
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                      {criteriaOptions.map(criterion => (
+                        <Chip
+                          key={criterion}
+                          label={criterion.charAt(0).toUpperCase() + criterion.slice(1)}
+                          onClick={() => !loading && handleCriteriaToggle(criterion)}
+                          color={formData.evaluationCriteria.includes(criterion) ? 'primary' : 'default'}
+                          variant={formData.evaluationCriteria.includes(criterion) ? 'filled' : 'outlined'}
+                          disabled={loading}
+                        />
+                      ))}
+                    </Box>
+                  </Box>
 
-                <TextField
-                  label="Deadline"
-                  name="deadline"
-                  type="date"
-                  value={formData.deadline}
-                  onChange={handleChange}
-                  fullWidth
-                  InputLabelProps={{ shrink: true }}
-                />
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={formData.blindedMode}
+                        onChange={handleChange}
+                        name="blindedMode"
+                        disabled={loading}
+                      />
+                    }
+                    label="Blinded Evaluation Mode (hide artifact authorship)"
+                  />
 
-                <Stack direction="row" spacing={2}>
-                  <Button
-                    variant="contained"
-                    startIcon={<SaveIcon />}
-                    onClick={handleSave}
+                  <TextField
+                    label="Maximum Participants"
+                    name="maxParticipants"
+                    type="number"
+                    value={formData.maxParticipants}
+                    onChange={handleChange}
                     fullWidth
-                  >
-                    {isEdit ? 'Update Study' : 'Create Study'}
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    startIcon={<PreviewIcon />}
-                    onClick={() => navigate(`/researcher/study/${studyId || 'preview'}`)}
-                    fullWidth
-                  >
-                    Preview
-                  </Button>
+                    error={!!formErrors.maxParticipants}
+                    helperText={formErrors.maxParticipants}
+                    disabled={loading}
+                  />
+
+                  <Stack direction="row" spacing={2}>
+                    <Button
+                      variant="contained"
+                      startIcon={<SaveIcon />}
+                      onClick={handleSave}
+                      fullWidth
+                      disabled={loading}
+                    >
+                      {loading ? (
+                        <CircularProgress size={24} color="inherit" />
+                      ) : (
+                        isEdit ? 'Update Study' : 'Create Study'
+                      )}
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      onClick={() => navigate(-1)}
+                      fullWidth
+                      disabled={loading}
+                    >
+                      Cancel
+                    </Button>
+                  </Stack>
                 </Stack>
-
-                <Button
-                  variant="text"
-                  onClick={() => navigate(-1)}
-                  fullWidth
-                >
-                  Cancel
-                </Button>
-              </Stack>
-            </Paper>
+              </Paper>
+            )}
           </Container>
         </Box>
       </Box>
