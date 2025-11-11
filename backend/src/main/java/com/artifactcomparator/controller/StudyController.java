@@ -1,0 +1,109 @@
+package com.artifactcomparator.controller;
+
+import com.artifactcomparator.dto.StudyCreateDTO;
+import com.artifactcomparator.dto.StudyResponseDTO;
+import com.artifactcomparator.dto.StudyUpdateDTO;
+import com.artifactcomparator.service.StudyService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/studies")
+@RequiredArgsConstructor
+public class StudyController {
+    
+    private final StudyService studyService;
+    
+    @PostMapping
+    public ResponseEntity<StudyResponseDTO> createStudy(@Valid @RequestBody StudyCreateDTO studyCreateDTO) {
+        try {
+            StudyResponseDTO createdStudy = studyService.createStudy(studyCreateDTO);
+            return ResponseEntity.status(HttpStatus.CREATED).body(createdStudy);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+    
+    @PutMapping("/{studyId}")
+    public ResponseEntity<StudyResponseDTO> updateStudy(
+            @PathVariable Long studyId,
+            @Valid @RequestBody StudyUpdateDTO studyUpdateDTO) {
+        try {
+            StudyResponseDTO updatedStudy = studyService.updateStudy(studyId, studyUpdateDTO);
+            return ResponseEntity.ok(updatedStudy);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+    
+    @GetMapping("/{studyId}")
+    public ResponseEntity<StudyResponseDTO> getStudyById(@PathVariable Long studyId) {
+        try {
+            StudyResponseDTO study = studyService.getStudyById(studyId);
+            return ResponseEntity.ok(study);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+    
+    @GetMapping
+    public ResponseEntity<List<StudyResponseDTO>> getAllStudies() {
+        List<StudyResponseDTO> studies = studyService.getAllStudies();
+        return ResponseEntity.ok(studies);
+    }
+    
+    @GetMapping("/my-studies")
+    public ResponseEntity<List<StudyResponseDTO>> getMyStudies() {
+        List<StudyResponseDTO> studies = studyService.getMyStudies();
+        return ResponseEntity.ok(studies);
+    }
+    
+    @GetMapping("/status/{status}")
+    public ResponseEntity<List<StudyResponseDTO>> getStudiesByStatus(@PathVariable String status) {
+        try {
+            List<StudyResponseDTO> studies = studyService.getStudiesByStatus(status);
+            return ResponseEntity.ok(studies);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+    
+    @GetMapping("/active")
+    public ResponseEntity<List<StudyResponseDTO>> getActiveStudies() {
+        List<StudyResponseDTO> studies = studyService.getActiveStudies();
+        return ResponseEntity.ok(studies);
+    }
+    
+    @DeleteMapping("/{studyId}")
+    public ResponseEntity<Void> deleteStudy(@PathVariable Long studyId) {
+        try {
+            studyService.deleteStudy(studyId);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+    
+    @PostMapping("/{studyId}/publish")
+    public ResponseEntity<StudyResponseDTO> publishStudy(@PathVariable Long studyId) {
+        try {
+            StudyResponseDTO publishedStudy = studyService.publishStudy(studyId);
+            return ResponseEntity.ok(publishedStudy);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+}

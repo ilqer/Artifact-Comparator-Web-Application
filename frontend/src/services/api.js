@@ -67,4 +67,16 @@ export const userService = {
   adminUpdateUser: (id, userData) => api.put(`/api/users/${id}/admin-update`, userData),
 };
 
+export const studyService = {
+  createStudy: (studyData) => api.post('/api/studies', studyData),
+  updateStudy: (studyId, studyData) => api.put(`/api/studies/${studyId}`, studyData),
+  getStudyById: (studyId) => api.get(`/api/studies/${studyId}`),
+  getAllStudies: () => api.get('/api/studies'),
+  getMyStudies: () => api.get('/api/studies/my-studies'),
+  getStudiesByStatus: (status) => api.get(`/api/studies/status/${status}`),
+  getActiveStudies: () => api.get('/api/studies/active'),
+  deleteStudy: (studyId) => api.delete(`/api/studies/${studyId}`),
+  publishStudy: (studyId) => api.post(`/api/studies/${studyId}/publish`),
+};
+
 export default api;

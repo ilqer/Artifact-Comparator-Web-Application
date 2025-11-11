@@ -1,25 +1,113 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { studyService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
-import { AppBar, Toolbar, CssBaseline, Box, Typography, Container, Paper, Button, Stack, Chip, Divider, List, ListItem, ListItemText, IconButton } from '@mui/material';
+import { AppBar, Toolbar, CssBaseline, Box, Typography, Container, Paper, Button, Stack, Chip, Divider, List, ListItem, ListItemText, IconButton, CircularProgress, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import LaunchIcon from '@mui/icons-material/Launch';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
 
 const StudyPreview = () => {
   const { studyId } = useParams();
   const navigate = useNavigate();
+  const [study, setStudy] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [publishing, setPublishing] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  const studyData = {
-    name: 'Code Quality Comparison Study',
-    description: 'Comparing AI-generated vs human-written code quality metrics',
-    comparisonType: 'Side-by-Side',
-    blindedMode: true,
-    artifacts: 32,
-    participants: 15,
-    criteria: ['Readability', 'Correctness', 'Maintainability'],
-    deadline: '2025-12-31',
+  useEffect(() => {
+    loadStudy();
+  }, [studyId]);
+
+  const loadStudy = async () => {
+    try {
+      setLoading(true);
+      const response = await studyService.getStudyById(studyId);
+      setStudy(response.data);
+    } catch (err) {
+      console.error('Error loading study:', err);
+      setError('Failed to load study: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const handlePublish = async () => {
+    try {
+      setPublishing(true);
+      await studyService.publishStudy(studyId);
+      alert('Study published successfully!');
+      loadStudy(); // Reload to get updated status
+    } catch (err) {
+      console.error('Error publishing study:', err);
+      alert('Failed to publish study: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleDeleteClick = () => {
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    try {
+      setDeleting(true);
+      await studyService.deleteStudy(studyId);
+      alert('Study deleted successfully!');
+      navigate('/dashboard');
+    } catch (err) {
+      console.error('Error deleting study:', err);
+      alert('Failed to delete study: ' + (err.response?.data?.message || err.message));
+      setDeleting(false);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteDialogOpen(false);
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'Not set';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'DRAFT': return 'warning';
+      case 'ACTIVE': return 'success';
+      case 'PAUSED': return 'default';
+      case 'COMPLETED': return 'info';
+      case 'CANCELLED': return 'error';
+      default: return 'default';
+    }
+  };
+
+  if (loading) {
+    return (
+      <AppTheme>
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+          <CircularProgress />
+        </Box>
+      </AppTheme>
+    );
+  }
+
+  if (error || !study) {
+    return (
+      <AppTheme>
+        <Container maxWidth="md" sx={{ mt: 8 }}>
+          <Alert severity="error">{error || 'Study not found'}</Alert>
+          <Button onClick={() => navigate(-1)} sx={{ mt: 2 }}>Go Back</Button>
+        </Container>
+      </AppTheme>
+    );
+  }
 
   return (
     <AppTheme>
@@ -38,42 +126,134 @@ const StudyPreview = () => {
           <Toolbar />
           <Container maxWidth="md">
             <Paper sx={{ p: 3 }}>
-              <Typography variant="h4" gutterBottom>{studyData.name}</Typography>
+              <Typography variant="h4" gutterBottom>{study.title}</Typography>
               <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-                <Chip label="Draft" color="warning" size="small" />
-                {studyData.blindedMode && <Chip label="Blinded" color="info" size="small" />}
+                <Chip label={study.status} color={getStatusColor(study.status)} size="small" />
+                {study.blindedMode && <Chip label="Blinded Mode" color="info" size="small" />}
+                {study.daysRemaining !== null && study.daysRemaining !== undefined && (
+                  <Chip 
+                    label={study.daysRemaining < 0 ? 'Ended' : `${study.daysRemaining} days left`} 
+                    color={study.daysRemaining < 7 ? 'error' : 'default'}
+                    variant="outlined"
+                    size="small" 
+                  />
+                )}
               </Stack>
               
               <Divider sx={{ my: 2 }} />
               
-              <Typography variant="body1" paragraph>{studyData.description}</Typography>
+              {study.description && (
+                <>
+                  <Typography variant="h6" gutterBottom>Description</Typography>
+                  <Typography variant="body1" paragraph>{study.description}</Typography>
+                </>
+              )}
+              
+              <Typography variant="h6" gutterBottom>Objective</Typography>
+              <Typography variant="body1" paragraph>{study.objective}</Typography>
+              
+              <Divider sx={{ my: 2 }} />
               
               <List>
-                <ListItem><ListItemText primary="Comparison Type" secondary={studyData.comparisonType} /></ListItem>
-                <ListItem><ListItemText primary="Total Artifacts" secondary={studyData.artifacts} /></ListItem>
-                <ListItem><ListItemText primary="Expected Participants" secondary={studyData.participants} /></ListItem>
-                <ListItem><ListItemText primary="Deadline" secondary={studyData.deadline} /></ListItem>
                 <ListItem>
                   <ListItemText 
-                    primary="Evaluation Criteria" 
-                    secondary={studyData.criteria.join(', ')} 
+                    primary="Start Date" 
+                    secondary={formatDate(study.startDate)} 
+                  />
+                </ListItem>
+                {study.endDate && (
+                  <ListItem>
+                    <ListItemText 
+                      primary="End Date (Deadline)" 
+                      secondary={formatDate(study.endDate)} 
+                    />
+                  </ListItem>
+                )}
+                {study.comparisonType && (
+                  <ListItem>
+                    <ListItemText 
+                      primary="Comparison Type" 
+                      secondary={study.comparisonType.split('-').map(word => 
+                        word.charAt(0).toUpperCase() + word.slice(1)
+                      ).join(' ')} 
+                    />
+                  </ListItem>
+                )}
+                {study.maxParticipants && (
+                  <ListItem>
+                    <ListItemText 
+                      primary="Maximum Participants" 
+                      secondary={study.maxParticipants} 
+                    />
+                  </ListItem>
+                )}
+                {study.evaluationCriteria && study.evaluationCriteria.length > 0 && (
+                  <ListItem>
+                    <ListItemText 
+                      primary="Evaluation Criteria" 
+                      secondary={study.evaluationCriteria.map(c => 
+                        c.charAt(0).toUpperCase() + c.slice(1)
+                      ).join(', ')} 
+                    />
+                  </ListItem>
+                )}
+                <ListItem>
+                  <ListItemText 
+                    primary="Created By" 
+                    secondary={study.researcherName} 
+                  />
+                </ListItem>
+                <ListItem>
+                  <ListItemText 
+                    primary="Created At" 
+                    secondary={new Date(study.createdAt).toLocaleString()} 
                   />
                 </ListItem>
               </List>
               
               <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
-                <Button variant="contained" startIcon={<LaunchIcon />} onClick={() => alert('Study launched!')}>
-                  Launch Study
-                </Button>
-                <Button variant="outlined" onClick={() => navigate(`/researcher/study/${studyId}/edit`)}>
+                <Button 
+                  variant="contained" 
+                  startIcon={<EditIcon />}
+                  onClick={() => navigate(`/researcher/study/${studyId}/edit`)}
+                >
                   Edit Study
                 </Button>
-                <Button variant="text" onClick={() => navigate(-1)}>Cancel</Button>
+                <Button 
+                  variant="outlined" 
+                  color="error"
+                  startIcon={<DeleteIcon />}
+                  onClick={handleDeleteClick}
+                >
+                  Delete Study
+                </Button>
+                <Button variant="outlined" onClick={() => navigate(-1)}>Cancel</Button>
               </Stack>
             </Paper>
           </Container>
         </Box>
       </Box>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog
+        open={deleteDialogOpen}
+        onClose={handleDeleteCancel}
+      >
+        <DialogTitle>Delete Study?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to delete "{study?.title}"? This action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleDeleteCancel} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button onClick={handleDeleteConfirm} color="error" variant="contained" disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </AppTheme>
   );
 };
