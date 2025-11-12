@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Container, Grid, Card, CardContent, Button, Chip, Stack, LinearProgress, Divider, CircularProgress, Alert } from '@mui/material';
-import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz } from '@mui/icons-material';
-import { studyService } from '../../../services/api';
+import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime } from '@mui/icons-material';
+import { studyService, quizAssignmentService } from '../../../services/api';
 
 const ParticipantOverview = ({ user }) => {
   const navigate = useNavigate();
   const [assignedStudies, setAssignedStudies] = useState([]);
+  const [quizAssignments, setQuizAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingQuizzes, setLoadingQuizzes] = useState(true);
   const [error, setError] = useState(null);
+  const [quizError, setQuizError] = useState(null);
 
   useEffect(() => {
     const fetchAssignedStudies = async () => {
@@ -24,17 +27,76 @@ const ParticipantOverview = ({ user }) => {
         setLoading(false);
       }
     };
+
+    const fetchQuizAssignments = async () => {
+      try {
+        setLoadingQuizzes(true);
+        const response = await quizAssignmentService.getMyQuizAssignments();
+        setQuizAssignments(response.data);
+        setQuizError(null);
+      } catch (err) {
+        console.error('Error fetching quiz assignments:', err);
+        setQuizError('Failed to load quiz assignments');
+      } finally {
+        setLoadingQuizzes(false);
+      }
+    };
+
     fetchAssignedStudies();
+    fetchQuizAssignments();
   }, []);
 
   const activeStudies = assignedStudies.filter(s => s.status !== 'COMPLETED' && s.status !== 'DROPPED');
   const completedStudies = assignedStudies.filter(s => s.status === 'COMPLETED');
 
+  const pendingQuizzes = quizAssignments.filter(q => q.status === 'PENDING' || q.status === 'ACCEPTED');
+  const completedQuizzes = quizAssignments.filter(q => q.status === 'COMPLETED');
+
   const stats = {
     activeStudies: activeStudies.length,
     completedStudies: completedStudies.length,
-    pendingTasks: 0,
-    completedTasks: 0
+    pendingQuizzes: pendingQuizzes.length,
+    completedQuizzes: completedQuizzes.length
+  };
+
+  const handleAcceptQuiz = async (assignmentId) => {
+    try {
+      await quizAssignmentService.acceptAssignment(assignmentId);
+      // Refresh quiz assignments
+      const response = await quizAssignmentService.getMyQuizAssignments();
+      setQuizAssignments(response.data);
+    } catch (err) {
+      console.error('Error accepting quiz:', err);
+      alert('Failed to accept quiz invitation');
+    }
+  };
+
+  const handleDeclineQuiz = async (assignmentId) => {
+    const reason = window.prompt('Please provide a reason for declining (optional):');
+    if (reason === null) return; // User cancelled
+
+    try {
+      await quizAssignmentService.declineAssignment(assignmentId, reason);
+      // Refresh quiz assignments
+      const response = await quizAssignmentService.getMyQuizAssignments();
+      setQuizAssignments(response.data);
+    } catch (err) {
+      console.error('Error declining quiz:', err);
+      alert('Failed to decline quiz invitation');
+    }
+  };
+
+  const getStatusChip = (status) => {
+    const statusConfig = {
+      PENDING: { label: 'Pending Response', color: 'warning' },
+      ACCEPTED: { label: 'Accepted', color: 'info' },
+      DECLINED: { label: 'Declined', color: 'error' },
+      IN_PROGRESS: { label: 'In Progress', color: 'primary' },
+      COMPLETED: { label: 'Completed', color: 'success' },
+      EXPIRED: { label: 'Expired', color: 'default' }
+    };
+    const config = statusConfig[status] || { label: status, color: 'default' };
+    return <Chip label={config.label} size="small" color={config.color} />;
   };
 
   return (
@@ -47,9 +109,9 @@ const ParticipantOverview = ({ user }) => {
       <Grid container spacing={3} sx={{ mb: 4 }}>
         {[
           { label: 'Active Studies', value: stats.activeStudies, icon: Assignment, color: 'primary' },
-          { label: 'Pending Tasks', value: stats.pendingTasks, icon: Schedule, color: 'warning' },
+          { label: 'Pending Quizzes', value: stats.pendingQuizzes, icon: Schedule, color: 'warning' },
           { label: 'Completed Studies', value: stats.completedStudies, icon: CheckCircle, color: 'success' },
-          { label: 'Completed Tasks', value: stats.completedTasks, icon: TrendingUp, color: 'info' }
+          { label: 'Completed Quizzes', value: stats.completedQuizzes, icon: TrendingUp, color: 'info' }
         ].map((stat, i) => (
           <Grid item xs={12} sm={6} md={3} key={i}>
             <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
@@ -126,6 +188,133 @@ const ParticipantOverview = ({ user }) => {
                       Take Quiz
                     </Button>
                   </Stack>
+                </Box>
+              ))}
+            </Stack>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card elevation={0} sx={{ border: 1, borderColor: 'divider', mt: 3 }}>
+        <CardContent sx={{ p: 3 }}>
+          <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Assigned Quizzes</Typography>
+          <Divider sx={{ mb: 2 }} />
+          {loadingQuizzes ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : quizError ? (
+            <Alert severity="error">{quizError}</Alert>
+          ) : quizAssignments.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
+              No quiz assignments yet
+            </Typography>
+          ) : (
+            <Stack spacing={3}>
+              {quizAssignments.map(assignment => (
+                <Box key={assignment.id} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+                    <Box sx={{ flex: 1 }}>
+                      <Typography variant="body1" fontWeight={600} gutterBottom>
+                        {assignment.questionnaireTitle}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" paragraph>
+                        {assignment.questionnaireDescription || 'No description'}
+                      </Typography>
+                      <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
+                        {getStatusChip(assignment.status)}
+                        {assignment.studyTitle && (
+                          <Chip
+                            label={`Study: ${assignment.studyTitle}`}
+                            size="small"
+                            variant="outlined"
+                          />
+                        )}
+                        {assignment.dueDate && (
+                          <Chip
+                            icon={<AccessTime />}
+                            label={`Due: ${new Date(assignment.dueDate).toLocaleDateString()}`}
+                            size="small"
+                            variant="outlined"
+                            color={assignment.overdue ? 'error' : 'default'}
+                          />
+                        )}
+                      </Stack>
+                    </Box>
+                  </Stack>
+
+                  <Stack direction="row" spacing={2} alignItems="center">
+                    {assignment.status === 'PENDING' && (
+                      <>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          color="success"
+                          startIcon={<ThumbUp />}
+                          onClick={() => handleAcceptQuiz(assignment.id)}
+                        >
+                          Accept
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="error"
+                          startIcon={<ThumbDown />}
+                          onClick={() => handleDeclineQuiz(assignment.id)}
+                        >
+                          Decline
+                        </Button>
+                      </>
+                    )}
+                    {assignment.status === 'ACCEPTED' && (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        startIcon={<Quiz />}
+                        onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
+                      >
+                        Start Quiz
+                      </Button>
+                    )}
+                    {assignment.status === 'COMPLETED' && (
+                      <Stack direction="row" spacing={2} alignItems="center">
+                        <Chip
+                          icon={<CheckCircle />}
+                          label={`Score: ${assignment.score ? assignment.score.toFixed(1) : 'N/A'}%`}
+                          color={assignment.passed ? 'success' : 'default'}
+                          variant="outlined"
+                        />
+                        {assignment.canRetake && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<Quiz />}
+                            onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
+                          >
+                            Retake Quiz
+                          </Button>
+                        )}
+                      </Stack>
+                    )}
+                    <Button
+                      size="small"
+                      variant="text"
+                      onClick={() => navigate('/notifications')}
+                    >
+                      View in Notifications
+                    </Button>
+                  </Stack>
+
+                  {assignment.notes && (
+                    <Box sx={{ mt: 2, p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
+                      <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                        Notes from Researcher:
+                      </Typography>
+                      <Typography variant="body2" sx={{ mt: 0.5 }}>
+                        {assignment.notes}
+                      </Typography>
+                    </Box>
+                  )}
                 </Box>
               ))}
             </Stack>

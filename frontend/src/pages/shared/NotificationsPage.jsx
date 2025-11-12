@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { notificationService, quizAssignmentService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 import AppBar from '@mui/material/AppBar';
@@ -24,10 +25,17 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
-import Tooltip from '@mui/material/Tooltip';
 import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import TextField from '@mui/material/TextField';
+import Alert from '@mui/material/Alert';
+import Snackbar from '@mui/material/Snackbar';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // Icons
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -40,16 +48,9 @@ import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import FilterListIcon from '@mui/icons-material/FilterList';
-
-// Notification types from domain model
-const NOTIFICATION_TYPES = {
-  TASK_ASSIGNED: 'TASK_ASSIGNED',
-  DEADLINE_REMINDER: 'DEADLINE_REMINDER',
-  STUDY_INVITATION: 'STUDY_INVITATION',
-  REVIEW_ASSIGNED: 'REVIEW_ASSIGNED',
-  SYSTEM_ALERT: 'SYSTEM_ALERT'
-};
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
+import QuizIcon from '@mui/icons-material/Quiz';
 
 const NotificationsPage = () => {
   const navigate = useNavigate();
@@ -57,96 +58,31 @@ const NotificationsPage = () => {
 
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [currentTab, setCurrentTab] = useState('all'); // all, unread, read
+  const [currentTab, setCurrentTab] = useState('all');
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedNotification, setSelectedNotification] = useState(null);
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
-  // Load notifications
+  // Quiz assignment response dialog
+  const [responseDialog, setResponseDialog] = useState({ open: false, assignment: null, type: null });
+  const [declineReason, setDeclineReason] = useState('');
+  const [responding, setResponding] = useState(false);
+
   useEffect(() => {
     loadNotifications();
   }, []);
 
-  const loadNotifications = () => {
+  const loadNotifications = async () => {
     setLoading(true);
-    setTimeout(() => {
-      // Mock notifications based on domain model
-      const mockNotifications = [
-        {
-          id: 1,
-          type: NOTIFICATION_TYPES.TASK_ASSIGNED,
-          title: 'New Task Assigned',
-          message: 'You have been assigned a new comparison task in "Code Quality Comparison Study"',
-          read: false,
-          sentAt: '2025-11-08T10:30:00',
-          readAt: null
-        },
-        {
-          id: 2,
-          type: NOTIFICATION_TYPES.DEADLINE_REMINDER,
-          title: 'Deadline Approaching',
-          message: 'Your evaluation for "AI vs Human Documentation" is due in 2 days',
-          read: false,
-          sentAt: '2025-11-08T09:15:00',
-          readAt: null
-        },
-        {
-          id: 3,
-          type: NOTIFICATION_TYPES.STUDY_INVITATION,
-          title: 'Study Invitation',
-          message: 'You have been invited to participate in "Test Case Evaluation Study"',
-          read: false,
-          sentAt: '2025-11-08T08:00:00',
-          readAt: null
-        },
-        {
-          id: 4,
-          type: NOTIFICATION_TYPES.REVIEW_ASSIGNED,
-          title: 'Review Assigned',
-          message: 'A new evaluation has been assigned to you for review',
-          read: true,
-          sentAt: '2025-11-07T16:45:00',
-          readAt: '2025-11-07T17:00:00'
-        },
-        {
-          id: 5,
-          type: NOTIFICATION_TYPES.TASK_ASSIGNED,
-          title: 'New Task Assigned',
-          message: 'You have been assigned a new comparison task in "Bug Report Quality Assessment"',
-          read: true,
-          sentAt: '2025-11-07T14:20:00',
-          readAt: '2025-11-07T15:30:00'
-        },
-        {
-          id: 6,
-          type: NOTIFICATION_TYPES.DEADLINE_REMINDER,
-          title: 'Deadline Passed',
-          message: 'The deadline for "Requirements Document Analysis" has been extended by 3 days',
-          read: true,
-          sentAt: '2025-11-07T11:00:00',
-          readAt: '2025-11-07T11:15:00'
-        },
-        {
-          id: 7,
-          type: NOTIFICATION_TYPES.SYSTEM_ALERT,
-          title: 'System Maintenance',
-          message: 'Scheduled system maintenance on November 10, 2025 from 2:00 AM to 4:00 AM',
-          read: false,
-          sentAt: '2025-11-06T18:00:00',
-          readAt: null
-        },
-        {
-          id: 8,
-          type: NOTIFICATION_TYPES.STUDY_INVITATION,
-          title: 'Study Invitation',
-          message: 'You have been invited to participate in "API Design Comparison"',
-          read: true,
-          sentAt: '2025-11-06T10:30:00',
-          readAt: '2025-11-06T12:00:00'
-        }
-      ];
-      setNotifications(mockNotifications);
+    try {
+      const response = await notificationService.getMyNotifications();
+      setNotifications(response.data);
+    } catch (error) {
+      console.error('Error loading notifications:', error);
+      showSnackbar('Failed to load notifications', 'error');
+    } finally {
       setLoading(false);
-    }, 500);
+    }
   };
 
   const filteredNotifications = useMemo(() => {
@@ -164,16 +100,22 @@ const NotificationsPage = () => {
 
   const getNotificationIcon = (type) => {
     switch (type) {
-      case NOTIFICATION_TYPES.TASK_ASSIGNED:
+      case 'TASK_ASSIGNED':
         return <AssignmentIcon color="primary" />;
-      case NOTIFICATION_TYPES.DEADLINE_REMINDER:
+      case 'DEADLINE_REMINDER':
         return <AccessTimeIcon color="warning" />;
-      case NOTIFICATION_TYPES.STUDY_INVITATION:
+      case 'STUDY_INVITATION':
         return <MailOutlineIcon color="info" />;
-      case NOTIFICATION_TYPES.REVIEW_ASSIGNED:
+      case 'REVIEW_ASSIGNED':
         return <RateReviewIcon color="secondary" />;
-      case NOTIFICATION_TYPES.SYSTEM_ALERT:
+      case 'SYSTEM_ALERT':
         return <NotificationsActiveIcon color="error" />;
+      case 'QUIZ_INVITATION':
+        return <QuizIcon color="primary" />;
+      case 'QUIZ_INVITATION_ACCEPTED':
+        return <CheckCircleOutlineIcon color="success" />;
+      case 'QUIZ_INVITATION_DECLINED':
+        return <CloseIcon color="error" />;
       default:
         return <NotificationsActiveIcon />;
     }
@@ -181,15 +123,21 @@ const NotificationsPage = () => {
 
   const getNotificationColor = (type) => {
     switch (type) {
-      case NOTIFICATION_TYPES.TASK_ASSIGNED:
+      case 'TASK_ASSIGNED':
         return 'primary';
-      case NOTIFICATION_TYPES.DEADLINE_REMINDER:
+      case 'DEADLINE_REMINDER':
         return 'warning';
-      case NOTIFICATION_TYPES.STUDY_INVITATION:
+      case 'STUDY_INVITATION':
         return 'info';
-      case NOTIFICATION_TYPES.REVIEW_ASSIGNED:
+      case 'REVIEW_ASSIGNED':
         return 'secondary';
-      case NOTIFICATION_TYPES.SYSTEM_ALERT:
+      case 'SYSTEM_ALERT':
+        return 'error';
+      case 'QUIZ_INVITATION':
+        return 'primary';
+      case 'QUIZ_INVITATION_ACCEPTED':
+        return 'success';
+      case 'QUIZ_INVITATION_DECLINED':
         return 'error';
       default:
         return 'default';
@@ -211,32 +159,65 @@ const NotificationsPage = () => {
     return date.toLocaleDateString();
   };
 
-  const handleMarkAsRead = (notificationId) => {
-    setNotifications(prev => prev.map(n => 
-      n.id === notificationId ? { ...n, read: true, readAt: new Date().toISOString() } : n
-    ));
-    handleCloseMenu();
+  const handleMarkAsRead = async (notificationId) => {
+    try {
+      await notificationService.markAsRead(notificationId);
+      setNotifications(prev => prev.map(n =>
+        n.id === notificationId ? { ...n, read: true, readAt: new Date().toISOString() } : n
+      ));
+      handleCloseMenu();
+    } catch (error) {
+      console.error('Error marking as read:', error);
+      showSnackbar('Failed to mark as read', 'error');
+    }
   };
 
-  const handleMarkAsUnread = (notificationId) => {
-    setNotifications(prev => prev.map(n => 
-      n.id === notificationId ? { ...n, read: false, readAt: null } : n
-    ));
-    handleCloseMenu();
+  const handleMarkAsUnread = async (notificationId) => {
+    try {
+      await notificationService.markAsUnread(notificationId);
+      setNotifications(prev => prev.map(n =>
+        n.id === notificationId ? { ...n, read: false, readAt: null } : n
+      ));
+      handleCloseMenu();
+    } catch (error) {
+      console.error('Error marking as unread:', error);
+      showSnackbar('Failed to mark as unread', 'error');
+    }
   };
 
-  const handleDelete = (notificationId) => {
-    setNotifications(prev => prev.filter(n => n.id !== notificationId));
-    handleCloseMenu();
+  const handleDelete = async (notificationId) => {
+    try {
+      await notificationService.deleteNotification(notificationId);
+      setNotifications(prev => prev.filter(n => n.id !== notificationId));
+      handleCloseMenu();
+      showSnackbar('Notification deleted', 'success');
+    } catch (error) {
+      console.error('Error deleting notification:', error);
+      showSnackbar('Failed to delete notification', 'error');
+    }
   };
 
-  const handleMarkAllAsRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true, readAt: new Date().toISOString() })));
+  const handleMarkAllAsRead = async () => {
+    try {
+      await notificationService.markAllAsRead();
+      setNotifications(prev => prev.map(n => ({ ...n, read: true, readAt: new Date().toISOString() })));
+      showSnackbar('All notifications marked as read', 'success');
+    } catch (error) {
+      console.error('Error marking all as read:', error);
+      showSnackbar('Failed to mark all as read', 'error');
+    }
   };
 
-  const handleDeleteAll = () => {
+  const handleDeleteAll = async () => {
     if (window.confirm('Are you sure you want to delete all notifications?')) {
-      setNotifications([]);
+      try {
+        await notificationService.deleteAllNotifications();
+        setNotifications([]);
+        showSnackbar('All notifications deleted', 'success');
+      } catch (error) {
+        console.error('Error deleting all notifications:', error);
+        showSnackbar('Failed to delete all notifications', 'error');
+      }
     }
   };
 
@@ -254,12 +235,67 @@ const NotificationsPage = () => {
     setCurrentTab(newValue);
   };
 
-  const handleNotificationClick = (notification) => {
+  const handleNotificationClick = async (notification) => {
     if (!notification.read) {
-      handleMarkAsRead(notification.id);
+      await handleMarkAsRead(notification.id);
     }
-    // Navigate based on notification type
-    // This is where you'd implement navigation to the relevant page
+
+    // Handle quiz invitation actions
+    if (notification.type === 'QUIZ_INVITATION' &&
+        notification.relatedEntityType === 'QUIZ_ASSIGNMENT' &&
+        user?.role === 'PARTICIPANT') {
+      try {
+        const assignment = await quizAssignmentService.getAssignmentById(notification.relatedEntityId);
+        if (assignment.data.status === 'PENDING') {
+          setResponseDialog({ open: true, assignment: assignment.data, type: null });
+        }
+      } catch (error) {
+        console.error('Error loading assignment:', error);
+      }
+    }
+  };
+
+  const handleAcceptQuiz = async () => {
+    if (!responseDialog.assignment) return;
+
+    setResponding(true);
+    try {
+      await quizAssignmentService.acceptAssignment(responseDialog.assignment.id);
+      showSnackbar('Quiz invitation accepted!', 'success');
+      setResponseDialog({ open: false, assignment: null, type: null });
+      loadNotifications();
+    } catch (error) {
+      console.error('Error accepting quiz:', error);
+      showSnackbar('Failed to accept quiz invitation', 'error');
+    } finally {
+      setResponding(false);
+    }
+  };
+
+  const handleDeclineQuiz = async () => {
+    if (!responseDialog.assignment) return;
+
+    setResponding(true);
+    try {
+      await quizAssignmentService.declineAssignment(responseDialog.assignment.id, declineReason);
+      showSnackbar('Quiz invitation declined', 'info');
+      setResponseDialog({ open: false, assignment: null, type: null });
+      setDeclineReason('');
+      loadNotifications();
+    } catch (error) {
+      console.error('Error declining quiz:', error);
+      showSnackbar('Failed to decline quiz invitation', 'error');
+    } finally {
+      setResponding(false);
+    }
+  };
+
+  const showSnackbar = (message, severity) => {
+    setSnackbar({ open: true, message, severity });
+  };
+
+  const handleCloseSnackbar = () => {
+    setSnackbar({ ...snackbar, open: false });
   };
 
   return (
@@ -431,7 +467,8 @@ const NotificationsPage = () => {
 
               {loading ? (
                 <Box sx={{ p: 4, textAlign: 'center' }}>
-                  <Typography>Loading notifications...</Typography>
+                  <CircularProgress />
+                  <Typography sx={{ mt: 2 }}>Loading notifications...</Typography>
                 </Box>
               ) : filteredNotifications.length === 0 ? (
                 <Box sx={{ p: 6, textAlign: 'center' }}>
@@ -440,7 +477,7 @@ const NotificationsPage = () => {
                     No notifications
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {currentTab === 'unread' 
+                    {currentTab === 'unread'
                       ? "You're all caught up! No unread notifications."
                       : currentTab === 'read'
                       ? "No read notifications yet."
@@ -475,7 +512,7 @@ const NotificationsPage = () => {
                         </ListItemIcon>
                         <ListItemText
                           primary={
-                            <Stack direction="row" spacing={1} alignItems="center">
+                            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                               <Typography
                                 variant="subtitle2"
                                 fontWeight={notification.read ? 400 : 700}
@@ -502,11 +539,12 @@ const NotificationsPage = () => {
                           }
                           secondary={
                             <Stack spacing={0.5} mt={0.5}>
-                              <Typography variant="body2" color="text.secondary">
+                              <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-line' }}>
                                 {notification.message}
                               </Typography>
                               <Typography variant="caption" color="text.disabled">
                                 {formatTimeAgo(notification.sentAt)}
+                                {notification.senderName && ` • From: ${notification.senderName}`}
                               </Typography>
                             </Stack>
                           }
@@ -550,6 +588,96 @@ const NotificationsPage = () => {
           <Typography color="error">Delete</Typography>
         </MenuItem>
       </Menu>
+
+      {/* Quiz Response Dialog */}
+      <Dialog
+        open={responseDialog.open}
+        onClose={() => !responding && setResponseDialog({ open: false, assignment: null, type: null })}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          Quiz Invitation Response
+        </DialogTitle>
+        <DialogContent>
+          {responseDialog.assignment && (
+            <Box>
+              <Typography variant="h6" gutterBottom>
+                {responseDialog.assignment.questionnaireTitle}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" paragraph>
+                {responseDialog.assignment.questionnaireDescription}
+              </Typography>
+
+              {responseDialog.type === 'decline' && (
+                <TextField
+                  fullWidth
+                  multiline
+                  rows={3}
+                  label="Reason for declining (optional)"
+                  value={declineReason}
+                  onChange={(e) => setDeclineReason(e.target.value)}
+                  sx={{ mt: 2 }}
+                />
+              )}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          {!responseDialog.type ? (
+            <>
+              <Button
+                onClick={() => setResponseDialog({ ...responseDialog, type: 'decline' })}
+                color="error"
+                disabled={responding}
+              >
+                Decline
+              </Button>
+              <Button
+                onClick={handleAcceptQuiz}
+                variant="contained"
+                startIcon={responding ? <CircularProgress size={20} /> : <CheckIcon />}
+                disabled={responding}
+              >
+                Accept
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                onClick={() => {
+                  setResponseDialog({ ...responseDialog, type: null });
+                  setDeclineReason('');
+                }}
+                disabled={responding}
+              >
+                Back
+              </Button>
+              <Button
+                onClick={handleDeclineQuiz}
+                variant="contained"
+                color="error"
+                startIcon={responding ? <CircularProgress size={20} /> : <CloseIcon />}
+                disabled={responding}
+              >
+                Confirm Decline
+              </Button>
+            </>
+          )}
+        </DialogActions>
+      </Dialog>
+
+      {/* Snackbar */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={6000}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </AppTheme>
   );
 };
