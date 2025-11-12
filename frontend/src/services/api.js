@@ -100,4 +100,28 @@ export const artifactService = {
   getMyArtifacts: () => api.get('/api/artifacts/mine'),
 };
 
+export const notificationService = {
+  getMyNotifications: () => api.get('/api/notifications'),
+  getUnreadNotifications: () => api.get('/api/notifications/unread'),
+  getReadNotifications: () => api.get('/api/notifications/read'),
+  getUnreadCount: () => api.get('/api/notifications/unread/count'),
+  getNotificationById: (id) => api.get(`/api/notifications/${id}`),
+  markAsRead: (id) => api.put(`/api/notifications/${id}/read`),
+  markAsUnread: (id) => api.put(`/api/notifications/${id}/unread`),
+  markAllAsRead: () => api.put('/api/notifications/read-all'),
+  deleteNotification: (id) => api.delete(`/api/notifications/${id}`),
+  deleteAllNotifications: () => api.delete('/api/notifications'),
+};
+
+export const quizAssignmentService = {
+  assignQuiz: (assignmentData) => api.post('/api/quiz-assignments', assignmentData),
+  getMyQuizAssignments: () => api.get('/api/quiz-assignments'),
+  getAssignmentsByStatus: (status) => api.get(`/api/quiz-assignments/status/${status}`),
+  getAssignmentById: (id) => api.get(`/api/quiz-assignments/${id}`),
+  getAssignmentsByQuestionnaire: (questionnaireId) => api.get(`/api/quiz-assignments/questionnaire/${questionnaireId}`),
+  acceptAssignment: (id) => api.put(`/api/quiz-assignments/${id}/accept`),
+  declineAssignment: (id, reason) => api.put(`/api/quiz-assignments/${id}/decline`, { reason }),
+  deleteAssignment: (id) => api.delete(`/api/quiz-assignments/${id}`),
+};
+
 export default api;

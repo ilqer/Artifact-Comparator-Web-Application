@@ -7,9 +7,10 @@ import {
 import {
   Edit as EditIcon, Delete as DeleteIcon, ArrowBack as ArrowBackIcon,
   CheckCircle as CheckCircleIcon, Cancel as CancelIcon,
-  PowerSettingsNew as PowerIcon
+  PowerSettingsNew as PowerIcon, Send as SendIcon
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
+import { quizAssignmentService } from '../../../services/api';
 
 const QuestionnaireView = () => {
   const navigate = useNavigate();
@@ -17,9 +18,12 @@ const QuestionnaireView = () => {
   const [questionnaire, setQuestionnaire] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [assignments, setAssignments] = useState([]);
+  const [loadingAssignments, setLoadingAssignments] = useState(true);
 
   useEffect(() => {
     loadQuestionnaire();
+    loadAssignments();
   }, [id]);
 
   const loadQuestionnaire = async () => {
@@ -32,6 +36,18 @@ const QuestionnaireView = () => {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadAssignments = async () => {
+    try {
+      setLoadingAssignments(true);
+      const response = await quizAssignmentService.getAssignmentsByQuestionnaire(id);
+      setAssignments(response.data);
+    } catch (err) {
+      console.error('Failed to load assignments:', err);
+    } finally {
+      setLoadingAssignments(false);
     }
   };
 
@@ -56,6 +72,19 @@ const QuestionnaireView = () => {
       SHORT_ANSWER: 'Short Answer'
     };
     return labels[type] || type;
+  };
+
+  const getStatusChip = (status) => {
+    const statusConfig = {
+      PENDING: { label: 'Pending', color: 'warning' },
+      ACCEPTED: { label: 'Accepted', color: 'info' },
+      DECLINED: { label: 'Declined', color: 'error' },
+      IN_PROGRESS: { label: 'In Progress', color: 'primary' },
+      COMPLETED: { label: 'Completed', color: 'success' },
+      EXPIRED: { label: 'Expired', color: 'default' }
+    };
+    const config = statusConfig[status] || { label: status, color: 'default' };
+    return <Chip label={config.label} size="small" color={config.color} />;
   };
 
   if (loading) {
@@ -108,6 +137,14 @@ const QuestionnaireView = () => {
           </Box>
           
           <Stack direction="row" spacing={1}>
+            <Button
+              variant="contained"
+              startIcon={<SendIcon />}
+              onClick={() => navigate(`/researcher/questionnaires/${id}/assign`)}
+              color="primary"
+            >
+              Assign to Participants
+            </Button>
             <Button
               variant="outlined"
               startIcon={<PowerIcon />}
@@ -173,6 +210,116 @@ const QuestionnaireView = () => {
             </Typography>
           </Box>
         </Stack>
+      </Paper>
+
+      {/* Assigned Participants */}
+      <Paper elevation={0} sx={{ p: 3, mb: 3, border: 1, borderColor: 'divider' }}>
+        <Typography variant="h6" fontWeight={600} gutterBottom>
+          Assigned Participants ({assignments.length})
+        </Typography>
+        <Divider sx={{ mb: 2 }} />
+
+        {loadingAssignments ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+            <CircularProgress />
+          </Box>
+        ) : assignments.length === 0 ? (
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
+            No participants assigned yet. Click "Assign to Participants" to get started.
+          </Typography>
+        ) : (
+          <Stack spacing={2}>
+            {assignments.map((assignment) => (
+              <Box
+                key={assignment.id}
+                sx={{
+                  p: 2,
+                  border: 1,
+                  borderColor: 'divider',
+                  borderRadius: 1,
+                  '&:hover': { bgcolor: 'action.hover' }
+                }}
+              >
+                <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant="body1" fontWeight={600}>
+                      {assignment.participantName}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                      {assignment.participantEmail}
+                    </Typography>
+                    <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
+                      {getStatusChip(assignment.status)}
+                      {assignment.studyTitle && (
+                        <Chip
+                          label={`Study: ${assignment.studyTitle}`}
+                          size="small"
+                          variant="outlined"
+                        />
+                      )}
+                      {assignment.dueDate && (
+                        <Chip
+                          label={`Due: ${new Date(assignment.dueDate).toLocaleDateString()}`}
+                          size="small"
+                          variant="outlined"
+                        />
+                      )}
+                      {assignment.status === 'COMPLETED' && assignment.score !== null && (
+                        <Chip
+                          icon={<CheckCircleIcon />}
+                          label={`Score: ${assignment.score.toFixed(1)}%`}
+                          size="small"
+                          color={assignment.passed ? 'success' : 'default'}
+                          variant="outlined"
+                        />
+                      )}
+                    </Stack>
+                  </Box>
+                  <Stack direction="column" spacing={0.5} alignItems="flex-end" sx={{ minWidth: 150 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      Assigned: {new Date(assignment.assignedAt).toLocaleDateString()}
+                    </Typography>
+                    {assignment.acceptedAt && (
+                      <Typography variant="caption" color="success.main">
+                        Accepted: {new Date(assignment.acceptedAt).toLocaleDateString()}
+                      </Typography>
+                    )}
+                    {assignment.declinedAt && (
+                      <Typography variant="caption" color="error.main">
+                        Declined: {new Date(assignment.declinedAt).toLocaleDateString()}
+                      </Typography>
+                    )}
+                    {assignment.completedAt && (
+                      <Typography variant="caption" color="success.main">
+                        Completed: {new Date(assignment.completedAt).toLocaleDateString()}
+                      </Typography>
+                    )}
+                  </Stack>
+                </Stack>
+                {assignment.declineReason && (
+                  <Box sx={{ mt: 1.5, p: 1.5, bgcolor: 'error.50', borderRadius: 1 }}>
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                      Decline Reason:
+                    </Typography>
+                    <Typography variant="body2" color="error.main">
+                      {assignment.declineReason}
+                    </Typography>
+                  </Box>
+                )}
+                {assignment.notes && (
+                  <Box sx={{ mt: 1.5, p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                      Notes:
+                    </Typography>
+                    <Typography variant="body2">
+                      {assignment.notes}
+                    </Typography>
+                  </Box>
+                )}
+              </Box>
+            ))}
+          </Stack>
+        )}
       </Paper>
 
       {/* Questions */}
