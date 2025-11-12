@@ -5,10 +5,12 @@ import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.StudyArtifact;
+import com.artifactcomparator.model.StudyEnrollment;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.repository.ArtifactRepository;
 import com.artifactcomparator.repository.StudyRepository;
 import com.artifactcomparator.repository.StudyArtifactRepository;
+import com.artifactcomparator.repository.StudyEnrollmentRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +33,7 @@ public class ArtifactService {
     private final ArtifactRepository artifactRepository;
     private final StudyRepository studyRepository;
     private final StudyArtifactRepository studyArtifactRepository;
+    private final StudyEnrollmentRepository studyEnrollmentRepository;
 
     @Value("${app.artifacts.storage-dir}")
     private String storageDir;
@@ -160,9 +163,19 @@ public class ArtifactService {
         if (!isOwner && user.getRole() == User.Role.PARTICIPANT) {
             // Check if artifact is assigned to any study the participant is enrolled in
             List<StudyArtifact> assignments = studyArtifactRepository.findByArtifactId(id);
-            // TODO: Check if user is enrolled in any of these studies
-            // For now, allow participants to view any artifact (will be restricted when enrollment is implemented)
-            isParticipantInStudy = !assignments.isEmpty();
+
+            // Get all studies where the participant is enrolled
+            List<StudyEnrollment> enrollments = studyEnrollmentRepository.findByParticipantId(user.getId());
+            List<Long> enrolledStudyIds = enrollments.stream()
+                    .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                    .map(e -> e.getStudy().getId())
+                    .collect(Collectors.toList());
+
+            // Check if any of the artifact's assigned studies match the participant's enrolled studies
+            isParticipantInStudy = assignments.stream()
+                    .anyMatch(sa -> enrolledStudyIds.contains(sa.getStudy().getId()));
         }
 
         if (!isOwner && !isParticipantInStudy) {
