@@ -73,6 +73,12 @@ public class StudyController {
         return ResponseEntity.ok(studies);
     }
     
+    @GetMapping("/my-completed-studies")
+    public ResponseEntity<List<com.artifactcomparator.dto.StudyEnrollmentDTO>> getMyCompletedStudies() {
+        List<com.artifactcomparator.dto.StudyEnrollmentDTO> studies = studyService.getMyCompletedStudies();
+        return ResponseEntity.ok(studies);
+    }
+    
     @GetMapping("/status/{status}")
     public ResponseEntity<List<StudyResponseDTO>> getStudiesByStatus(@PathVariable String status) {
         try {
