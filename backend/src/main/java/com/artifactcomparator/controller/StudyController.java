@@ -1,5 +1,6 @@
 package com.artifactcomparator.controller;
 
+import com.artifactcomparator.dto.ErrorResponse;
 import com.artifactcomparator.dto.StudyCreateDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.StudyUpdateDTO;
@@ -117,5 +118,31 @@ public class StudyController {
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+    }
+
+    @PostMapping("/{studyId}/archive")
+    public ResponseEntity<?> archiveStudy(@PathVariable Long studyId) {
+        try {
+            StudyResponseDTO archivedStudy = studyService.archiveStudy(studyId);
+            return ResponseEntity.ok(archivedStudy);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse(e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/archived")
+    public ResponseEntity<List<StudyResponseDTO>> getArchivedStudies() {
+        List<StudyResponseDTO> studies = studyService.getArchivedStudies();
+        return ResponseEntity.ok(studies);
+    }
+
+    @GetMapping("/active-studies")
+    public ResponseEntity<List<StudyResponseDTO>> getActiveStudiesExcludingArchived() {
+        List<StudyResponseDTO> studies = studyService.getActiveStudiesExcludingArchived();
+        return ResponseEntity.ok(studies);
     }
 }
