@@ -229,21 +229,46 @@ export default function MonitorStudies({ embedded = false }) {
     return { shown: filtered.length, activeCount: active.length, totalParticipants, completionAvg };
   }, [filtered]);
 
-  // actions (demo)
+  // actions
   const onOpen = (study) => {
     navigate(`/admin/studies/${study.id}`);
   };
   const onArchive = (study) => setConfirm({ open: true, action: 'archive', study });
   const onDelete = (study) => setConfirm({ open: true, action: 'delete', study });
-  const handleConfirm = () => {
+  
+  const handleConfirm = async () => {
     const { action, study } = confirm;
-    setConfirm({ open: false, action: null, study: null });
-    setSnack({
-      open: true,
-      message: `Demo: "${study.title}" ${action === 'archive' ? 'would be archived' : 'would be deleted'}.`,
-      severity: action === 'delete' ? 'warning' : 'info'
-    });
+    
+    if (action === 'delete') {
+      try {
+        await studyService.deleteStudy(study.id);
+        setConfirm({ open: false, action: null, study: null });
+        setSnack({
+          open: true,
+          message: `Study "${study.title}" has been permanently deleted.`,
+          severity: 'success'
+        });
+        // Reload studies list
+        loadStudies();
+      } catch (err) {
+        console.error('Error deleting study:', err);
+        setConfirm({ open: false, action: null, study: null });
+        setSnack({
+          open: true,
+          message: `Failed to delete study: ${err.response?.data?.message || err.message}`,
+          severity: 'error'
+        });
+      }
+    } else if (action === 'archive') {
+      setConfirm({ open: false, action: null, study: null });
+      setSnack({
+        open: true,
+        message: `Demo: "${study.title}" would be archived.`,
+        severity: 'info'
+      });
+    }
   };
+  
   const handleCancel = () => setConfirm({ open: false, action: null, study: null });
 
   const handleRequestSort = (property) => {
@@ -646,11 +671,45 @@ export default function MonitorStudies({ embedded = false }) {
           {content}
         </Box>
       </Box>
-      {/* Confirm Dialog (demo) */}
-      <Dialog open={confirm.open} onClose={handleCancel}>
-        <DialogTitle>{confirm.action === 'archive' ? 'Archive Study' : 'Delete Study'}</DialogTitle>
-        <DialogContent><DialogContentText>Demo only. This will {confirm.action === 'archive' ? 'archive' : 'permanently delete'}:<br /><b>{confirm.study?.title}</b></DialogContentText></DialogContent>
-        <DialogActions><Button onClick={handleCancel}>Cancel</Button><Button variant={confirm.action === 'delete' ? 'contained' : 'outlined'} color={confirm.action === 'delete' ? 'error' : 'primary'} onClick={handleConfirm}>Confirm</Button></DialogActions>
+      {/* Confirm Dialog */}
+      <Dialog open={confirm.open} onClose={handleCancel} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          {confirm.action === 'archive' ? 'Archive Study' : 'Permanently Delete Study?'}
+        </DialogTitle>
+        <DialogContent>
+          {confirm.action === 'delete' ? (
+            <>
+              <Alert severity="error" sx={{ mb: 2 }}>
+                <Typography variant="body2" fontWeight={600}>
+                  ⚠️ This action is IRREVERSIBLE!
+                </Typography>
+                <Typography variant="body2">
+                  All study data, configuration, and associated records will be permanently deleted.
+                </Typography>
+              </Alert>
+              <DialogContentText>
+                Are you sure you want to permanently delete:<br />
+                <strong>{confirm.study?.title}</strong>
+              </DialogContentText>
+            </>
+          ) : (
+            <DialogContentText>
+              Demo only. This will archive:<br />
+              <strong>{confirm.study?.title}</strong>
+            </DialogContentText>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCancel}>Cancel</Button>
+          <Button 
+            variant={confirm.action === 'delete' ? 'contained' : 'outlined'} 
+            color={confirm.action === 'delete' ? 'error' : 'primary'} 
+            onClick={handleConfirm}
+            startIcon={confirm.action === 'delete' ? <DeleteIcon /> : null}
+          >
+            {confirm.action === 'delete' ? 'Delete Permanently' : 'Confirm'}
+          </Button>
+        </DialogActions>
       </Dialog>
       {/* Snackbar */}
       <Snackbar open={snack.open} autoHideDuration={3000} onClose={() => setSnack({ ...snack, open: false })} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>

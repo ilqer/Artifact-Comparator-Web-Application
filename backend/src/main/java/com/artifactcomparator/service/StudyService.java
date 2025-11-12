@@ -219,11 +219,23 @@ public class StudyService {
         
         User currentUser = getCurrentUser();
         
-        // Check if user is the owner of the study
-        if (!study.getResearcher().getId().equals(currentUser.getId())) {
-            throw new IllegalStateException("You can only delete your own studies");
+        // Only admins can permanently delete studies, or researchers can delete their own draft studies
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        boolean isDraft = study.getStatus() == StudyStatus.DRAFT;
+        
+        if (!isAdmin && !(isOwner && isDraft)) {
+            throw new IllegalStateException("Only admins can permanently delete studies. Researchers can only delete their own draft studies.");
         }
         
+        // Cascade delete all related data
+        // 1. Delete evaluation criteria
+        evaluationCriterionRepository.deleteByStudy(study);
+        
+        // 2. Delete study artifacts (just the associations, not the actual artifact files)
+        studyArtifactRepository.deleteByStudy(study);
+        
+        // 3. Delete the study itself (any other related data will be cascade deleted by JPA)
         studyRepository.delete(study);
     }
     
