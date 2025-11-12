@@ -1,10 +1,14 @@
 package com.artifactcomparator.service;
 
 import com.artifactcomparator.dto.ArtifactResponseDTO;
+import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.Study;
+import com.artifactcomparator.model.StudyArtifact;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.repository.ArtifactRepository;
+import com.artifactcomparator.repository.StudyRepository;
+import com.artifactcomparator.repository.StudyArtifactRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +29,8 @@ import java.util.stream.Collectors;
 public class ArtifactService {
 
     private final ArtifactRepository artifactRepository;
+    private final StudyRepository studyRepository;
+    private final StudyArtifactRepository studyArtifactRepository;
 
     @Value("${app.artifacts.storage-dir}")
     private String storageDir;
@@ -232,5 +238,93 @@ public class ArtifactService {
                 .pageCount(a.getPageCount())
                 .createdAt(a.getCreatedAt())
                 .build();
+    }
+
+    // UC2-6: Assign artifact to study
+    @Transactional
+    public void assignToStudy(UUID artifactId, Long studyId, User user, String displayLabel) {
+        // Get the artifact
+        Artifact artifact = artifactRepository.findById(artifactId)
+                .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
+
+        // Get the study
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+
+        // Permission check: Only the study owner can assign artifacts
+        if (!study.getResearcher().getId().equals(user.getId())) {
+            throw new IllegalStateException("You can only assign artifacts to your own studies");
+        }
+
+        // Check if already assigned
+        if (studyArtifactRepository.existsByStudyIdAndArtifactId(studyId, artifactId)) {
+            throw new IllegalStateException("Artifact is already assigned to this study");
+        }
+
+        // Get the next display order
+        List<StudyArtifact> existing = studyArtifactRepository.findByStudyIdOrderByDisplayOrderAsc(studyId);
+        int nextOrder = existing.isEmpty() ? 0 : existing.get(existing.size() - 1).getDisplayOrder() + 1;
+
+        // Create the assignment
+        StudyArtifact studyArtifact = new StudyArtifact();
+        studyArtifact.setStudy(study);
+        studyArtifact.setArtifact(artifact);
+        studyArtifact.setDisplayOrder(nextOrder);
+        studyArtifact.setDisplayLabel(displayLabel);
+
+        studyArtifactRepository.save(studyArtifact);
+    }
+
+    // UC2-6: Unassign artifact from study
+    @Transactional
+    public void unassignFromStudy(UUID artifactId, Long studyId, User user) {
+        // Get the study
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+
+        // Permission check: Only the study owner can unassign artifacts
+        if (!study.getResearcher().getId().equals(user.getId())) {
+            throw new IllegalStateException("You can only unassign artifacts from your own studies");
+        }
+
+        // Remove the assignment
+        studyArtifactRepository.deleteByStudyIdAndArtifactId(studyId, artifactId);
+    }
+
+    // UC2-6: Get studies where artifact is assigned
+    @Transactional(readOnly = true)
+    public List<StudyResponseDTO> getArtifactStudies(UUID artifactId, User user) {
+        // Get the artifact
+        Artifact artifact = artifactRepository.findById(artifactId)
+                .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
+
+        // Permission check: User must be the artifact owner or study owner
+        List<StudyArtifact> assignments = studyArtifactRepository.findByArtifactId(artifactId);
+
+        return assignments.stream()
+                .map(StudyArtifact::getStudy)
+                .filter(study -> study.getResearcher().getId().equals(user.getId()) ||
+                                 artifact.getUploadedBy().getId().equals(user.getId()))
+                .map(this::convertStudyToDTO)
+                .collect(Collectors.toList());
+    }
+
+    private StudyResponseDTO convertStudyToDTO(Study study) {
+        StudyResponseDTO dto = new StudyResponseDTO();
+        dto.setId(study.getId());
+        dto.setTitle(study.getTitle());
+        dto.setDescription(study.getDescription());
+        dto.setObjective(study.getObjective());
+        dto.setStatus(study.getStatus().name());
+        dto.setStartDate(study.getStartDate());
+        dto.setEndDate(study.getEndDate());
+        dto.setResearcherId(study.getResearcher().getId());
+        dto.setResearcherName(study.getResearcher().getFullName());
+        dto.setCreatedAt(study.getCreatedAt());
+        dto.setUpdatedAt(study.getUpdatedAt());
+        dto.setComparisonType(study.getComparisonType());
+        dto.setBlindedMode(study.getBlindedMode());
+        dto.setMaxParticipants(study.getMaxParticipants());
+        return dto;
     }
 }
