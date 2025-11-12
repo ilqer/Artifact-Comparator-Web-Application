@@ -1,5 +1,5 @@
--- V0__create_users_table.sql
--- Migration script for Users table (must run before V1)
+-- V1__create_users_table.sql
+-- Migration script for Users table (must run first)
 
 -- Create users table
 CREATE TABLE IF NOT EXISTS users (

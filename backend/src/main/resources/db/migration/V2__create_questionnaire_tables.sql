@@ -1,4 +1,4 @@
--- V1__create_questionnaire_tables.sql
+-- V2__create_questionnaire_tables.sql
 -- Migration script for Questionnaire feature
 
 -- Create questionnaires table
@@ -69,3 +69,4 @@ COMMENT ON TABLE questionnaires IS 'Stores questionnaires for competency and bac
 COMMENT ON TABLE questions IS 'Stores individual questions within questionnaires';
 COMMENT ON TABLE question_options IS 'Stores multiple choice options for questions';
 COMMENT ON TABLE question_versions IS 'Stores version history of questions';
+

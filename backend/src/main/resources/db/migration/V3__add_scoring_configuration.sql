@@ -1,4 +1,4 @@
--- V2__add_scoring_configuration.sql
+-- V3__add_scoring_configuration.sql
 -- Migration script for UC4-2: Scoring, Time Limits, and Passing Thresholds
 
 -- Add scoring configuration columns to questionnaires table
@@ -33,3 +33,4 @@ COMMENT ON COLUMN questionnaires.randomize_questions IS 'Randomize question orde
 COMMENT ON COLUMN questionnaires.randomize_options IS 'Randomize option order for MCQ questions';
 COMMENT ON COLUMN questionnaires.allow_review IS 'Allow participants to review answers before submission';
 COMMENT ON COLUMN questionnaires.grading_method IS 'Method for grading: AUTOMATIC, MANUAL, or PARTIAL_CREDIT';
+
