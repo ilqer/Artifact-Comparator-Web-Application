@@ -248,6 +248,14 @@ public class StudyService {
                 .collect(Collectors.toList());
     }
     
+    @Transactional(readOnly = true)
+    public List<StudyEnrollmentDTO> getMyCompletedStudies() {
+        User participant = getCurrentUser();
+        return enrollmentRepository.findByParticipantIdAndStatus(participant.getId(), StudyEnrollment.EnrollmentStatus.COMPLETED).stream()
+                .map(this::convertToEnrollmentDTO)
+                .collect(Collectors.toList());
+    }
+    
     @Transactional
     public StudyResponseDTO publishStudy(Long studyId) {
         Study study = studyRepository.findById(studyId)
@@ -358,6 +366,7 @@ public class StudyService {
         dto.setStudyDescription(enrollment.getStudy().getDescription());
         dto.setStatus(enrollment.getStatus().name());
         dto.setEnrolledAt(enrollment.getEnrolledAt());
+        dto.setCompletedAt(enrollment.getCompletedAt());
         dto.setStartDate(enrollment.getStudy().getStartDate());
         dto.setEndDate(enrollment.getStudy().getEndDate());
         dto.setStudyStatus(enrollment.getStudy().getStatus().name());

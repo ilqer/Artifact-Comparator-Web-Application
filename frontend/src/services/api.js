@@ -74,6 +74,7 @@ export const studyService = {
   getAllStudies: () => api.get('/api/studies'),
   getMyStudies: () => api.get('/api/studies/my-studies'),
   getMyAssignedStudies: () => api.get('/api/studies/my-assigned-studies'),
+  getMyCompletedStudies: () => api.get('/api/studies/my-completed-studies'),
   getStudiesByStatus: (status) => api.get(`/api/studies/status/${status}`),
   getActiveStudies: () => api.get('/api/studies/active'),
   deleteStudy: (studyId) => api.delete(`/api/studies/${studyId}`),

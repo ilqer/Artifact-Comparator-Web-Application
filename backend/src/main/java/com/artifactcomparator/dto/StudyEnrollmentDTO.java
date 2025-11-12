@@ -18,6 +18,7 @@ public class StudyEnrollmentDTO {
     private String studyDescription;
     private String status;
     private LocalDateTime enrolledAt;
+    private LocalDateTime completedAt;
     private LocalDate startDate;
     private LocalDate endDate;
     private String studyStatus;
