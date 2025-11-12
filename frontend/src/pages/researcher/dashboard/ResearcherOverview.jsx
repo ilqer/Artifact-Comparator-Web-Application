@@ -1,19 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Button, Chip, Stack, Divider, LinearProgress, CircularProgress, Alert } from '@mui/material';
-import { Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon, Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon, Visibility as VisibilityIcon, BarChart as BarChartIcon } from '@mui/icons-material';
+import {
+  Box, Typography, Container, Grid, Card, CardContent, CardActions,
+  Button, Chip, Stack, Divider, LinearProgress, CircularProgress, Alert
+} from '@mui/material';
+import {
+  Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon,
+  Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon,
+  Visibility as VisibilityIcon, BarChart as BarChartIcon
+} from '@mui/icons-material';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+
 import { studyService } from '../../../services/api';
+import { artifactService } from '../../../services/artifactService';
+import ArtifactUploader from '../../../components/ArtifactUploader';
+import ArtifactList from '../../../components/ArtifactList';
 
 const ResearcherOverview = ({ user }) => {
   const navigate = useNavigate();
   const [studies, setStudies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  
+
+  // new states for artifact feature
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [artifacts, setArtifacts] = useState([]);
+  const [loadingArtifacts, setLoadingArtifacts] = useState(false);
+
   useEffect(() => {
     loadStudies();
+    loadArtifacts(); // load artifacts on mount
   }, []);
-  
+
   const loadStudies = async () => {
     try {
       setLoading(true);
@@ -26,35 +44,43 @@ const ResearcherOverview = ({ user }) => {
       setLoading(false);
     }
   };
-  
+
+  const loadArtifacts = async () => {
+    try {
+      setLoadingArtifacts(true);
+      const res = await artifactService.getMyArtifacts();
+      setArtifacts(res.data || []);
+    } catch (e) {
+      console.error('Error loading artifacts:', e);
+    } finally {
+      setLoadingArtifacts(false);
+    }
+  };
+
   const activeStudies = studies.filter(study => study.status === 'ACTIVE' && study.isActive);
   const draftStudies = studies.filter(study => study.status === 'DRAFT');
-  
+
   const stats = {
     totalStudies: studies.length,
     activeStudies: activeStudies.length,
     draftStudies: draftStudies.length,
-    totalParticipants: 0, // TODO: This should come from actual participant data
-    totalArtifacts: 0, // TODO: This should come from actual artifact data
+    totalParticipants: 0,
+    totalArtifacts: artifacts.length,
   };
-  
+
   const calculateProgress = (study) => {
-    // Calculate progress based on dates
     if (!study.startDate) return 0;
-    if (!study.endDate) return 50; // No deadline, assume 50% or ongoing
-    
+    if (!study.endDate) return 50;
     const start = new Date(study.startDate);
     const end = new Date(study.endDate);
     const now = new Date();
-    
     if (now < start) return 0;
     if (now > end) return 100;
-    
     const total = end - start;
     const elapsed = now - start;
     return Math.round((elapsed / total) * 100);
   };
-  
+
   const formatDaysRemaining = (daysRemaining) => {
     if (daysRemaining === null || daysRemaining === undefined) return 'No deadline';
     if (daysRemaining < 0) return 'Ended';
@@ -66,8 +92,12 @@ const ResearcherOverview = ({ user }) => {
   return (
     <Container maxWidth="xl">
       <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Welcome back, {user?.fullName || 'Researcher'}</Typography>
-        <Typography variant="body1" color="text.secondary">Here's what's happening with your research studies today</Typography>
+        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+          Welcome back, {user?.fullName || 'Researcher'}
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          Here's what's happening with your research studies today
+        </Typography>
       </Box>
 
       {error && (
@@ -90,16 +120,31 @@ const ResearcherOverview = ({ user }) => {
               { label: 'Total Artifacts', value: stats.totalArtifacts, icon: FolderIcon, color: 'warning', badge: <BarChartIcon sx={{ fontSize: 20 }} /> }
             ].map((stat, i) => (
               <Grid item xs={12} sm={6} md={3} key={i}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
+                <Card
+                  elevation={0}
+                  sx={{
+                    height: '100%',
+                    border: 1,
+                    borderColor: 'divider',
+                    transition: 'all 0.3s',
+                    '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' }
+                  }}
+                >
                   <CardContent sx={{ p: 3 }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
                       <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: `${stat.color}.50`, display: 'flex' }}>
                         <stat.icon sx={{ fontSize: 28, color: `${stat.color}.main` }} />
                       </Box>
-                      {typeof stat.badge === 'string' ? <Chip label={stat.badge} size="small" color={stat.color} variant="outlined" /> : stat.badge}
+                      {typeof stat.badge === 'string' ? (
+                        <Chip label={stat.badge} size="small" color={stat.color} variant="outlined" />
+                      ) : stat.badge}
                     </Stack>
-                    <Typography variant="h3" fontWeight={700} mb={0.5}>{stat.value}</Typography>
-                    <Typography variant="body2" color="text.secondary" fontWeight={500}>{stat.label}</Typography>
+                    <Typography variant="h3" fontWeight={700} mb={0.5}>
+                      {stat.value}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                      {stat.label}
+                    </Typography>
                   </CardContent>
                 </Card>
               </Grid>
@@ -108,11 +153,37 @@ const ResearcherOverview = ({ user }) => {
 
           <Card elevation={0} sx={{ mb: 4, border: 1, borderColor: 'divider' }}>
             <CardContent sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Quick Actions</Typography>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
+                Quick Actions
+              </Typography>
               <Divider sx={{ mb: 2 }} />
               <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-                <Button variant="contained" size="large" startIcon={<AddIcon />} onClick={() => navigate('/researcher/create-study')} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600, px: 3 }}>Create New Study</Button>
-                <Button variant="outlined" size="large" onClick={() => navigate('/researcher/ai-generator')} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>AI Artifact Generator</Button>
+                <Button
+                  variant="contained"
+                  size="large"
+                  startIcon={<AddIcon />}
+                  onClick={() => navigate('/researcher/create-study')}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600, px: 3 }}
+                >
+                  Create New Study
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="large"
+                  startIcon={<CloudUploadIcon />}
+                  onClick={() => setUploadOpen(true)}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+                >
+                  Upload Artifact
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="large"
+                  onClick={() => navigate('/researcher/ai-generator')}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+                >
+                  AI Artifact Generator
+                </Button>
               </Stack>
             </CardContent>
           </Card>
@@ -120,11 +191,15 @@ const ResearcherOverview = ({ user }) => {
           <Typography variant="h5" sx={{ fontWeight: 600, mb: 2 }}>
             {activeStudies.length > 0 ? 'Active Studies' : 'Your Studies'}
           </Typography>
-          
+
           {studies.length === 0 ? (
             <Card elevation={0} sx={{ border: 1, borderColor: 'divider', p: 4, textAlign: 'center' }}>
-              <Typography variant="h6" color="text.secondary" mb={2}>No studies yet</Typography>
-              <Typography variant="body2" color="text.secondary" mb={3}>Create your first study to get started</Typography>
+              <Typography variant="h6" color="text.secondary" mb={2}>
+                No studies yet
+              </Typography>
+              <Typography variant="body2" color="text.secondary" mb={3}>
+                Create your first study to get started
+              </Typography>
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/researcher/create-study')}>
                 Create New Study
               </Button>
@@ -135,17 +210,26 @@ const ResearcherOverview = ({ user }) => {
                 const progress = calculateProgress(study);
                 return (
                   <Grid item xs={12} md={6} lg={4} key={study.id}>
-                    <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
+                    <Card
+                      elevation={0}
+                      sx={{
+                        height: '100%',
+                        border: 1,
+                        borderColor: 'divider',
+                        transition: 'all 0.3s',
+                        '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' }
+                      }}
+                    >
                       <CardContent sx={{ p: 3 }}>
                         <Typography variant="h6" gutterBottom fontWeight={600} noWrap title={study.title}>
                           {study.title}
                         </Typography>
                         <Stack direction="row" spacing={1} sx={{ my: 2 }}>
-                          <Chip 
-                            label={study.status} 
-                            color={study.status === 'ACTIVE' ? 'success' : study.status === 'DRAFT' ? 'warning' : 'default'} 
-                            size="small" 
-                            sx={{ fontWeight: 600 }} 
+                          <Chip
+                            label={study.status}
+                            color={study.status === 'ACTIVE' ? 'success' : study.status === 'DRAFT' ? 'warning' : 'default'}
+                            size="small"
+                            sx={{ fontWeight: 600 }}
                           />
                           {study.endDate && (
                             <Chip label={formatDaysRemaining(study.daysRemaining)} variant="outlined" size="small" />
@@ -153,26 +237,52 @@ const ResearcherOverview = ({ user }) => {
                         </Stack>
                         <Box sx={{ mb: 2 }}>
                           <Stack direction="row" justifyContent="space-between" mb={0.5}>
-                            <Typography variant="caption" color="text.secondary" fontWeight={500}>Progress</Typography>
-                            <Typography variant="caption" color="text.secondary" fontWeight={600}>{progress}%</Typography>
+                            <Typography variant="caption" color="text.secondary" fontWeight={500}>
+                              Progress
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                              {progress}%
+                            </Typography>
                           </Stack>
-                          <LinearProgress variant="determinate" value={progress} sx={{ height: 6, borderRadius: 3, bgcolor: 'action.hover' }} />
+                          <LinearProgress
+                            variant="determinate"
+                            value={progress}
+                            sx={{ height: 6, borderRadius: 3, bgcolor: 'action.hover' }}
+                          />
                         </Box>
                         <Divider sx={{ my: 2 }} />
-                        <Typography variant="body2" color="text.secondary" sx={{ 
-                          overflow: 'hidden', 
-                          textOverflow: 'ellipsis', 
-                          display: '-webkit-box', 
-                          WebkitLineClamp: 2, 
-                          WebkitBoxOrient: 'vertical' 
-                        }}>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical'
+                          }}
+                        >
                           {study.objective || study.description || 'No description'}
                         </Typography>
                       </CardContent>
                       <Divider />
                       <CardActions sx={{ p: 2, justifyContent: 'space-between' }}>
-                        <Button size="small" startIcon={<VisibilityIcon />} onClick={() => navigate(`/researcher/study/${study.id}`)} sx={{ textTransform: 'none', fontWeight: 600 }}>View</Button>
-                        <Button size="small" startIcon={<EditIcon />} onClick={() => navigate(`/researcher/study/${study.id}/edit`)} sx={{ textTransform: 'none', fontWeight: 600 }}>Edit</Button>
+                        <Button
+                          size="small"
+                          startIcon={<VisibilityIcon />}
+                          onClick={() => navigate(`/researcher/study/${study.id}`)}
+                          sx={{ textTransform: 'none', fontWeight: 600 }}
+                        >
+                          View
+                        </Button>
+                        <Button
+                          size="small"
+                          startIcon={<EditIcon />}
+                          onClick={() => navigate(`/researcher/study/${study.id}/edit`)}
+                          sx={{ textTransform: 'none', fontWeight: 600 }}
+                        >
+                          Edit
+                        </Button>
                       </CardActions>
                     </Card>
                   </Grid>
@@ -180,6 +290,27 @@ const ResearcherOverview = ({ user }) => {
               })}
             </Grid>
           )}
+
+          {/* Upload modal */}
+          <ArtifactUploader
+            open={uploadOpen}
+            onClose={() => setUploadOpen(false)}
+            onUploaded={() => loadArtifacts()}
+          />
+
+          {/* Uploaded artifacts section */}
+          <Box sx={{ mt: 6 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, mb: 2 }}>
+              Uploaded Artifacts
+            </Typography>
+            {loadingArtifacts ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', my: 3 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <ArtifactList artifacts={artifacts} />
+            )}
+          </Box>
         </>
       )}
     </Container>

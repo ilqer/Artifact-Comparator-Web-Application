@@ -24,10 +24,13 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/artifact_comparator
       SPRING_DATASOURCE_USERNAME: admin
       SPRING_DATASOURCE_PASSWORD: admin123
+      APP_ARTIFACTS_STORAGE_DIR: /app/storage/artifacts
     ports:
       - "8080:8080"
     depends_on:
       - postgres
+    volumes:
+      - artifact_storage:/app/storage/artifacts
     networks:
       - app-network
 
@@ -47,6 +50,7 @@ services:
 
 volumes:
   postgres_data:
+  artifact_storage:
 
 networks:
   app-network:
