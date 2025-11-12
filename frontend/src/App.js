@@ -21,6 +21,7 @@ import StudyStatistics from './pages/researcher/StudyStatistics';
 import AIArtifactGenerator from './pages/researcher/AIArtifactGenerator';
 import CreateQuiz from './pages/researcher/CreateQuiz';
 import StudyResults from './pages/researcher/StudyResults';
+import ArtifactDetails from './pages/researcher/ArtifactDetails';
 import QuestionnaireList from './pages/researcher/questionnaires/QuestionnaireList';
 import QuestionnaireBuilder from './pages/researcher/questionnaires/QuestionnaireBuilder';
 import QuestionnaireView from './pages/researcher/questionnaires/QuestionnaireView';
@@ -200,6 +201,22 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <AIArtifactGenerator />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/artifact/:artifactId"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <ArtifactDetails />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/participant/artifact/:artifactId"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <ArtifactDetails />
                 </PrivateRoute>
               }
             />

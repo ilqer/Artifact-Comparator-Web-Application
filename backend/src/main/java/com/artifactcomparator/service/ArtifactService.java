@@ -145,6 +145,33 @@ public class ArtifactService {
                 .stream().map(this::toDto).collect(Collectors.toList());
     }
 
+    // UC2-7: Get artifact by ID with authorization check
+    @Transactional(readOnly = true)
+    public ArtifactResponseDTO getArtifactById(UUID id, User user) {
+        Artifact artifact = artifactRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
+
+        // Security check:
+        // - Artifact owner (researcher) can always view
+        // - Participants can view artifacts that are in studies they're enrolled in
+        boolean isOwner = artifact.getUploadedBy().getId().equals(user.getId());
+        boolean isParticipantInStudy = false;
+
+        if (!isOwner && user.getRole() == User.Role.PARTICIPANT) {
+            // Check if artifact is assigned to any study the participant is enrolled in
+            List<StudyArtifact> assignments = studyArtifactRepository.findByArtifactId(id);
+            // TODO: Check if user is enrolled in any of these studies
+            // For now, allow participants to view any artifact (will be restricted when enrollment is implemented)
+            isParticipantInStudy = !assignments.isEmpty();
+        }
+
+        if (!isOwner && !isParticipantInStudy) {
+            throw new IllegalArgumentException("Access denied: You don't have permission to view this artifact");
+        }
+
+        return toDto(artifact);
+    }
+
     public DownloadResult download(UUID id, User user) {
         Artifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));

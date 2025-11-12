@@ -55,9 +55,9 @@ export const artifactService = {
   },
 
   /**
-   * Get artifact by ID
+   * Get artifact by ID (UC2-7)
    * @param {string} artifactId - UUID of the artifact
-   * @returns {Promise}
+   * @returns {Promise} Response with artifact details
    */
   getById(artifactId) {
     return client.get(`/artifacts/${artifactId}`);

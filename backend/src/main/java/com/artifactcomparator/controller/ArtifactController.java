@@ -59,6 +59,17 @@ public class ArtifactController {
         return ResponseEntity.ok(artifactService.listMine(user));
     }
 
+    // UC2-7: Get artifact details by ID (with authorization check)
+    @GetMapping("/{id}")
+    public ResponseEntity<ArtifactResponseDTO> getById(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        ArtifactResponseDTO artifact = artifactService.getArtifactById(id, user);
+        return ResponseEntity.ok(artifact);
+    }
+
     // UC2-3: Download artifact
     @GetMapping("/{id}/download")
     public ResponseEntity<Resource> download(
