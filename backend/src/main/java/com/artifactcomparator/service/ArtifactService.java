@@ -80,7 +80,7 @@ public class ArtifactService {
                 try {
                     Files.deleteIfExists(tempPath);
                 } catch (IOException ignored) {}
-                
+
                 // Return the existing artifact with duplicate flag
                 ArtifactResponseDTO dto = toDto(existingArtifact.get());
                 dto.setDuplicate(true);
@@ -91,7 +91,7 @@ public class ArtifactService {
             // STEP 4: File is unique - rename temp to final name and extract metadata
             String storedName = UUID.randomUUID() + "-" + sanitize(mf.getOriginalFilename());
             Path finalPath = Path.of(storageDir).resolve(storedName);
-            
+
             try {
                 Files.move(tempPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
@@ -137,6 +137,63 @@ public class ArtifactService {
     public List<ArtifactResponseDTO> listMine(User user) {
         return artifactRepository.findByUploadedByOrderByCreatedAtDesc(user)
                 .stream().map(this::toDto).collect(Collectors.toList());
+    }
+
+    public DownloadResult download(UUID id, User user) {
+        Artifact artifact = artifactRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
+
+        // Security check: ensure user owns this artifact
+        if (!artifact.getUploadedBy().getId().equals(user.getId())) {
+            throw new IllegalArgumentException("Access denied");
+        }
+
+        Path filePath = Path.of(storageDir).resolve(artifact.getStoredFilename());
+
+        if (!Files.exists(filePath)) {
+            throw new IllegalArgumentException("File not found on disk");
+        }
+
+        try {
+            org.springframework.core.io.Resource resource =
+                    new org.springframework.core.io.UrlResource(filePath.toUri());
+            return new DownloadResult(artifact, resource);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to load file", e);
+        }
+    }
+
+    /**
+     * NEW: Delete an artifact the user owns. Removes file from disk, then deletes DB row.
+     */
+    @Transactional
+    public void deleteById(UUID id, User user) {
+        Artifact artifact = artifactRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
+
+        // Security check: only the owner can delete
+        if (!artifact.getUploadedBy().getId().equals(user.getId())) {
+            throw new IllegalArgumentException("Access denied");
+        }
+
+        // Try to delete the physical file first (if present)
+        Path filePath = Path.of(storageDir).resolve(artifact.getStoredFilename());
+        try {
+            Files.deleteIfExists(filePath);
+        } catch (IOException e) {
+            // You can choose to fail hard or log and continue. Here we fail to avoid orphan DB state.
+            throw new RuntimeException("Failed to delete file from disk", e);
+        }
+
+        // Remove DB row
+        artifactRepository.delete(artifact);
+    }
+
+    @lombok.Data
+    @lombok.AllArgsConstructor
+    public static class DownloadResult {
+        private Artifact artifact;
+        private org.springframework.core.io.Resource resource;
     }
 
     private void ensureStorage() {
