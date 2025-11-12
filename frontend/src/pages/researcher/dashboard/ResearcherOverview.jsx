@@ -280,6 +280,12 @@ const ResearcherOverview = ({ user }) => {
                           startIcon={<EditIcon />}
                           onClick={() => navigate(`/researcher/study/${study.id}/edit`)}
                           sx={{ textTransform: 'none', fontWeight: 600 }}
+                          disabled={study.status === 'COMPLETED' || study.status === 'CANCELLED'}
+                          title={
+                            study.status === 'COMPLETED' || study.status === 'CANCELLED' 
+                              ? `Cannot edit ${study.status.toLowerCase()} studies` 
+                              : ''
+                          }
                         >
                           Edit
                         </Button>

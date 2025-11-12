@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Container, Tabs, Tab } from '@mui/material';
-import { Dashboard, Settings, People, Assessment, Folder, Assignment, Description, History, AutoAwesome, Leaderboard } from '@mui/icons-material';
+import { Dashboard, Settings, People, Assessment, Folder, Assignment, Description, History, AutoAwesome, Leaderboard, Science } from '@mui/icons-material';
 import AdminOverview from '../admin/dashboard/AdminOverview';
 import UserManagement from '../admin/dashboard/UserManagement';
 import ArtifactManagement from '../admin/dashboard/ArtifactManagement';
@@ -14,6 +14,7 @@ import ParticipantOverview from '../participant/dashboard/ParticipantOverview';
 import ParticipantHistory from '../participant/dashboard/ParticipantHistory';
 import ResultsFeedback from '../participant/ResultsFeedback';
 import ResearcherOverview from '../researcher/dashboard/ResearcherOverview';
+import MyStudies from '../researcher/dashboard/MyStudies';
 import AIArtifactGenerator from '../researcher/AIArtifactGenerator';
 import StudyResults from '../researcher/StudyResults';
 import StudyStatistics from '../researcher/StudyStatistics';
@@ -27,6 +28,7 @@ const ResearcherContent = ({ user }) => {
         <Container maxWidth="xl">
           <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)}>
             <Tab icon={<Dashboard />} label="Overview" iconPosition="start" />
+            <Tab icon={<Science />} label="Studies" iconPosition="start" />
             <Tab icon={<AutoAwesome />} label="AI Generator" iconPosition="start" />
             <Tab icon={<Assessment />} label="Results" iconPosition="start" />
             <Tab icon={<Leaderboard />} label="Statistics" iconPosition="start" />
@@ -35,9 +37,10 @@ const ResearcherContent = ({ user }) => {
       </Box>
       <Box sx={{ py: 3 }}>
         {activeTab === 0 && <ResearcherOverview user={user} />}
-        {activeTab === 1 && <AIArtifactGenerator embedded />}
-        {activeTab === 2 && <StudyResults embedded />}
-        {activeTab === 3 && <StudyStatistics embedded />}
+        {activeTab === 1 && <MyStudies user={user} />}
+        {activeTab === 2 && <AIArtifactGenerator embedded />}
+        {activeTab === 3 && <StudyResults embedded />}
+        {activeTab === 4 && <StudyStatistics embedded />}
       </Box>
     </Box>
   );
