@@ -53,35 +53,66 @@ public class ArtifactService {
             String ct = Optional.ofNullable(mf.getContentType()).orElse("application/octet-stream");
             if (!allowed.contains(ct)) throw new IllegalArgumentException(mf.getOriginalFilename() + " has unsupported content type: " + ct);
 
-            String storedName = UUID.randomUUID() + "-" + sanitize(mf.getOriginalFilename());
-            Path target = Path.of(storageDir).resolve(storedName);
+            // STEP 1: Save to temporary location first to compute hash
+            String tempName = "temp-" + UUID.randomUUID() + "-" + sanitize(mf.getOriginalFilename());
+            Path tempPath = Path.of(storageDir).resolve(tempName);
 
-            // compute hash while saving
-            String sha256;
             try (InputStream in = mf.getInputStream()) {
-                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(in, tempPath, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 throw new RuntimeException("Failed saving " + mf.getOriginalFilename(), e);
             }
+
+            // STEP 2: Compute hash from temp file
+            String sha256;
             try {
-                sha256 = sha256Hex(target);
+                sha256 = sha256Hex(tempPath);
             } catch (Exception e) {
+                // Clean up temp file on error
+                try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
                 throw new RuntimeException("Failed hashing " + mf.getOriginalFilename(), e);
             }
 
-            // metadata
+            // STEP 3: Check for duplicates BEFORE saving to database
+            Optional<Artifact> existingArtifact = artifactRepository.findBySha256(sha256);
+            if (existingArtifact.isPresent()) {
+                // Delete the temp file since it's a duplicate
+                try {
+                    Files.deleteIfExists(tempPath);
+                } catch (IOException ignored) {}
+                
+                // Return the existing artifact with duplicate flag
+                ArtifactResponseDTO dto = toDto(existingArtifact.get());
+                dto.setDuplicate(true);
+                saved.add(dto);
+                continue; // Skip to next file
+            }
+
+            // STEP 4: File is unique - rename temp to final name and extract metadata
+            String storedName = UUID.randomUUID() + "-" + sanitize(mf.getOriginalFilename());
+            Path finalPath = Path.of(storageDir).resolve(storedName);
+            
+            try {
+                Files.move(tempPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
+                throw new RuntimeException("Failed moving file " + mf.getOriginalFilename(), e);
+            }
+
+            // STEP 5: Extract metadata
             Integer width = null, height = null, pages = null;
             try {
                 if (ct.startsWith("image/")) {
-                    BufferedImage img = ImageIO.read(target.toFile());
+                    BufferedImage img = ImageIO.read(finalPath.toFile());
                     if (img != null) { width = img.getWidth(); height = img.getHeight(); }
                 } else if (ct.equals("application/pdf")) {
-                    try (PDDocument doc = PDDocument.load(target.toFile())) {
+                    try (PDDocument doc = PDDocument.load(finalPath.toFile())) {
                         pages = doc.getNumberOfPages();
                     }
                 }
             } catch (Exception ignored) {}
 
+            // STEP 6: Save to database
             Artifact a = Artifact.builder()
                     .originalFilename(mf.getOriginalFilename())
                     .storedFilename(storedName)
@@ -96,7 +127,9 @@ public class ArtifactService {
                     .build();
 
             Artifact savedEnt = artifactRepository.save(a);
-            saved.add(toDto(savedEnt));
+            ArtifactResponseDTO dto = toDto(savedEnt);
+            dto.setDuplicate(false);
+            saved.add(dto);
         }
         return saved;
     }

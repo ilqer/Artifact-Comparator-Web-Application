@@ -1,109 +1,291 @@
-import React, { useRef, useState } from 'react';
-import { Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Typography, LinearProgress, Stack, Alert, Chip } from '@mui/material';
-import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import React, { useState } from 'react';
+import {
+  Dialog, DialogTitle, DialogContent, DialogActions,
+  Button, Box, Typography, List, ListItem, ListItemIcon,
+  ListItemText, IconButton, LinearProgress, Alert, Chip, Stack
+} from '@mui/material';
+import {
+  CloudUpload as CloudUploadIcon,
+  Close as CloseIcon,
+  InsertDriveFile as FileIcon,
+  CheckCircle as CheckCircleIcon,
+  Warning as WarningIcon,
+  Error as ErrorIcon
+} from '@mui/icons-material';
 import { artifactService } from '../services/artifactService';
 
-// keep in sync with backend allowed types & size
-const ALLOWED_MIME = [
-  'image/jpeg','image/png','image/webp','application/pdf','text/plain','text/csv','application/zip'
-];
-const MAX_SIZE_MB = 100;
-
-export default function ArtifactUploader({ open, onClose, onUploaded }) {
-  const inputRef = useRef(null);
-  const [files, setFiles] = useState([]);
-  const [errors, setErrors] = useState([]);
+const ArtifactUploader = ({ open, onClose, onUploaded, studyId = null }) => {
+  const [selectedFiles, setSelectedFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadResults, setUploadResults] = useState([]);
+  const [error, setError] = useState('');
 
-  const validate = (fileList) => {
-    const errs = [];
-    const ok = [];
-    Array.from(fileList).forEach(f => {
-      if (!ALLOWED_MIME.includes(f.type)) {
-        errs.push(`${f.name}: unsupported type (${f.type || 'unknown'})`);
-      } else if (f.size > MAX_SIZE_MB * 1024 * 1024) {
-        errs.push(`${f.name}: exceeds ${MAX_SIZE_MB}MB`);
-      } else {
-        ok.push(f);
-      }
-    });
-    setErrors(errs);
-    setFiles(ok);
+  const handleFileSelect = (event) => {
+    const files = Array.from(event.target.files);
+    setSelectedFiles(files);
+    setUploadResults([]);
+    setError('');
   };
 
-  const onPick = (e) => validate(e.target.files);
+  const handleRemoveFile = (index) => {
+    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+  };
 
   const handleUpload = async () => {
-    if (files.length === 0) return;
-    setUploading(true);
+    if (selectedFiles.length === 0) return;
+
     try {
-      const res = await artifactService.upload(files);
-      onUploaded?.(res.data); // list of saved artifacts
-      setFiles([]);
-      setErrors([]);
-      onClose();
-    } catch (e) {
-      setErrors([e?.response?.data?.message || 'Upload failed']);
+      setUploading(true);
+      setError('');
+      
+      const response = await artifactService.upload(selectedFiles, studyId);
+      
+      // Process results to separate duplicates
+      const results = response.data.map(artifact => ({
+        ...artifact,
+        isDuplicate: artifact.duplicate === true
+      }));
+      
+      setUploadResults(results);
+      
+      // If there are any successful uploads (non-duplicates), notify parent
+      const successfulUploads = results.filter(r => !r.isDuplicate);
+      if (successfulUploads.length > 0) {
+        onUploaded?.();
+      }
+      
+      // Clear selected files after showing results
+      setTimeout(() => {
+        if (results.every(r => r.isDuplicate)) {
+          // If all are duplicates, keep the dialog open
+          setSelectedFiles([]);
+        } else {
+          // If some succeeded, close after a delay
+          setTimeout(() => {
+            handleClose();
+          }, 2000);
+        }
+      }, 1500);
+      
+    } catch (err) {
+      console.error('Upload error:', err);
+      setError(err.response?.data?.message || 'Failed to upload files');
     } finally {
       setUploading(false);
     }
   };
 
+  const handleClose = () => {
+    setSelectedFiles([]);
+    setUploadResults([]);
+    setError('');
+    onClose();
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+  };
+
+  const duplicateCount = uploadResults.filter(r => r.isDuplicate).length;
+  const successCount = uploadResults.filter(r => !r.isDuplicate).length;
+
   return (
-    <Dialog open={open} onClose={uploading ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Upload Artifact(s)</DialogTitle>
+    <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>
+      <DialogTitle>
+        <Box display="flex" justifyContent="space-between" alignItems="center">
+          <Typography variant="h6" fontWeight={600}>
+            Upload Artifacts
+          </Typography>
+          <IconButton onClick={handleClose} size="small">
+            <CloseIcon />
+          </IconButton>
+        </Box>
+      </DialogTitle>
+
       <DialogContent dividers>
-        <Stack spacing={2}>
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
+
+        {uploadResults.length > 0 && (
+          <Alert 
+            severity={duplicateCount > 0 ? "warning" : "success"} 
+            sx={{ mb: 2 }}
+            icon={duplicateCount > 0 ? <WarningIcon /> : <CheckCircleIcon />}
+          >
+            <Stack spacing={0.5}>
+              {successCount > 0 && (
+                <Typography variant="body2" fontWeight={600}>
+                  ✓ {successCount} file{successCount > 1 ? 's' : ''} uploaded successfully
+                </Typography>
+              )}
+              {duplicateCount > 0 && (
+                <Typography variant="body2" fontWeight={600}>
+                  ⚠ {duplicateCount} duplicate{duplicateCount > 1 ? 's' : ''} detected (already exists in system)
+                </Typography>
+              )}
+            </Stack>
+          </Alert>
+        )}
+
+        <Box
+          sx={{
+            border: 2,
+            borderStyle: 'dashed',
+            borderColor: 'divider',
+            borderRadius: 2,
+            p: 4,
+            textAlign: 'center',
+            bgcolor: 'action.hover',
+            cursor: 'pointer',
+            transition: 'all 0.3s',
+            '&:hover': {
+              borderColor: 'primary.main',
+              bgcolor: 'action.selected'
+            }
+          }}
+          onClick={() => document.getElementById('file-input').click()}
+        >
           <input
-            ref={inputRef}
+            id="file-input"
             type="file"
             multiple
-            accept={ALLOWED_MIME.join(',')}
-            style={{ display: 'none' }}
-            onChange={onPick}
+            hidden
+            onChange={handleFileSelect}
+            accept=".pdf,.png,.jpg,.jpeg,.txt,.py,.csv,.uml"
           />
-          <Button
-            variant="outlined"
-            startIcon={<CloudUploadIcon />}
-            onClick={() => inputRef.current?.click()}
-            disabled={uploading}
-            sx={{ textTransform: 'none', borderRadius: 2 }}
-          >
-            Choose files
-          </Button>
-
-          {files.length > 0 && (
-            <Box>
-              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Ready to upload</Typography>
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                {files.map((f) => (
-                  <Chip key={f.name} label={`${f.name} • ${(f.size/1024/1024).toFixed(1)}MB`} variant="outlined" />
-                ))}
-              </Stack>
-            </Box>
-          )}
-
-          {errors.length > 0 && (
-            <Alert severity="error">
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>Some files were rejected:</Typography>
-              <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
-                {errors.map((er, i) => <li key={i}>{er}</li>)}
-              </ul>
-            </Alert>
-          )}
-
-          {uploading && <LinearProgress />}
-          <Typography variant="caption" color="text.secondary">
-            Allowed: JPG, PNG, WEBP, PDF, TXT, CSV, ZIP • Max {MAX_SIZE_MB}MB each
+          <CloudUploadIcon sx={{ fontSize: 48, color: 'primary.main', mb: 2 }} />
+          <Typography variant="h6" gutterBottom>
+            Drop files here or click to browse
           </Typography>
-        </Stack>
+          <Typography variant="body2" color="text.secondary">
+            Supported: PDF, Images, Text, Python, CSV, UML
+          </Typography>
+          <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+            Maximum file size: 10MB
+          </Typography>
+        </Box>
+
+        {selectedFiles.length > 0 && (
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="subtitle2" gutterBottom fontWeight={600}>
+              Selected Files ({selectedFiles.length})
+            </Typography>
+            <List>
+              {selectedFiles.map((file, index) => (
+                <ListItem
+                  key={index}
+                  sx={{
+                    border: 1,
+                    borderColor: 'divider',
+                    borderRadius: 1,
+                    mb: 1,
+                    bgcolor: 'background.paper'
+                  }}
+                  secondaryAction={
+                    !uploading && (
+                      <IconButton edge="end" onClick={() => handleRemoveFile(index)}>
+                        <CloseIcon />
+                      </IconButton>
+                    )
+                  }
+                >
+                  <ListItemIcon>
+                    <FileIcon color="primary" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={file.name}
+                    secondary={formatFileSize(file.size)}
+                  />
+                </ListItem>
+              ))}
+            </List>
+          </Box>
+        )}
+
+        {uploadResults.length > 0 && (
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="subtitle2" gutterBottom fontWeight={600}>
+              Upload Results
+            </Typography>
+            <List>
+              {uploadResults.map((result, index) => (
+                <ListItem
+                  key={index}
+                  sx={{
+                    border: 1,
+                    borderColor: result.isDuplicate ? 'warning.main' : 'success.main',
+                    borderRadius: 1,
+                    mb: 1,
+                    bgcolor: result.isDuplicate ? 'warning.50' : 'success.50'
+                  }}
+                >
+                  <ListItemIcon>
+                    {result.isDuplicate ? (
+                      <WarningIcon color="warning" />
+                    ) : (
+                      <CheckCircleIcon color="success" />
+                    )}
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Typography variant="body2" fontWeight={600}>
+                          {result.originalFilename}
+                        </Typography>
+                        {result.isDuplicate && (
+                          <Chip 
+                            label="Duplicate" 
+                            size="small" 
+                            color="warning" 
+                            variant="outlined"
+                          />
+                        )}
+                      </Stack>
+                    }
+                    secondary={
+                      result.isDuplicate 
+                        ? `This file already exists (SHA-256: ${result.sha256.substring(0, 12)}...)` 
+                        : `Uploaded successfully • ${formatFileSize(result.sizeBytes)}`
+                    }
+                  />
+                </ListItem>
+              ))}
+            </List>
+          </Box>
+        )}
+
+        {uploading && (
+          <Box sx={{ mt: 2 }}>
+            <LinearProgress />
+            <Typography variant="caption" color="text.secondary" align="center" display="block" mt={1}>
+              Uploading and verifying files...
+            </Typography>
+          </Box>
+        )}
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={uploading} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button onClick={handleUpload} disabled={uploading || files.length === 0} variant="contained" sx={{ textTransform: 'none', borderRadius: 2 }}>
-          Upload
+
+      <DialogActions sx={{ p: 2 }}>
+        <Button onClick={handleClose} disabled={uploading}>
+          {uploadResults.length > 0 ? 'Close' : 'Cancel'}
+        </Button>
+        <Button
+          variant="contained"
+          onClick={handleUpload}
+          disabled={selectedFiles.length === 0 || uploading}
+          startIcon={<CloudUploadIcon />}
+        >
+          {uploading ? 'Uploading...' : 'Upload'}
         </Button>
       </DialogActions>
     </Dialog>
   );
-}
+};
+
+export default ArtifactUploader;

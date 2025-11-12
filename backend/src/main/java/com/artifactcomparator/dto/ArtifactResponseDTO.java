@@ -16,4 +16,7 @@ public class ArtifactResponseDTO {
     private Integer height;
     private Integer pageCount;
     private Instant createdAt;
+    
+    // NEW: Flag to indicate if this is a duplicate
+    private Boolean duplicate;
 }
