@@ -25,6 +25,7 @@ import ArtifactDetails from './pages/researcher/ArtifactDetails';
 import QuestionnaireList from './pages/researcher/questionnaires/QuestionnaireList';
 import QuestionnaireBuilder from './pages/researcher/questionnaires/QuestionnaireBuilder';
 import QuestionnaireView from './pages/researcher/questionnaires/QuestionnaireView';
+import AssignQuiz from './pages/researcher/AssignQuiz';
 
 
 
@@ -281,6 +282,14 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <QuestionnaireBuilder />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/questionnaires/:questionnaireId/assign"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <AssignQuiz />
                 </PrivateRoute>
               }
             />
