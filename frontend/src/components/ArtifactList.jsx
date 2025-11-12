@@ -1,5 +1,6 @@
 // ArtifactList.jsx
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box, Card, CardContent, Typography, Grid, Chip, Stack, Tooltip,
   Button, CircularProgress,
@@ -17,11 +18,13 @@ import {
   Download as DownloadIcon,
   DeleteOutline as DeleteIcon,
   Assignment as AssignmentIcon,
+  Visibility as VisibilityIcon,
 } from '@mui/icons-material';
 import { artifactService } from '../services/artifactService';
 import { studyService } from '../services/api';
 
 const ArtifactList = ({ artifacts, onDeleted }) => {
+  const navigate = useNavigate();
   const [downloading, setDownloading] = useState({});
   const [deleting, setDeleting] = useState({});
   const [localArtifacts, setLocalArtifacts] = useState(artifacts || []);
@@ -257,7 +260,17 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
                 </Box>
 
                 {/* Actions */}
-                <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<VisibilityIcon />}
+                    onClick={() => navigate(`/researcher/artifact/${artifact.id}`)}
+                    sx={{ textTransform: 'none', fontWeight: 600 }}
+                  >
+                    View
+                  </Button>
+
                   <Button
                     size="small"
                     startIcon={downloading[artifact.id] ? <CircularProgress size={16} /> : <DownloadIcon />}
