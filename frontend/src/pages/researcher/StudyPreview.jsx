@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { studyService } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 import { AppBar, Toolbar, CssBaseline, Box, Typography, Container, Paper, Button, Stack, Chip, Divider, List, ListItem, ListItemText, IconButton, CircularProgress, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
@@ -8,16 +9,20 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import LaunchIcon from '@mui/icons-material/Launch';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ArchiveIcon from '@mui/icons-material/Archive';
 
 const StudyPreview = () => {
   const { studyId } = useParams();
   const navigate = useNavigate();
+  const { user: currentUser } = useAuth();
   const [study, setStudy] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [archiving, setArchiving] = useState(false);
 
   useEffect(() => {
     loadStudy();
@@ -71,6 +76,29 @@ const StudyPreview = () => {
     setDeleteDialogOpen(false);
   };
 
+  const handleArchiveClick = () => {
+    setArchiveDialogOpen(true);
+  };
+
+  const handleArchiveConfirm = async () => {
+    try {
+      setArchiving(true);
+      await studyService.archiveStudy(studyId);
+      alert('Study archived successfully!');
+      navigate('/dashboard');
+    } catch (err) {
+      console.error('Error archiving study:', err);
+      const errorMessage = err.response?.data?.message || err.response?.data?.error || err.message || 'Unknown error';
+      alert('Failed to archive study: ' + errorMessage);
+      setArchiving(false);
+      setArchiveDialogOpen(false);
+    }
+  };
+
+  const handleArchiveCancel = () => {
+    setArchiveDialogOpen(false);
+  };
+
   const formatDate = (dateString) => {
     if (!dateString) return 'Not set';
     const date = new Date(dateString);
@@ -84,6 +112,7 @@ const StudyPreview = () => {
       case 'PAUSED': return 'default';
       case 'COMPLETED': return 'info';
       case 'CANCELLED': return 'error';
+      case 'ARCHIVED': return 'secondary';
       default: return 'default';
     }
   };
@@ -273,23 +302,38 @@ const StudyPreview = () => {
                 </>
               )}
               
+
               <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
-                <Button 
-                  variant="contained" 
-                  startIcon={<EditIcon />}
-                  onClick={() => navigate(`/researcher/study/${studyId}/edit`)}
-                >
-                  Edit Study
-                </Button>
-                <Button 
-                  variant="outlined" 
-                  color="error"
-                  startIcon={<DeleteIcon />}
-                  onClick={handleDeleteClick}
-                >
-                  Delete Study
-                </Button>
-                <Button variant="outlined" onClick={() => navigate(-1)}>Cancel</Button>
+                {study.status !== 'ARCHIVED' && study.status !== 'COMPLETED' && study.status !== 'CANCELLED' && (
+                  <Button
+                    variant="contained"
+                    startIcon={<EditIcon />}
+                    onClick={() => navigate(`/researcher/study/${studyId}/edit`)}
+                  >
+                    Edit Study
+                  </Button>
+                )}
+                {study.status === 'COMPLETED' && (
+                  <Button
+                    variant="contained"
+                    color="secondary"
+                    startIcon={<ArchiveIcon />}
+                    onClick={handleArchiveClick}
+                  >
+                    Archive Study
+                  </Button>
+                )}
+                {study.status !== 'ARCHIVED' && (
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    startIcon={<DeleteIcon />}
+                    onClick={handleDeleteClick}
+                  >
+                    Delete Study
+                  </Button>
+                )}
+                <Button variant="outlined" onClick={() => navigate(-1)}>Back</Button>
               </Stack>
             </Paper>
           </Container>
@@ -313,6 +357,30 @@ const StudyPreview = () => {
           </Button>
           <Button onClick={handleDeleteConfirm} color="error" variant="contained" disabled={deleting}>
             {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Archive Confirmation Dialog */}
+      <Dialog
+        open={archiveDialogOpen}
+        onClose={handleArchiveCancel}
+      >
+        <DialogTitle>Archive Study?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to archive "{study?.title}"?
+            <br /><br />
+            Archived studies will be removed from your active dashboard but remain accessible
+            via the "Archived" tab. All collected data will be retained and can be exported at any time.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleArchiveCancel} disabled={archiving}>
+            Cancel
+          </Button>
+          <Button onClick={handleArchiveConfirm} color="secondary" variant="contained" disabled={archiving}>
+            {archiving ? 'Archiving...' : 'Archive'}
           </Button>
         </DialogActions>
       </Dialog>

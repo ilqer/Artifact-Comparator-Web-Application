@@ -81,6 +81,7 @@ public class Study {
         ACTIVE,
         PAUSED,
         COMPLETED,
-        CANCELLED
+        CANCELLED,
+        ARCHIVED
     }
 }

@@ -185,7 +185,8 @@ public class StudyService {
     @Transactional(readOnly = true)
     public List<StudyResponseDTO> getMyStudies() {
         User researcher = getCurrentUser();
-        return studyRepository.findByResearcherId(researcher.getId()).stream()
+        // Exclude archived studies from the main dashboard
+        return studyRepository.findByResearcherIdAndStatusNot(researcher.getId(), StudyStatus.ARCHIVED).stream()
                 .map(this::convertToResponseDTO)
                 .collect(Collectors.toList());
     }
@@ -283,6 +284,44 @@ public class StudyService {
         return convertToResponseDTO(publishedStudy);
     }
     
+    @Transactional
+    public StudyResponseDTO archiveStudy(Long studyId) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+
+        User currentUser = getCurrentUser();
+
+        // Check if user is the owner of the study
+        if (!study.getResearcher().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only archive your own studies");
+        }
+
+        // Only completed studies can be archived
+        if (study.getStatus() != StudyStatus.COMPLETED) {
+            throw new IllegalStateException("Only completed studies can be archived. Current status: " + study.getStatus().name());
+        }
+
+        study.setStatus(StudyStatus.ARCHIVED);
+        Study archivedStudy = studyRepository.save(study);
+        return convertToResponseDTO(archivedStudy);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudyResponseDTO> getArchivedStudies() {
+        User researcher = getCurrentUser();
+        return studyRepository.findByResearcherIdAndStatus(researcher.getId(), StudyStatus.ARCHIVED).stream()
+                .map(this::convertToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudyResponseDTO> getActiveStudiesExcludingArchived() {
+        User researcher = getCurrentUser();
+        return studyRepository.findByResearcherIdAndStatusNot(researcher.getId(), StudyStatus.ARCHIVED).stream()
+                .map(this::convertToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
     private StudyResponseDTO convertToResponseDTO(Study study) {
         StudyResponseDTO dto = new StudyResponseDTO();
         dto.setId(study.getId());
