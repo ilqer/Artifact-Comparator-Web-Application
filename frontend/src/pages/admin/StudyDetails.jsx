@@ -31,6 +31,13 @@ import {
   TableCell,
   Tabs,
   Tab,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  TextField,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PersonIcon from '@mui/icons-material/Person';
@@ -40,6 +47,8 @@ import ArticleIcon from '@mui/icons-material/Article';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import PeopleIcon from '@mui/icons-material/People';
+import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import WarningIcon from '@mui/icons-material/Warning';
 
 function TabPanel({ children, value, index, ...other }) {
   return (
@@ -62,6 +71,10 @@ const AdminStudyDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState(0);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     loadStudyDetails();
@@ -116,6 +129,43 @@ const AdminStudyDetails = () => {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
+  const handleDeleteClick = () => {
+    setDeleteDialogOpen(true);
+    setDeleteConfirmText('');
+    setDeleteError('');
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteDialogOpen(false);
+    setDeleteConfirmText('');
+    setDeleteError('');
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (deleteConfirmText !== 'DELETE') {
+      setDeleteError('Please type DELETE to confirm');
+      return;
+    }
+
+    try {
+      setDeleteLoading(true);
+      setDeleteError('');
+      await studyService.deleteStudy(studyId);
+      // Success - navigate back to studies list
+      navigate('/admin/studies', { 
+        state: { 
+          message: `Study "${study.title}" has been permanently deleted.`,
+          severity: 'success'
+        }
+      });
+    } catch (err) {
+      console.error('Error deleting study:', err);
+      setDeleteError(err.response?.data?.message || 'Failed to delete study. Please try again.');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <AppTheme>
@@ -151,6 +201,15 @@ const AdminStudyDetails = () => {
             <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
               Study Details (Admin View - Read Only)
             </Typography>
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={<DeleteForeverIcon />}
+              onClick={handleDeleteClick}
+              sx={{ mr: 2 }}
+            >
+              Delete Study
+            </Button>
             <ColorModeSelect />
           </Toolbar>
         </AppBar>
@@ -502,6 +561,88 @@ const AdminStudyDetails = () => {
             </Alert>
           </Container>
         </Box>
+
+        {/* Delete Confirmation Dialog */}
+        <Dialog
+          open={deleteDialogOpen}
+          onClose={handleDeleteCancel}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <WarningIcon color="error" />
+            <Typography variant="h6" fontWeight={700}>
+              Permanently Delete Study?
+            </Typography>
+          </DialogTitle>
+          <DialogContent>
+            <Alert severity="error" sx={{ mb: 2 }}>
+              <Typography variant="body2" fontWeight={600} gutterBottom>
+                ⚠️ This action is IRREVERSIBLE!
+              </Typography>
+              <Typography variant="body2">
+                This will permanently delete:
+              </Typography>
+              <ul style={{ marginTop: 8, marginBottom: 0 }}>
+                <li>All study configuration and settings</li>
+                <li>All evaluation criteria</li>
+                <li>All associated artifacts and data</li>
+                <li>All participant assignments and collected data</li>
+              </ul>
+            </Alert>
+
+            <DialogContentText sx={{ mb: 2 }}>
+              You are about to permanently delete the study:
+            </DialogContentText>
+            
+            <Paper variant="outlined" sx={{ p: 2, mb: 3, bgcolor: 'action.hover' }}>
+              <Typography variant="subtitle1" fontWeight={700} gutterBottom>
+                {study?.title}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Study ID: {study?.id}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Researcher: {study?.researcherName}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Status: {study?.status}
+              </Typography>
+            </Paper>
+
+            <DialogContentText sx={{ mb: 2 }}>
+              To confirm deletion, please type <strong>DELETE</strong> in the box below:
+            </DialogContentText>
+
+            <TextField
+              autoFocus
+              fullWidth
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder="Type DELETE to confirm"
+              error={!!deleteError}
+              helperText={deleteError}
+              disabled={deleteLoading}
+            />
+          </DialogContent>
+          <DialogActions sx={{ p: 2.5 }}>
+            <Button 
+              onClick={handleDeleteCancel}
+              disabled={deleteLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleDeleteConfirm}
+              color="error"
+              variant="contained"
+              disabled={deleteLoading || deleteConfirmText !== 'DELETE'}
+              startIcon={deleteLoading ? <CircularProgress size={20} /> : <DeleteForeverIcon />}
+            >
+              {deleteLoading ? 'Deleting...' : 'Delete Permanently'}
+            </Button>
+          </DialogActions>
+        </Dialog>
       </Box>
     </AppTheme>
   );
