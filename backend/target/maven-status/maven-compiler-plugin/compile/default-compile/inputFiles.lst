@@ -1,11 +1,27 @@
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/security/JwtUtil.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/security/JwtAuthenticationFilter.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/dto/UserDTO.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/security/CustomUserDetailsService.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/service/UserService.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/config/SecurityConfig.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/ArtifactComparatorApplication.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/controller/UserController.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/controller/AuthController.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/repository/UserRepository.java
-/Users/ilkeryigitel/IdeaProjects/artifact-comparator/backend/src/main/java/com/artifactcomparator/model/User.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\config\SecurityConfig.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\repository\UserRepository.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\service\ArtifactService.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\security\CustomUserDetailsService.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\ArtifactComparatorApplication.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\dto\ErrorResponse.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\controller\AuthController.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\dto\ArtifactResponseDTO.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\security\JwtAuthenticationFilter.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\repository\ResearcherRequestRepository.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\dto\StudyUpdateDTO.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\dto\MessageResponse.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\dto\UserDTO.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\model\Artifact.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\service\StudyService.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\dto\StudyResponseDTO.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\dto\StudyCreateDTO.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\controller\StudyController.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\model\Study.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\repository\StudyRepository.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\model\User.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\security\JwtUtil.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\model\ResearcherRequest.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\repository\ArtifactRepository.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\controller\UserController.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\service\UserService.java
+C:\S2-T9\S2-T9 new\backend\src\main\java\com\artifactcomparator\config\DataInitializer.java

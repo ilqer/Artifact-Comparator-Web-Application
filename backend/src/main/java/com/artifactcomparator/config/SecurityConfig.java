@@ -45,6 +45,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/artifacts/**").hasAnyRole("RESEARCHER","ADMIN")
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
