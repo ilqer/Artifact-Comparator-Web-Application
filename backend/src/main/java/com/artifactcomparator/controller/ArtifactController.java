@@ -1,6 +1,8 @@
 package com.artifactcomparator.controller;
 
 import com.artifactcomparator.dto.ArtifactResponseDTO;
+import com.artifactcomparator.dto.AssignArtifactsRequest;
+import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.User;
@@ -92,5 +94,41 @@ public class ArtifactController {
         User user = principal.getUser();
         artifactService.deleteById(id, user); // now matches ArtifactService signature
         return ResponseEntity.noContent().build();
+    }
+
+    // UC2-6: Assign artifacts to a study
+    @PostMapping("/{id}/assign-to-study/{studyId}")
+    public ResponseEntity<Void> assignToStudy(
+            @PathVariable UUID id,
+            @PathVariable Long studyId,
+            @RequestParam(required = false) String displayLabel,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        artifactService.assignToStudy(id, studyId, user, displayLabel);
+        return ResponseEntity.ok().build();
+    }
+
+    // UC2-6: Unassign artifact from a study
+    @DeleteMapping("/{id}/unassign-from-study/{studyId}")
+    public ResponseEntity<Void> unassignFromStudy(
+            @PathVariable UUID id,
+            @PathVariable Long studyId,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        artifactService.unassignFromStudy(id, studyId, user);
+        return ResponseEntity.noContent().build();
+    }
+
+    // UC2-6: Get studies where this artifact is assigned
+    @GetMapping("/{id}/studies")
+    public ResponseEntity<List<StudyResponseDTO>> getArtifactStudies(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        List<StudyResponseDTO> studies = artifactService.getArtifactStudies(id, user);
+        return ResponseEntity.ok(studies);
     }
 }

@@ -15,7 +15,11 @@ public interface StudyArtifactRepository extends JpaRepository<StudyArtifact, Lo
     
     List<StudyArtifact> findByStudyIdOrderByDisplayOrderAsc(Long studyId);
     
+    List<StudyArtifact> findByArtifactId(UUID artifactId);
+
     void deleteByStudy(Study study);
     
+    void deleteByStudyIdAndArtifactId(Long studyId, UUID artifactId);
+
     boolean existsByStudyIdAndArtifactId(Long studyId, UUID artifactId);
 }
