@@ -158,7 +158,7 @@ export default function MonitorStudies({ embedded = false }) {
         !q ||
         s.title.toLowerCase().includes(q.toLowerCase()) ||
         s.owner.name.toLowerCase().includes(q.toLowerCase());
-      const matchesStatus = status === 'all' || s.status === status;
+      const matchesStatus = status === 'all' || s.status?.toUpperCase() === status.toUpperCase();
       const startOk = !from || s.startDate >= from;
       const endOk = !to || s.deadline <= to;
       return matchesQ && matchesStatus && startOk && endOk;
@@ -206,7 +206,7 @@ export default function MonitorStudies({ embedded = false }) {
 
   // actions (demo)
   const onOpen = (study) => {
-    setSnack({ open: true, message: `Demo: Would navigate to /admin/studies/${study.id}`, severity: 'info' });
+    navigate(`/admin/studies/${study.id}`);
   };
   const onArchive = (study) => setConfirm({ open: true, action: 'archive', study });
   const onDelete = (study) => setConfirm({ open: true, action: 'delete', study });
@@ -477,7 +477,7 @@ export default function MonitorStudies({ embedded = false }) {
                           </TableCell>
                           <TableCell align="right">
                             <Stack direction="row" spacing={1} justifyContent="flex-end">
-                              <Tooltip title="Open details (demo)">
+                              <Tooltip title="View study details">
                                 <IconButton size="small" onClick={() => onOpen(s)}>
                                   <OpenInNewIcon fontSize="small" />
                                 </IconButton>

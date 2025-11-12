@@ -36,6 +36,7 @@ import ReviewHistory from './pages/reviewer/ReviewHistory';
 // ==================== NEW IMPORTS - Admin Pages (additional) ====================
 import MonitorStudies from './pages/admin/MonitorStudies';
 import ViewReports from './pages/admin/ViewReports';
+import AdminStudyDetails from './pages/admin/StudyDetails';
 
 // ==================== NEW IMPORTS - Shared Pages ====================
 import SideBySideComparator from './pages/shared/SideBySideComparator';
@@ -284,6 +285,14 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['ADMIN']}>
                   <MonitorStudies />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/admin/studies/:studyId"
+              element={
+                <PrivateRoute allowedRoles={['ADMIN']}>
+                  <AdminStudyDetails />
                 </PrivateRoute>
               }
             />
