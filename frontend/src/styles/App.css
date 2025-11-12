@@ -10,9 +10,10 @@
       sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background: linear-gradient(135deg, #020305 0%, #764ba2 100%);
+    background-color: white;
     min-height: 100vh;
   }
+  
   
   .app {
     min-height: 100vh;

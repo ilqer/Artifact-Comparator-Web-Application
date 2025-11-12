@@ -184,6 +184,15 @@ const ResearcherOverview = ({ user }) => {
                 >
                   AI Artifact Generator
                 </Button>
+                <Button
+                  variant="outlined"
+                  size="large"
+                  startIcon={<AssessmentIcon />}
+                  onClick={() => navigate('/researcher/questionnaires')}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+                >
+                  Manage Questionnaires
+                </Button>
               </Stack>
             </CardContent>
           </Card>

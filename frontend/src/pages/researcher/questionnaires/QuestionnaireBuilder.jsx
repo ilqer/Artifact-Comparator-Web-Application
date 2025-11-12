@@ -1,0 +1,560 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Box, Container, Paper, Typography, TextField, Button, IconButton,
+  MenuItem, Select, FormControl, InputLabel, Card, CardContent,
+  Divider, Stack, Alert, CircularProgress, Chip, Dialog,
+  DialogTitle, DialogContent, DialogActions, RadioGroup,
+  FormControlLabel, Radio, Checkbox
+} from '@mui/material';
+import {
+  Add as AddIcon, Delete as DeleteIcon, ArrowUpward as ArrowUpIcon,
+  ArrowDownward as ArrowDownIcon, Save as SaveIcon, Cancel as CancelIcon,
+  Upload as UploadIcon, Download as DownloadIcon
+} from '@mui/icons-material';
+import { questionnaireService } from '../../../services/questionnaireService';
+
+const QuestionnaireBuilder = () => {
+  const navigate = useNavigate();
+  const { id } = useParams();
+  const isEditMode = Boolean(id);
+
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const [questionnaire, setQuestionnaire] = useState({
+    title: '',
+    description: '',
+    type: 'COMPETENCY',
+    questions: []
+  });
+
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [importError, setImportError] = useState('');
+
+  useEffect(() => {
+    if (isEditMode) {
+      loadQuestionnaire();
+    }
+  }, [id]);
+
+  const loadQuestionnaire = async () => {
+    try {
+      setLoading(true);
+      const response = await questionnaireService.getQuestionnaireById(id);
+      setQuestionnaire({
+        title: response.data.title,
+        description: response.data.description || '',
+        type: response.data.type,
+        questions: response.data.questions.map(q => ({
+          questionText: q.questionText,
+          type: q.type,
+          options: q.options || [],
+          correctAnswer: q.correctAnswer || '',
+          displayOrder: q.displayOrder,
+          points: q.points
+        }))
+      });
+    } catch (err) {
+      setError('Failed to load questionnaire');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBasicInfoChange = (field, value) => {
+    setQuestionnaire(prev => ({ ...prev, [field]: value }));
+  };
+
+  const addQuestion = () => {
+    const newQuestion = {
+      questionText: '',
+      type: 'MULTIPLE_CHOICE',
+      options: [
+        { optionText: '', isCorrect: false, displayOrder: 0 },
+        { optionText: '', isCorrect: false, displayOrder: 1 }
+      ],
+      correctAnswer: '',
+      displayOrder: questionnaire.questions.length,
+      points: 1
+    };
+    setQuestionnaire(prev => ({
+      ...prev,
+      questions: [...prev.questions, newQuestion]
+    }));
+  };
+
+  const removeQuestion = (index) => {
+    setQuestionnaire(prev => ({
+      ...prev,
+      questions: prev.questions.filter((_, i) => i !== index)
+    }));
+  };
+
+  const moveQuestion = (index, direction) => {
+    const newQuestions = [...questionnaire.questions];
+    const newIndex = direction === 'up' ? index - 1 : index + 1;
+    
+    if (newIndex < 0 || newIndex >= newQuestions.length) return;
+    
+    [newQuestions[index], newQuestions[newIndex]] = [newQuestions[newIndex], newQuestions[index]];
+    
+    // Update display order
+    newQuestions.forEach((q, i) => q.displayOrder = i);
+    
+    setQuestionnaire(prev => ({ ...prev, questions: newQuestions }));
+  };
+
+  const updateQuestion = (index, field, value) => {
+    const newQuestions = [...questionnaire.questions];
+    newQuestions[index] = { ...newQuestions[index], [field]: value };
+    
+    // Handle question type change
+    if (field === 'type') {
+      if (value === 'TRUE_FALSE') {
+        newQuestions[index].options = [
+          { optionText: 'True', isCorrect: false, displayOrder: 0 },
+          { optionText: 'False', isCorrect: false, displayOrder: 1 }
+        ];
+      } else if (value === 'SHORT_ANSWER') {
+        newQuestions[index].options = [];
+      } else if (value === 'MULTIPLE_CHOICE' && newQuestions[index].options.length === 0) {
+        newQuestions[index].options = [
+          { optionText: '', isCorrect: false, displayOrder: 0 },
+          { optionText: '', isCorrect: false, displayOrder: 1 }
+        ];
+      }
+    }
+    
+    setQuestionnaire(prev => ({ ...prev, questions: newQuestions }));
+  };
+
+  const addOption = (questionIndex) => {
+    const newQuestions = [...questionnaire.questions];
+    const question = newQuestions[questionIndex];
+    question.options.push({
+      optionText: '',
+      isCorrect: false,
+      displayOrder: question.options.length
+    });
+    setQuestionnaire(prev => ({ ...prev, questions: newQuestions }));
+  };
+
+  const removeOption = (questionIndex, optionIndex) => {
+    const newQuestions = [...questionnaire.questions];
+    newQuestions[questionIndex].options = newQuestions[questionIndex].options
+      .filter((_, i) => i !== optionIndex);
+    setQuestionnaire(prev => ({ ...prev, questions: newQuestions }));
+  };
+
+  const updateOption = (questionIndex, optionIndex, field, value) => {
+    const newQuestions = [...questionnaire.questions];
+    newQuestions[questionIndex].options[optionIndex][field] = value;
+    setQuestionnaire(prev => ({ ...prev, questions: newQuestions }));
+  };
+
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+      setError('');
+      
+      // Validation
+      if (!questionnaire.title.trim()) {
+        setError('Questionnaire title is required');
+        return;
+      }
+      
+      if (questionnaire.questions.length === 0) {
+        setError('At least one question is required');
+        return;
+      }
+      
+      // Validate each question
+      for (let i = 0; i < questionnaire.questions.length; i++) {
+        const q = questionnaire.questions[i];
+        if (!q.questionText.trim()) {
+          setError(`Question ${i + 1}: Question text is required`);
+          return;
+        }
+        
+        if (q.type === 'MULTIPLE_CHOICE' || q.type === 'TRUE_FALSE') {
+          if (q.options.length < 2) {
+            setError(`Question ${i + 1}: At least 2 options are required`);
+            return;
+          }
+          
+          const hasCorrect = q.options.some(opt => opt.isCorrect);
+          if (!hasCorrect) {
+            setError(`Question ${i + 1}: At least one correct option must be selected`);
+            return;
+          }
+        }
+        
+        if (q.type === 'SHORT_ANSWER' && !q.correctAnswer.trim()) {
+          setError(`Question ${i + 1}: Correct answer is required for short answer questions`);
+          return;
+        }
+      }
+      
+      if (isEditMode) {
+        await questionnaireService.updateQuestionnaire(id, questionnaire);
+        setSuccess('Questionnaire updated successfully');
+      } else {
+        await questionnaireService.createQuestionnaire(questionnaire);
+        setSuccess('Questionnaire created successfully');
+      }
+      
+      setTimeout(() => navigate('/researcher/questionnaires'), 1500);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to save questionnaire');
+      console.error(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleImportFile = async () => {
+    if (!importFile) {
+      setImportError('Please select a file');
+      return;
+    }
+    
+    try {
+      setImportError('');
+      const response = await questionnaireService.importQuestionnaireFile(importFile);
+      setQuestionnaire({
+        title: response.data.title,
+        description: response.data.description || '',
+        type: response.data.type,
+        questions: response.data.questions.map(q => ({
+          questionText: q.questionText,
+          type: q.type,
+          options: q.options || [],
+          correctAnswer: q.correctAnswer || '',
+          displayOrder: q.displayOrder,
+          points: q.points
+        }))
+      });
+      setImportDialogOpen(false);
+      setSuccess('Questionnaire imported successfully');
+    } catch (err) {
+      setImportError(err.response?.data?.message || 'Failed to import questionnaire');
+    }
+  };
+
+  const handleExportTemplate = () => {
+    const template = {
+      title: "Sample Questionnaire",
+      description: "Description of the questionnaire",
+      type: "COMPETENCY",
+      questions: [
+        {
+          questionText: "What is 2 + 2?",
+          type: "MULTIPLE_CHOICE",
+          options: [
+            { optionText: "3", isCorrect: false, displayOrder: 0 },
+            { optionText: "4", isCorrect: true, displayOrder: 1 },
+            { optionText: "5", isCorrect: false, displayOrder: 2 }
+          ],
+          displayOrder: 0,
+          points: 1
+        },
+        {
+          questionText: "Is the sky blue?",
+          type: "TRUE_FALSE",
+          options: [
+            { optionText: "True", isCorrect: true, displayOrder: 0 },
+            { optionText: "False", isCorrect: false, displayOrder: 1 }
+          ],
+          displayOrder: 1,
+          points: 1
+        },
+        {
+          questionText: "What is the capital of France?",
+          type: "SHORT_ANSWER",
+          correctAnswer: "Paris",
+          displayOrder: 2,
+          points: 1
+        }
+      ]
+    };
+    
+    const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'questionnaire-template.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  return (
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Paper elevation={2} sx={{ p: 4 }}>
+        <Box sx={{ mb: 4 }}>
+          <Typography variant="h4" fontWeight={700} gutterBottom>
+            {isEditMode ? 'Edit Questionnaire' : 'Create New Questionnaire'}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {isEditMode ? 'Update your questionnaire details and questions' : 'Design a competency or background questionnaire for your study'}
+          </Typography>
+        </Box>
+
+        {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>{error}</Alert>}
+        {success && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setSuccess('')}>{success}</Alert>}
+
+        {/* Basic Information */}
+        <Card variant="outlined" sx={{ mb: 3 }}>
+          <CardContent>
+            <Typography variant="h6" fontWeight={600} gutterBottom>
+              Basic Information
+            </Typography>
+            <Divider sx={{ mb: 3 }} />
+            
+            <Stack spacing={3}>
+              <TextField
+                label="Questionnaire Title"
+                value={questionnaire.title}
+                onChange={(e) => handleBasicInfoChange('title', e.target.value)}
+                required
+                fullWidth
+              />
+              
+              <TextField
+                label="Description"
+                value={questionnaire.description}
+                onChange={(e) => handleBasicInfoChange('description', e.target.value)}
+                multiline
+                rows={3}
+                fullWidth
+              />
+              
+              <FormControl fullWidth required>
+                <InputLabel>Questionnaire Type</InputLabel>
+                <Select
+                  value={questionnaire.type}
+                  label="Questionnaire Type"
+                  onChange={(e) => handleBasicInfoChange('type', e.target.value)}
+                >
+                  <MenuItem value="COMPETENCY">Competency Assessment</MenuItem>
+                  <MenuItem value="BACKGROUND">Background Survey</MenuItem>
+                </Select>
+              </FormControl>
+            </Stack>
+          </CardContent>
+        </Card>
+
+        {/* Action Buttons */}
+        <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
+          <Button
+            variant="outlined"
+            startIcon={<AddIcon />}
+            onClick={addQuestion}
+          >
+            Add Question
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<UploadIcon />}
+            onClick={() => setImportDialogOpen(true)}
+          >
+            Import from JSON
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<DownloadIcon />}
+            onClick={handleExportTemplate}
+          >
+            Download Template
+          </Button>
+        </Stack>
+
+        {/* Questions */}
+        <Stack spacing={3}>
+          {questionnaire.questions.map((question, qIndex) => (
+            <Card key={qIndex} variant="outlined">
+              <CardContent>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6" fontWeight={600}>
+                    Question {qIndex + 1}
+                  </Typography>
+                  <Stack direction="row" spacing={1}>
+                    <IconButton
+                      size="small"
+                      onClick={() => moveQuestion(qIndex, 'up')}
+                      disabled={qIndex === 0}
+                    >
+                      <ArrowUpIcon />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      onClick={() => moveQuestion(qIndex, 'down')}
+                      disabled={qIndex === questionnaire.questions.length - 1}
+                    >
+                      <ArrowDownIcon />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      onClick={() => removeQuestion(qIndex)}
+                    >
+                      <DeleteIcon />
+                    </IconButton>
+                  </Stack>
+                </Stack>
+
+                <Divider sx={{ mb: 2 }} />
+
+                <Stack spacing={2}>
+                  <FormControl fullWidth>
+                    <InputLabel>Question Type</InputLabel>
+                    <Select
+                      value={question.type}
+                      label="Question Type"
+                      onChange={(e) => updateQuestion(qIndex, 'type', e.target.value)}
+                    >
+                      <MenuItem value="MULTIPLE_CHOICE">Multiple Choice</MenuItem>
+                      <MenuItem value="TRUE_FALSE">True/False</MenuItem>
+                      <MenuItem value="SHORT_ANSWER">Short Answer</MenuItem>
+                    </Select>
+                  </FormControl>
+
+                  <TextField
+                    label="Question Text"
+                    value={question.questionText}
+                    onChange={(e) => updateQuestion(qIndex, 'questionText', e.target.value)}
+                    multiline
+                    rows={2}
+                    required
+                    fullWidth
+                  />
+
+                  <TextField
+                    label="Points"
+                    type="number"
+                    value={question.points}
+                    onChange={(e) => updateQuestion(qIndex, 'points', parseInt(e.target.value) || 1)}
+                    inputProps={{ min: 1 }}
+                    sx={{ width: 150 }}
+                  />
+
+                  {/* Options for MCQ and True/False */}
+                  {(question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE') && (
+                    <Box>
+                      <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+                        Options
+                      </Typography>
+                      <Stack spacing={2}>
+                        {question.options.map((option, oIndex) => (
+                          <Stack key={oIndex} direction="row" spacing={2} alignItems="center">
+                            <Checkbox
+                              checked={option.isCorrect}
+                              onChange={(e) => updateOption(qIndex, oIndex, 'isCorrect', e.target.checked)}
+                            />
+                            <TextField
+                              label={`Option ${oIndex + 1}`}
+                              value={option.optionText}
+                              onChange={(e) => updateOption(qIndex, oIndex, 'optionText', e.target.value)}
+                              fullWidth
+                              disabled={question.type === 'TRUE_FALSE'}
+                            />
+                            {question.type === 'MULTIPLE_CHOICE' && question.options.length > 2 && (
+                              <IconButton
+                                size="small"
+                                color="error"
+                                onClick={() => removeOption(qIndex, oIndex)}
+                              >
+                                <DeleteIcon />
+                              </IconButton>
+                            )}
+                          </Stack>
+                        ))}
+                        {question.type === 'MULTIPLE_CHOICE' && (
+                          <Button
+                            size="small"
+                            startIcon={<AddIcon />}
+                            onClick={() => addOption(qIndex)}
+                            sx={{ alignSelf: 'flex-start' }}
+                          >
+                            Add Option
+                          </Button>
+                        )}
+                      </Stack>
+                    </Box>
+                  )}
+
+                  {/* Correct Answer for Short Answer */}
+                  {question.type === 'SHORT_ANSWER' && (
+                    <TextField
+                      label="Correct Answer"
+                      value={question.correctAnswer}
+                      onChange={(e) => updateQuestion(qIndex, 'correctAnswer', e.target.value)}
+                      required
+                      fullWidth
+                    />
+                  )}
+                </Stack>
+              </CardContent>
+            </Card>
+          ))}
+        </Stack>
+
+        {/* Save/Cancel Buttons */}
+        <Stack direction="row" spacing={2} justifyContent="flex-end" sx={{ mt: 4 }}>
+          <Button
+            variant="outlined"
+            startIcon={<CancelIcon />}
+            onClick={() => navigate('/researcher/questionnaires')}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<SaveIcon />}
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving ? 'Saving...' : (isEditMode ? 'Update' : 'Create')}
+          </Button>
+        </Stack>
+      </Paper>
+
+      {/* Import Dialog */}
+      <Dialog open={importDialogOpen} onClose={() => setImportDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Import Questionnaire from JSON</DialogTitle>
+        <DialogContent>
+          {importError && <Alert severity="error" sx={{ mb: 2 }}>{importError}</Alert>}
+          <Typography variant="body2" color="text.secondary" paragraph>
+            Upload a JSON file containing questionnaire data. You can download a template to see the required format.
+          </Typography>
+          <input
+            type="file"
+            accept=".json"
+            onChange={(e) => setImportFile(e.target.files[0])}
+            style={{ marginTop: 16 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setImportDialogOpen(false)}>Cancel</Button>
+          <Button onClick={handleImportFile} variant="contained">Import</Button>
+        </DialogActions>
+      </Dialog>
+    </Container>
+  );
+};
+
+export default QuestionnaireBuilder;

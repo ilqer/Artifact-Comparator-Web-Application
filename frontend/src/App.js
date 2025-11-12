@@ -21,6 +21,11 @@ import StudyStatistics from './pages/researcher/StudyStatistics';
 import AIArtifactGenerator from './pages/researcher/AIArtifactGenerator';
 import CreateQuiz from './pages/researcher/CreateQuiz';
 import StudyResults from './pages/researcher/StudyResults';
+import QuestionnaireList from './pages/researcher/questionnaires/QuestionnaireList';
+import QuestionnaireBuilder from './pages/researcher/questionnaires/QuestionnaireBuilder';
+import QuestionnaireView from './pages/researcher/questionnaires/QuestionnaireView';
+
+
 
 // ==================== NEW IMPORTS - Participant Pages ====================
 import AssignedStudyDetail from './pages/participant/AssignedStudyDetail';
@@ -202,6 +207,62 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <CreateQuiz />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/questionnaires"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <QuestionnaireList />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/questionnaires/create"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <QuestionnaireBuilder />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/questionnaires/:id/edit"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <QuestionnaireBuilder />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/questionnaires"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <QuestionnaireList />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/questionnaires/create"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <QuestionnaireBuilder />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/questionnaires/:id"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <QuestionnaireView />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/questionnaires/:id/edit"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <QuestionnaireBuilder />
                 </PrivateRoute>
               }
             />
