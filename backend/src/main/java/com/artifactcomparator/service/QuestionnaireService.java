@@ -28,74 +28,100 @@ public class QuestionnaireService {
     @Transactional
     public QuestionnaireResponseDTO createQuestionnaire(QuestionnaireCreateDTO dto) {
         User researcher = getCurrentUser();
-        
+    
         if (!researcher.getRole().equals(User.Role.RESEARCHER)) {
             throw new IllegalStateException("Only researchers can create questionnaires");
         }
-        
+    
         Questionnaire questionnaire = Questionnaire.builder()
                 .title(dto.getTitle())
                 .description(dto.getDescription())
                 .type(dto.getType())
                 .researcher(researcher)
+                // UC4-2: Set scoring configuration
+                .passingThreshold(dto.getPassingThreshold())
+                .timeLimitMinutes(dto.getTimeLimitMinutes())
+                .showCorrectAnswers(dto.getShowCorrectAnswers())
+                .randomizeQuestions(dto.getRandomizeQuestions())
+                .randomizeOptions(dto.getRandomizeOptions())
+                .allowReview(dto.getAllowReview())
+                .gradingMethod(dto.getGradingMethod())
                 .version(1)
                 .isActive(true)
                 .build();
-        
+    
         // Add questions
         for (int i = 0; i < dto.getQuestions().size(); i++) {
             QuestionCreateDTO questionDTO = dto.getQuestions().get(i);
             Question question = createQuestionFromDTO(questionDTO, questionnaire, i);
             questionnaire.addQuestion(question);
         }
-        
+    
+        // Calculate total points
+        questionnaire.calculateTotalPoints();
+    
         Questionnaire saved = questionnaireRepository.save(questionnaire);
-        
+    
         // Create initial version history for all questions
         saved.getQuestions().forEach(this::createQuestionVersion);
-        
+    
         return convertToResponseDTO(saved);
     }
+    
+
     
     @Transactional
     public QuestionnaireResponseDTO updateQuestionnaire(Long questionnaireId, QuestionnaireUpdateDTO dto) {
         Questionnaire questionnaire = questionnaireRepository.findById(questionnaireId)
                 .orElseThrow(() -> new IllegalArgumentException("Questionnaire not found"));
-        
+    
         User currentUser = getCurrentUser();
-        
+    
         if (!questionnaire.getResearcher().getId().equals(currentUser.getId())) {
             throw new IllegalStateException("You can only update your own questionnaires");
         }
-        
+    
         // Update basic info
         questionnaire.setTitle(dto.getTitle());
         questionnaire.setDescription(dto.getDescription());
         questionnaire.setType(dto.getType());
-        
+    
+        // UC4-2: Update scoring configuration
+        questionnaire.setPassingThreshold(dto.getPassingThreshold());
+        questionnaire.setTimeLimitMinutes(dto.getTimeLimitMinutes());
+        questionnaire.setShowCorrectAnswers(dto.getShowCorrectAnswers());
+        questionnaire.setRandomizeQuestions(dto.getRandomizeQuestions());
+        questionnaire.setRandomizeOptions(dto.getRandomizeOptions());
+        questionnaire.setAllowReview(dto.getAllowReview());
+        questionnaire.setGradingMethod(dto.getGradingMethod());
+    
         // Handle questions update
         if (dto.getQuestions() != null) {
             // Remove old questions
             questionnaire.getQuestions().clear();
-            
+    
             // Add new/updated questions
             for (int i = 0; i < dto.getQuestions().size(); i++) {
                 QuestionCreateDTO questionDTO = dto.getQuestions().get(i);
                 Question question = createQuestionFromDTO(questionDTO, questionnaire, i);
                 questionnaire.addQuestion(question);
             }
-            
+    
             // Increment version
             questionnaire.setVersion(questionnaire.getVersion() + 1);
         }
-        
+    
+        // Recalculate total points
+        questionnaire.calculateTotalPoints();
+    
         Questionnaire updated = questionnaireRepository.save(questionnaire);
-        
+    
         // Create version history for updated questions
         updated.getQuestions().forEach(this::createQuestionVersion);
-        
+    
         return convertToResponseDTO(updated);
     }
+    
     
     @Transactional
     public QuestionnaireResponseDTO importQuestionnaire(QuestionnaireImportDTO importDTO) {
@@ -342,15 +368,26 @@ public class QuestionnaireService {
         dto.setQuestionCount(questionnaire.getQuestions().size());
         dto.setCreatedAt(questionnaire.getCreatedAt());
         dto.setUpdatedAt(questionnaire.getUpdatedAt());
-        
+    
         // Convert questions
         List<QuestionResponseDTO> questions = questionnaire.getQuestions().stream()
                 .map(this::convertQuestionToDTO)
                 .collect(Collectors.toList());
         dto.setQuestions(questions);
-        
+    
+        // UC4-2: Set scoring configuration
+        dto.setPassingThreshold(questionnaire.getPassingThreshold());
+        dto.setTimeLimitMinutes(questionnaire.getTimeLimitMinutes());
+        dto.setTotalPoints(questionnaire.getTotalPoints());
+        dto.setShowCorrectAnswers(questionnaire.getShowCorrectAnswers());
+        dto.setRandomizeQuestions(questionnaire.getRandomizeQuestions());
+        dto.setRandomizeOptions(questionnaire.getRandomizeOptions());
+        dto.setAllowReview(questionnaire.getAllowReview());
+        dto.setGradingMethod(questionnaire.getGradingMethod());
+    
         return dto;
     }
+    
     
     private QuestionnaireListDTO convertToListDTO(Questionnaire questionnaire) {
         QuestionnaireListDTO dto = new QuestionnaireListDTO();

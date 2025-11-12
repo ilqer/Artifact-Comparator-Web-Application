@@ -4,8 +4,7 @@ import {
   Box, Container, Paper, Typography, TextField, Button, IconButton,
   MenuItem, Select, FormControl, InputLabel, Card, CardContent,
   Divider, Stack, Alert, CircularProgress, Chip, Dialog,
-  DialogTitle, DialogContent, DialogActions, RadioGroup,
-  FormControlLabel, Radio, Checkbox
+  DialogTitle, DialogContent, DialogActions, Checkbox, Tabs, Tab
 } from '@mui/material';
 import {
   Add as AddIcon, Delete as DeleteIcon, ArrowUpward as ArrowUpIcon,
@@ -13,6 +12,7 @@ import {
   Upload as UploadIcon, Download as DownloadIcon
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
+import QuestionnaireConfigForm from '../../../components/QuestionnaireConfigForm';
 
 const QuestionnaireBuilder = () => {
   const navigate = useNavigate();
@@ -23,12 +23,21 @@ const QuestionnaireBuilder = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [currentTab, setCurrentTab] = useState(0);
 
   const [questionnaire, setQuestionnaire] = useState({
     title: '',
     description: '',
     type: 'COMPETENCY',
-    questions: []
+    questions: [],
+    // UC4-2: Scoring configuration
+    passingThreshold: null,
+    timeLimitMinutes: null,
+    showCorrectAnswers: true,
+    randomizeQuestions: false,
+    randomizeOptions: false,
+    allowReview: true,
+    gradingMethod: 'AUTOMATIC'
   });
 
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -56,7 +65,15 @@ const QuestionnaireBuilder = () => {
           correctAnswer: q.correctAnswer || '',
           displayOrder: q.displayOrder,
           points: q.points
-        }))
+        })),
+        // UC4-2: Load scoring configuration
+        passingThreshold: response.data.passingThreshold,
+        timeLimitMinutes: response.data.timeLimitMinutes,
+        showCorrectAnswers: response.data.showCorrectAnswers !== false,
+        randomizeQuestions: response.data.randomizeQuestions || false,
+        randomizeOptions: response.data.randomizeOptions || false,
+        allowReview: response.data.allowReview !== false,
+        gradingMethod: response.data.gradingMethod || 'AUTOMATIC'
       });
     } catch (err) {
       setError('Failed to load questionnaire');
@@ -68,6 +85,10 @@ const QuestionnaireBuilder = () => {
 
   const handleBasicInfoChange = (field, value) => {
     setQuestionnaire(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleConfigChange = (config) => {
+    setQuestionnaire(prev => ({ ...prev, ...config }));
   };
 
   const addQuestion = () => {
@@ -103,7 +124,6 @@ const QuestionnaireBuilder = () => {
     
     [newQuestions[index], newQuestions[newIndex]] = [newQuestions[newIndex], newQuestions[index]];
     
-    // Update display order
     newQuestions.forEach((q, i) => q.displayOrder = i);
     
     setQuestionnaire(prev => ({ ...prev, questions: newQuestions }));
@@ -113,7 +133,6 @@ const QuestionnaireBuilder = () => {
     const newQuestions = [...questionnaire.questions];
     newQuestions[index] = { ...newQuestions[index], [field]: value };
     
-    // Handle question type change
     if (field === 'type') {
       if (value === 'TRUE_FALSE') {
         newQuestions[index].options = [
@@ -157,12 +176,15 @@ const QuestionnaireBuilder = () => {
     setQuestionnaire(prev => ({ ...prev, questions: newQuestions }));
   };
 
+  const calculateTotalPoints = () => {
+    return questionnaire.questions.reduce((sum, q) => sum + (q.points || 0), 0);
+  };
+
   const handleSave = async () => {
     try {
       setSaving(true);
       setError('');
       
-      // Validation
       if (!questionnaire.title.trim()) {
         setError('Questionnaire title is required');
         return;
@@ -173,31 +195,47 @@ const QuestionnaireBuilder = () => {
         return;
       }
       
-      // Validate each question
       for (let i = 0; i < questionnaire.questions.length; i++) {
         const q = questionnaire.questions[i];
         if (!q.questionText.trim()) {
           setError(`Question ${i + 1}: Question text is required`);
+          setCurrentTab(1); // Switch to questions tab
           return;
         }
         
         if (q.type === 'MULTIPLE_CHOICE' || q.type === 'TRUE_FALSE') {
           if (q.options.length < 2) {
             setError(`Question ${i + 1}: At least 2 options are required`);
+            setCurrentTab(1);
             return;
           }
           
           const hasCorrect = q.options.some(opt => opt.isCorrect);
           if (!hasCorrect) {
             setError(`Question ${i + 1}: At least one correct option must be selected`);
+            setCurrentTab(1);
             return;
           }
         }
         
         if (q.type === 'SHORT_ANSWER' && !q.correctAnswer.trim()) {
           setError(`Question ${i + 1}: Correct answer is required for short answer questions`);
+          setCurrentTab(1);
           return;
         }
+      }
+      
+      // Validate scoring configuration
+      if (questionnaire.passingThreshold !== null && (questionnaire.passingThreshold < 0 || questionnaire.passingThreshold > 100)) {
+        setError('Passing threshold must be between 0 and 100');
+        setCurrentTab(0); // Switch to config tab
+        return;
+      }
+      
+      if (questionnaire.timeLimitMinutes !== null && questionnaire.timeLimitMinutes < 1) {
+        setError('Time limit must be at least 1 minute');
+        setCurrentTab(0);
+        return;
       }
       
       if (isEditMode) {
@@ -237,7 +275,14 @@ const QuestionnaireBuilder = () => {
           correctAnswer: q.correctAnswer || '',
           displayOrder: q.displayOrder,
           points: q.points
-        }))
+        })),
+        passingThreshold: response.data.passingThreshold,
+        timeLimitMinutes: response.data.timeLimitMinutes,
+        showCorrectAnswers: response.data.showCorrectAnswers !== false,
+        randomizeQuestions: response.data.randomizeQuestions || false,
+        randomizeOptions: response.data.randomizeOptions || false,
+        allowReview: response.data.allowReview !== false,
+        gradingMethod: response.data.gradingMethod || 'AUTOMATIC'
       });
       setImportDialogOpen(false);
       setSuccess('Questionnaire imported successfully');
@@ -251,6 +296,13 @@ const QuestionnaireBuilder = () => {
       title: "Sample Questionnaire",
       description: "Description of the questionnaire",
       type: "COMPETENCY",
+      passingThreshold: 70,
+      timeLimitMinutes: 30,
+      showCorrectAnswers: true,
+      randomizeQuestions: false,
+      randomizeOptions: false,
+      allowReview: true,
+      gradingMethod: "AUTOMATIC",
       questions: [
         {
           questionText: "What is 2 + 2?",
@@ -261,23 +313,6 @@ const QuestionnaireBuilder = () => {
             { optionText: "5", isCorrect: false, displayOrder: 2 }
           ],
           displayOrder: 0,
-          points: 1
-        },
-        {
-          questionText: "Is the sky blue?",
-          type: "TRUE_FALSE",
-          options: [
-            { optionText: "True", isCorrect: true, displayOrder: 0 },
-            { optionText: "False", isCorrect: false, displayOrder: 1 }
-          ],
-          displayOrder: 1,
-          points: 1
-        },
-        {
-          questionText: "What is the capital of France?",
-          type: "SHORT_ANSWER",
-          correctAnswer: "Paris",
-          displayOrder: 2,
           points: 1
         }
       ]
@@ -302,6 +337,8 @@ const QuestionnaireBuilder = () => {
     );
   }
 
+  const totalPoints = calculateTotalPoints();
+
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Paper elevation={2} sx={{ p: 4 }}>
@@ -317,201 +354,226 @@ const QuestionnaireBuilder = () => {
         {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>{error}</Alert>}
         {success && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setSuccess('')}>{success}</Alert>}
 
-        {/* Basic Information */}
-        <Card variant="outlined" sx={{ mb: 3 }}>
-          <CardContent>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Basic Information
-            </Typography>
-            <Divider sx={{ mb: 3 }} />
-            
-            <Stack spacing={3}>
-              <TextField
-                label="Questionnaire Title"
-                value={questionnaire.title}
-                onChange={(e) => handleBasicInfoChange('title', e.target.value)}
-                required
-                fullWidth
-              />
+        {/* Tabs */}
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+          <Tabs value={currentTab} onChange={(e, newValue) => setCurrentTab(newValue)}>
+            <Tab label="Basic Information" />
+            <Tab label={`Questions (${questionnaire.questions.length})`} />
+            <Tab label="Scoring & Configuration" />
+          </Tabs>
+        </Box>
+
+        {/* Tab Panel 0: Basic Information */}
+        {currentTab === 0 && (
+          <Card variant="outlined" sx={{ mb: 3 }}>
+            <CardContent>
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                Basic Information
+              </Typography>
+              <Divider sx={{ mb: 3 }} />
               
-              <TextField
-                label="Description"
-                value={questionnaire.description}
-                onChange={(e) => handleBasicInfoChange('description', e.target.value)}
-                multiline
-                rows={3}
-                fullWidth
-              />
-              
-              <FormControl fullWidth required>
-                <InputLabel>Questionnaire Type</InputLabel>
-                <Select
-                  value={questionnaire.type}
-                  label="Questionnaire Type"
-                  onChange={(e) => handleBasicInfoChange('type', e.target.value)}
-                >
-                  <MenuItem value="COMPETENCY">Competency Assessment</MenuItem>
-                  <MenuItem value="BACKGROUND">Background Survey</MenuItem>
-                </Select>
-              </FormControl>
+              <Stack spacing={3}>
+                <TextField
+                  label="Questionnaire Title"
+                  value={questionnaire.title}
+                  onChange={(e) => handleBasicInfoChange('title', e.target.value)}
+                  required
+                  fullWidth
+                />
+                
+                <TextField
+                  label="Description"
+                  value={questionnaire.description}
+                  onChange={(e) => handleBasicInfoChange('description', e.target.value)}
+                  multiline
+                  rows={3}
+                  fullWidth
+                />
+                
+                <FormControl fullWidth required>
+                  <InputLabel>Questionnaire Type</InputLabel>
+                  <Select
+                    value={questionnaire.type}
+                    label="Questionnaire Type"
+                    onChange={(e) => handleBasicInfoChange('type', e.target.value)}
+                  >
+                    <MenuItem value="COMPETENCY">Competency Assessment</MenuItem>
+                    <MenuItem value="BACKGROUND">Background Survey</MenuItem>
+                  </Select>
+                </FormControl>
+              </Stack>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Tab Panel 1: Questions */}
+        {currentTab === 1 && (
+          <>
+            <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
+              <Button
+                variant="outlined"
+                startIcon={<AddIcon />}
+                onClick={addQuestion}
+              >
+                Add Question
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={<UploadIcon />}
+                onClick={() => setImportDialogOpen(true)}
+              >
+                Import from JSON
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={<DownloadIcon />}
+                onClick={handleExportTemplate}
+              >
+                Download Template
+              </Button>
+              <Box sx={{ flexGrow: 1 }} />
+              <Chip label={`Total Points: ${totalPoints}`} color="primary" />
             </Stack>
-          </CardContent>
-        </Card>
 
-        {/* Action Buttons */}
-        <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
-          <Button
-            variant="outlined"
-            startIcon={<AddIcon />}
-            onClick={addQuestion}
-          >
-            Add Question
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<UploadIcon />}
-            onClick={() => setImportDialogOpen(true)}
-          >
-            Import from JSON
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<DownloadIcon />}
-            onClick={handleExportTemplate}
-          >
-            Download Template
-          </Button>
-        </Stack>
-
-        {/* Questions */}
-        <Stack spacing={3}>
-          {questionnaire.questions.map((question, qIndex) => (
-            <Card key={qIndex} variant="outlined">
-              <CardContent>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-                  <Typography variant="h6" fontWeight={600}>
-                    Question {qIndex + 1}
-                  </Typography>
-                  <Stack direction="row" spacing={1}>
-                    <IconButton
-                      size="small"
-                      onClick={() => moveQuestion(qIndex, 'up')}
-                      disabled={qIndex === 0}
-                    >
-                      <ArrowUpIcon />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      onClick={() => moveQuestion(qIndex, 'down')}
-                      disabled={qIndex === questionnaire.questions.length - 1}
-                    >
-                      <ArrowDownIcon />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      color="error"
-                      onClick={() => removeQuestion(qIndex)}
-                    >
-                      <DeleteIcon />
-                    </IconButton>
-                  </Stack>
-                </Stack>
-
-                <Divider sx={{ mb: 2 }} />
-
-                <Stack spacing={2}>
-                  <FormControl fullWidth>
-                    <InputLabel>Question Type</InputLabel>
-                    <Select
-                      value={question.type}
-                      label="Question Type"
-                      onChange={(e) => updateQuestion(qIndex, 'type', e.target.value)}
-                    >
-                      <MenuItem value="MULTIPLE_CHOICE">Multiple Choice</MenuItem>
-                      <MenuItem value="TRUE_FALSE">True/False</MenuItem>
-                      <MenuItem value="SHORT_ANSWER">Short Answer</MenuItem>
-                    </Select>
-                  </FormControl>
-
-                  <TextField
-                    label="Question Text"
-                    value={question.questionText}
-                    onChange={(e) => updateQuestion(qIndex, 'questionText', e.target.value)}
-                    multiline
-                    rows={2}
-                    required
-                    fullWidth
-                  />
-
-                  <TextField
-                    label="Points"
-                    type="number"
-                    value={question.points}
-                    onChange={(e) => updateQuestion(qIndex, 'points', parseInt(e.target.value) || 1)}
-                    inputProps={{ min: 1 }}
-                    sx={{ width: 150 }}
-                  />
-
-                  {/* Options for MCQ and True/False */}
-                  {(question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE') && (
-                    <Box>
-                      <Typography variant="subtitle2" fontWeight={600} gutterBottom>
-                        Options
+            <Stack spacing={3}>
+              {questionnaire.questions.map((question, qIndex) => (
+                <Card key={qIndex} variant="outlined">
+                  <CardContent>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+                      <Typography variant="h6" fontWeight={600}>
+                        Question {qIndex + 1}
                       </Typography>
-                      <Stack spacing={2}>
-                        {question.options.map((option, oIndex) => (
-                          <Stack key={oIndex} direction="row" spacing={2} alignItems="center">
-                            <Checkbox
-                              checked={option.isCorrect}
-                              onChange={(e) => updateOption(qIndex, oIndex, 'isCorrect', e.target.checked)}
-                            />
-                            <TextField
-                              label={`Option ${oIndex + 1}`}
-                              value={option.optionText}
-                              onChange={(e) => updateOption(qIndex, oIndex, 'optionText', e.target.value)}
-                              fullWidth
-                              disabled={question.type === 'TRUE_FALSE'}
-                            />
-                            {question.type === 'MULTIPLE_CHOICE' && question.options.length > 2 && (
-                              <IconButton
+                      <Stack direction="row" spacing={1}>
+                        <IconButton
+                          size="small"
+                          onClick={() => moveQuestion(qIndex, 'up')}
+                          disabled={qIndex === 0}
+                        >
+                          <ArrowUpIcon />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          onClick={() => moveQuestion(qIndex, 'down')}
+                          disabled={qIndex === questionnaire.questions.length - 1}
+                        >
+                          <ArrowDownIcon />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() => removeQuestion(qIndex)}
+                        >
+                          <DeleteIcon />
+                        </IconButton>
+                      </Stack>
+                    </Stack>
+
+                    <Divider sx={{ mb: 2 }} />
+
+                    <Stack spacing={2}>
+                      <FormControl fullWidth>
+                        <InputLabel>Question Type</InputLabel>
+                        <Select
+                          value={question.type}
+                          label="Question Type"
+                          onChange={(e) => updateQuestion(qIndex, 'type', e.target.value)}
+                        >
+                          <MenuItem value="MULTIPLE_CHOICE">Multiple Choice</MenuItem>
+                          <MenuItem value="TRUE_FALSE">True/False</MenuItem>
+                          <MenuItem value="SHORT_ANSWER">Short Answer</MenuItem>
+                        </Select>
+                      </FormControl>
+
+                      <TextField
+                        label="Question Text"
+                        value={question.questionText}
+                        onChange={(e) => updateQuestion(qIndex, 'questionText', e.target.value)}
+                        multiline
+                        rows={2}
+                        required
+                        fullWidth
+                      />
+
+                      <TextField
+                        label="Points"
+                        type="number"
+                        value={question.points}
+                        onChange={(e) => updateQuestion(qIndex, 'points', parseInt(e.target.value) || 1)}
+                        inputProps={{ min: 1 }}
+                        sx={{ width: 150 }}
+                      />
+
+                      {(question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE') && (
+                        <Box>
+                          <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+                            Options
+                          </Typography>
+                          <Stack spacing={2}>
+                            {question.options.map((option, oIndex) => (
+                              <Stack key={oIndex} direction="row" spacing={2} alignItems="center">
+                                <Checkbox
+                                  checked={option.isCorrect}
+                                  onChange={(e) => updateOption(qIndex, oIndex, 'isCorrect', e.target.checked)}
+                                />
+                                <TextField
+                                  label={`Option ${oIndex + 1}`}
+                                  value={option.optionText}
+                                  onChange={(e) => updateOption(qIndex, oIndex, 'optionText', e.target.value)}
+                                  fullWidth
+                                  disabled={question.type === 'TRUE_FALSE'}
+                                />
+                                {question.type === 'MULTIPLE_CHOICE' && question.options.length > 2 && (
+                                  <IconButton
+                                    size="small"
+                                    color="error"
+                                    onClick={() => removeOption(qIndex, oIndex)}
+                                  >
+                                    <DeleteIcon />
+                                  </IconButton>
+                                )}
+                              </Stack>
+                            ))}
+                            {question.type === 'MULTIPLE_CHOICE' && (
+                              <Button
                                 size="small"
-                                color="error"
-                                onClick={() => removeOption(qIndex, oIndex)}
+                                startIcon={<AddIcon />}
+                                onClick={() => addOption(qIndex)}
+                                sx={{ alignSelf: 'flex-start' }}
                               >
-                                <DeleteIcon />
-                              </IconButton>
+                                Add Option
+                              </Button>
                             )}
                           </Stack>
-                        ))}
-                        {question.type === 'MULTIPLE_CHOICE' && (
-                          <Button
-                            size="small"
-                            startIcon={<AddIcon />}
-                            onClick={() => addOption(qIndex)}
-                            sx={{ alignSelf: 'flex-start' }}
-                          >
-                            Add Option
-                          </Button>
-                        )}
-                      </Stack>
-                    </Box>
-                  )}
+                        </Box>
+                      )}
 
-                  {/* Correct Answer for Short Answer */}
-                  {question.type === 'SHORT_ANSWER' && (
-                    <TextField
-                      label="Correct Answer"
-                      value={question.correctAnswer}
-                      onChange={(e) => updateQuestion(qIndex, 'correctAnswer', e.target.value)}
-                      required
-                      fullWidth
-                    />
-                  )}
-                </Stack>
-              </CardContent>
-            </Card>
-          ))}
-        </Stack>
+                      {question.type === 'SHORT_ANSWER' && (
+                        <TextField
+                          label="Correct Answer"
+                          value={question.correctAnswer}
+                          onChange={(e) => updateQuestion(qIndex, 'correctAnswer', e.target.value)}
+                          required
+                          fullWidth
+                        />
+                      )}
+                    </Stack>
+                  </CardContent>
+                </Card>
+              ))}
+            </Stack>
+          </>
+        )}
+
+        {/* Tab Panel 2: Scoring Configuration */}
+        {currentTab === 2 && (
+          <QuestionnaireConfigForm
+            config={{
+              ...questionnaire,
+              totalPoints
+            }}
+            onChange={handleConfigChange}
+          />
+        )}
 
         {/* Save/Cancel Buttons */}
         <Stack direction="row" spacing={2} justifyContent="flex-end" sx={{ mt: 4 }}>

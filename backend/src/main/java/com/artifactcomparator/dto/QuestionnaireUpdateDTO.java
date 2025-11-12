@@ -27,4 +27,13 @@ public class QuestionnaireUpdateDTO {
     
     @Valid
     private List<QuestionCreateDTO> questions;
+
+    // Add these fields to QuestionnaireUpdateDTO class
+    private Double passingThreshold;
+    private Integer timeLimitMinutes;
+    private Boolean showCorrectAnswers = true;
+    private Boolean randomizeQuestions = false;
+    private Boolean randomizeOptions = false;
+    private Boolean allowReview = true;
+    private Questionnaire.GradingMethod gradingMethod = Questionnaire.GradingMethod.AUTOMATIC;
 }
