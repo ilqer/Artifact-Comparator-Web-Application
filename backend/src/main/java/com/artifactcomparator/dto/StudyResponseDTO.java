@@ -25,10 +25,14 @@ public class StudyResponseDTO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private String comparisonType;
-    private List<String> evaluationCriteria;
     private Boolean blindedMode;
     private Integer maxParticipants;
     private Long daysRemaining;
     private Boolean isActive;
     private Boolean canParticipate;
+    
+    // UC3-2: Custom evaluation criteria and artifacts
+    private List<EvaluationCriterionDTO> customCriteria;
+    private List<StudyArtifactDTO> artifacts;
+    private Integer artifactCount;
 }

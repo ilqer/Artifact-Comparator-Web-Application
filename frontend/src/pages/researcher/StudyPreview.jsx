@@ -187,16 +187,6 @@ const StudyPreview = () => {
                     />
                   </ListItem>
                 )}
-                {study.evaluationCriteria && study.evaluationCriteria.length > 0 && (
-                  <ListItem>
-                    <ListItemText 
-                      primary="Evaluation Criteria" 
-                      secondary={study.evaluationCriteria.map(c => 
-                        c.charAt(0).toUpperCase() + c.slice(1)
-                      ).join(', ')} 
-                    />
-                  </ListItem>
-                )}
                 <ListItem>
                   <ListItemText 
                     primary="Created By" 
@@ -210,6 +200,78 @@ const StudyPreview = () => {
                   />
                 </ListItem>
               </List>
+
+              {/* Study Artifacts Section */}
+              {study.artifacts && study.artifacts.length > 0 && (
+                <>
+                  <Divider sx={{ my: 2 }} />
+                  <Typography variant="h6" gutterBottom>Study Artifacts</Typography>
+                  <List>
+                    {study.artifacts.map((artifact, index) => (
+                      <ListItem key={index}>
+                        <ListItemText
+                          primary={artifact.displayLabel || artifact.originalFilename}
+                          secondary={
+                            <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
+                              <Chip label={artifact.contentType} size="small" variant="outlined" />
+                              <Chip 
+                                label={`${(artifact.sizeBytes / 1024).toFixed(1)} KB`} 
+                                size="small" 
+                                variant="outlined" 
+                              />
+                              <Chip 
+                                label={`Order: ${artifact.displayOrder + 1}`} 
+                                size="small" 
+                                color="primary" 
+                              />
+                            </Stack>
+                          }
+                        />
+                      </ListItem>
+                    ))}
+                  </List>
+                </>
+              )}
+
+              {/* Custom Evaluation Criteria Section */}
+              {study.customCriteria && study.customCriteria.length > 0 && (
+                <>
+                  <Divider sx={{ my: 2 }} />
+                  <Typography variant="h6" gutterBottom>Custom Evaluation Criteria</Typography>
+                  <List>
+                    {study.customCriteria.map((criterion, index) => (
+                      <ListItem key={index}>
+                        <ListItemText
+                          primary={
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Typography variant="subtitle1">{criterion.name}</Typography>
+                              <Chip 
+                                label={criterion.ratingFormat.replace('_', ' ')} 
+                                size="small" 
+                                color="secondary" 
+                              />
+                            </Box>
+                          }
+                          secondary={
+                            <>
+                              {criterion.description && (
+                                <Typography variant="body2" color="text.secondary">
+                                  {criterion.description}
+                                </Typography>
+                              )}
+                              {criterion.ratingOptions && (
+                                <Typography variant="caption" color="text.secondary">
+                                  Options: {criterion.ratingOptions}
+                                </Typography>
+                              )}
+                            </>
+                          }
+                        />
+                      </ListItem>
+                    ))}
+                  </List>
+                </>
+              )}
               
               <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
                 <Button 
