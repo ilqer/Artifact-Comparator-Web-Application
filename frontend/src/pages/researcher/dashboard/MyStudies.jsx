@@ -9,7 +9,7 @@ import {
 import {
   Search as SearchIcon, Clear as ClearIcon, Edit as EditIcon,
   Visibility as VisibilityIcon, Add as AddIcon, FilterList as FilterListIcon,
-  CalendarToday as CalendarIcon
+  CalendarToday as CalendarIcon, People as PeopleIcon
 } from '@mui/icons-material';
 
 import { studyService } from '../../../services/api';
@@ -389,14 +389,25 @@ const MyStudies = ({ user }) => {
                     <Divider />
                     
                     <CardActions sx={{ p: 2, justifyContent: 'space-between' }}>
-                      <Button
-                        size="small"
-                        startIcon={<VisibilityIcon />}
-                        onClick={() => navigate(`/researcher/study/${study.id}`)}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                      >
-                        View
-                      </Button>
+                      <Stack direction="row" spacing={1}>
+                        <Button
+                          size="small"
+                          startIcon={<PeopleIcon />}
+                          onClick={() => navigate(`/researcher/study/${study.id}/enrollments`)}
+                          sx={{ textTransform: 'none', fontWeight: 600 }}
+                          variant="outlined"
+                        >
+                          Participants
+                        </Button>
+                        <Button
+                          size="small"
+                          startIcon={<VisibilityIcon />}
+                          onClick={() => navigate(`/researcher/study/${study.id}`)}
+                          sx={{ textTransform: 'none', fontWeight: 600 }}
+                        >
+                          View
+                        </Button>
+                      </Stack>
                       <Tooltip 
                         title={
                           study.status === 'COMPLETED' || study.status === 'CANCELLED'

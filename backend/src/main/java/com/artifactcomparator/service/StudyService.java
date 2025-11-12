@@ -397,6 +397,142 @@ public class StudyService {
         return dto;
     }
     
+    @Transactional(readOnly = true)
+    public List<StudyEnrollmentDTO> getStudyEnrollments(Long studyId) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only researcher who owns the study or admin can view enrollments
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        
+        if (!isAdmin && !isOwner) {
+            throw new IllegalStateException("Only the study owner or admin can view enrollments");
+        }
+        
+        return enrollmentRepository.findByStudyId(studyId).stream()
+                .map(this::convertToEnrollmentDTO)
+                .collect(Collectors.toList());
+    }
+    
+    @Transactional(readOnly = true)
+    public StudyEnrollmentStatsDTO getStudyEnrollmentStats(Long studyId) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only researcher who owns the study or admin can view stats
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        
+        if (!isAdmin && !isOwner) {
+            throw new IllegalStateException("Only the study owner or admin can view enrollment stats");
+        }
+        
+        List<StudyEnrollment> enrollments = enrollmentRepository.findByStudyId(studyId);
+        
+        StudyEnrollmentStatsDTO stats = new StudyEnrollmentStatsDTO();
+        stats.setStudyId(studyId);
+        stats.setStudyTitle(study.getTitle());
+        stats.setTotalEnrollments(enrollments.size());
+        stats.setInvited((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.INVITED).count());
+        stats.setEnrolled((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED).count());
+        stats.setInProgress((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS).count());
+        stats.setCompleted((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED).count());
+        stats.setDropped((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.DROPPED).count());
+        
+        if (study.getMaxParticipants() != null) {
+            stats.setMaxParticipants(study.getMaxParticipants());
+            stats.setRemainingSlots(study.getMaxParticipants() - enrollments.size());
+        }
+        
+        return stats;
+    }
+    
+    @Transactional
+    public StudyEnrollmentDTO enrollParticipant(Long studyId, Long participantId) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only researcher who owns the study or admin can enroll participants
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        
+        if (!isAdmin && !isOwner) {
+            throw new IllegalStateException("Only the study owner or admin can enroll participants");
+        }
+        
+        // Check if participant exists and is a PARTICIPANT role
+        User participant = userRepository.findById(participantId)
+                .orElseThrow(() -> new IllegalArgumentException("Participant not found"));
+        
+        if (participant.getRole() != User.Role.PARTICIPANT) {
+            throw new IllegalArgumentException("User must have PARTICIPANT role to be enrolled");
+        }
+        
+        // Check if participant is already enrolled
+        if (enrollmentRepository.findByStudyIdAndParticipantId(studyId, participantId).isPresent()) {
+            throw new IllegalStateException("Participant is already enrolled in this study");
+        }
+        
+        // Check max participants limit
+        if (study.getMaxParticipants() != null) {
+            long currentEnrollments = enrollmentRepository.findByStudyId(studyId).size();
+            if (currentEnrollments >= study.getMaxParticipants()) {
+                throw new IllegalStateException("Study has reached maximum participant limit");
+            }
+        }
+        
+        // Create enrollment with ENROLLED status by default
+        StudyEnrollment enrollment = new StudyEnrollment();
+        enrollment.setStudy(study);
+        enrollment.setParticipant(participant);
+        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.ENROLLED);
+        
+        StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
+        return convertToEnrollmentDTO(savedEnrollment);
+    }
+    
+    @Transactional
+    public void unenrollParticipant(Long studyId, Long enrollmentId) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only researcher who owns the study or admin can unenroll participants
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        
+        if (!isAdmin && !isOwner) {
+            throw new IllegalStateException("Only the study owner or admin can unenroll participants");
+        }
+        
+        // Find and delete enrollment
+        StudyEnrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        
+        // Verify enrollment belongs to the study
+        if (!enrollment.getStudy().getId().equals(studyId)) {
+            throw new IllegalArgumentException("Enrollment does not belong to this study");
+        }
+        
+        enrollmentRepository.delete(enrollment);
+    }
+    
+    @Transactional(readOnly = true)
+    public List<User> getAvailableParticipants() {
+        // Get all users with PARTICIPANT role
+        return userRepository.findAll().stream()
+                .filter(user -> user.getRole() == User.Role.PARTICIPANT && user.getActive())
+                .collect(Collectors.toList());
+    }
+    
     private StudyEnrollmentDTO convertToEnrollmentDTO(StudyEnrollment enrollment) {
         StudyEnrollmentDTO dto = new StudyEnrollmentDTO();
         dto.setId(enrollment.getId());
@@ -409,6 +545,12 @@ public class StudyService {
         dto.setStartDate(enrollment.getStudy().getStartDate());
         dto.setEndDate(enrollment.getStudy().getEndDate());
         dto.setStudyStatus(enrollment.getStudy().getStatus().name());
+        
+        // Add participant information
+        dto.setParticipantId(enrollment.getParticipant().getId());
+        dto.setParticipantName(enrollment.getParticipant().getFullName());
+        dto.setParticipantEmail(enrollment.getParticipant().getEmail());
+        dto.setParticipantUsername(enrollment.getParticipant().getUsername());
         
         // Calculate progress (placeholder - can be enhanced with actual task completion)
         dto.setProgress(enrollment.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED ? 100 : 50);
