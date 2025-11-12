@@ -25,14 +25,12 @@ public class DataInitializer implements CommandLineRunner {
             User admin = new User();
             admin.setUsername("efe");
             admin.setEmail("efe@admin.com");
-            admin.setPassword(passwordEncoder.encode("efeefe123")); // Change password here
+            admin.setPassword(passwordEncoder.encode("efeefe123"));
             admin.setFullName("Efe Admin");
             admin.setRole(User.Role.ADMIN);
             admin.setActive(true);
-
             userRepository.save(admin);
-
-            logger.info("Default admin user created - Username: efe, Password: admin123");
+            logger.info("Default admin user created - Username: efe, Password: efeefe123");
         } else {
             logger.info("ℹ️ Admin user 'efe' already exists. Skipping creation.");
         }

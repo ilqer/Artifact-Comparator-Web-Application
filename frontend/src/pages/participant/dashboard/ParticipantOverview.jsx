@@ -1,22 +1,41 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, Container, Grid, Card, CardContent, Button, Chip, Stack, LinearProgress, Divider } from '@mui/material';
+import { Box, Typography, Container, Grid, Card, CardContent, Button, Chip, Stack, LinearProgress, Divider, CircularProgress, Alert } from '@mui/material';
 import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz } from '@mui/icons-material';
+import { studyService } from '../../../services/api';
 
 const ParticipantOverview = ({ user }) => {
   const navigate = useNavigate();
+  const [assignedStudies, setAssignedStudies] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchAssignedStudies = async () => {
+      try {
+        setLoading(true);
+        const response = await studyService.getMyAssignedStudies();
+        setAssignedStudies(response.data);
+        setError(null);
+      } catch (err) {
+        console.error('Error fetching assigned studies:', err);
+        setError('Failed to load assigned studies');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchAssignedStudies();
+  }, []);
+
+  const activeStudies = assignedStudies.filter(s => s.status !== 'COMPLETED' && s.status !== 'DROPPED');
+  const completedStudies = assignedStudies.filter(s => s.status === 'COMPLETED');
 
   const stats = {
-    activeStudies: 2,
-    completedStudies: 5,
-    pendingTasks: 3,
-    completedTasks: 24
+    activeStudies: activeStudies.length,
+    completedStudies: completedStudies.length,
+    pendingTasks: 0,
+    completedTasks: 0
   };
-
-  const activeStudies = [
-    { id: 1, title: 'Code Quality Comparison', progress: 65, tasksCompleted: 4, totalTasks: 6, deadline: '2025-11-15' },
-    { id: 2, title: 'AI Documentation Study', progress: 40, tasksCompleted: 2, totalTasks: 5, deadline: '2025-11-20' }
-  ];
 
   return (
     <Container maxWidth="xl">
@@ -52,46 +71,65 @@ const ParticipantOverview = ({ user }) => {
         <CardContent sx={{ p: 3 }}>
           <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Active Studies</Typography>
           <Divider sx={{ mb: 2 }} />
-          <Stack spacing={3}>
-            {activeStudies.map(study => (
-              <Box key={study.id} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-                  <Box>
-                    <Typography variant="body1" fontWeight={600}>{study.title}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {study.tasksCompleted} / {study.totalTasks} tasks completed
-                    </Typography>
-                  </Box>
-                  <Chip label={`Due: ${study.deadline}`} size="small" variant="outlined" />
-                </Stack>
-                <Box sx={{ mb: 2 }}>
-                  <Stack direction="row" justifyContent="space-between" mb={1}>
-                    <Typography variant="caption" color="text.secondary">Progress</Typography>
-                    <Typography variant="caption" fontWeight={600}>{study.progress}%</Typography>
+          {loading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : error ? (
+            <Alert severity="error">{error}</Alert>
+          ) : activeStudies.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
+              No active studies assigned yet
+            </Typography>
+          ) : (
+            <Stack spacing={3}>
+              {activeStudies.map(study => (
+                <Box key={study.id} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+                    <Box>
+                      <Typography variant="body1" fontWeight={600}>{study.studyTitle}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {study.studyDescription || 'No description'}
+                      </Typography>
+                    </Box>
+                    {study.endDate && (
+                      <Chip 
+                        label={study.daysRemaining >= 0 ? `${study.daysRemaining} days left` : 'Overdue'} 
+                        size="small" 
+                        variant="outlined"
+                        color={study.daysRemaining < 7 ? 'warning' : 'default'}
+                      />
+                    )}
                   </Stack>
-                  <LinearProgress variant="determinate" value={study.progress} sx={{ height: 6, borderRadius: 1 }} />
+                  <Box sx={{ mb: 2 }}>
+                    <Stack direction="row" justifyContent="space-between" mb={1}>
+                      <Typography variant="caption" color="text.secondary">Progress</Typography>
+                      <Typography variant="caption" fontWeight={600}>{study.progress}%</Typography>
+                    </Stack>
+                    <LinearProgress variant="determinate" value={study.progress} sx={{ height: 6, borderRadius: 1 }} />
+                  </Box>
+                  <Stack direction="row" spacing={1}>
+                    <Button 
+                      size="small" 
+                      variant="outlined" 
+                      startIcon={<Visibility />}
+                      onClick={() => navigate(`/participant/study/${study.studyId}`)}
+                    >
+                      View Study
+                    </Button>
+                    <Button 
+                      size="small" 
+                      variant="contained" 
+                      startIcon={<Quiz />}
+                      onClick={() => navigate(`/participant/quiz/${study.studyId}`)}
+                    >
+                      Take Quiz
+                    </Button>
+                  </Stack>
                 </Box>
-                <Stack direction="row" spacing={1}>
-                  <Button 
-                    size="small" 
-                    variant="outlined" 
-                    startIcon={<Visibility />}
-                    onClick={() => navigate(`/participant/study/${study.id}`)}
-                  >
-                    View Study
-                  </Button>
-                  <Button 
-                    size="small" 
-                    variant="contained" 
-                    startIcon={<Quiz />}
-                    onClick={() => navigate(`/participant/quiz/${study.id}`)}
-                  >
-                    Take Quiz
-                  </Button>
-                </Stack>
-              </Box>
-            ))}
-          </Stack>
+              ))}
+            </Stack>
+          )}
         </CardContent>
       </Card>
     </Container>

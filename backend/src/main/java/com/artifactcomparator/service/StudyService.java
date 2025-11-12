@@ -1,11 +1,14 @@
 package com.artifactcomparator.service;
 
 import com.artifactcomparator.dto.StudyCreateDTO;
+import com.artifactcomparator.dto.StudyEnrollmentDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.StudyUpdateDTO;
 import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.Study.StudyStatus;
+import com.artifactcomparator.model.StudyEnrollment;
 import com.artifactcomparator.model.User;
+import com.artifactcomparator.repository.StudyEnrollmentRepository;
 import com.artifactcomparator.repository.StudyRepository;
 import com.artifactcomparator.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +29,7 @@ public class StudyService {
     
     private final StudyRepository studyRepository;
     private final UserRepository userRepository;
+    private final StudyEnrollmentRepository enrollmentRepository;
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -172,6 +176,14 @@ public class StudyService {
         studyRepository.delete(study);
     }
     
+    @Transactional(readOnly = true)
+    public List<StudyEnrollmentDTO> getMyAssignedStudies() {
+        User participant = getCurrentUser();
+        return enrollmentRepository.findByParticipantId(participant.getId()).stream()
+                .map(this::convertToEnrollmentDTO)
+                .collect(Collectors.toList());
+    }
+    
     @Transactional
     public StudyResponseDTO publishStudy(Long studyId) {
         Study study = studyRepository.findById(studyId)
@@ -234,6 +246,31 @@ public class StudyService {
                                 (study.getEndDate() == null || !study.getEndDate().isBefore(now)) &&
                                 study.getStatus() == StudyStatus.ACTIVE;
         dto.setCanParticipate(canParticipate);
+        
+        return dto;
+    }
+    
+    private StudyEnrollmentDTO convertToEnrollmentDTO(StudyEnrollment enrollment) {
+        StudyEnrollmentDTO dto = new StudyEnrollmentDTO();
+        dto.setId(enrollment.getId());
+        dto.setStudyId(enrollment.getStudy().getId());
+        dto.setStudyTitle(enrollment.getStudy().getTitle());
+        dto.setStudyDescription(enrollment.getStudy().getDescription());
+        dto.setStatus(enrollment.getStatus().name());
+        dto.setEnrolledAt(enrollment.getEnrolledAt());
+        dto.setStartDate(enrollment.getStudy().getStartDate());
+        dto.setEndDate(enrollment.getStudy().getEndDate());
+        dto.setStudyStatus(enrollment.getStudy().getStatus().name());
+        
+        // Calculate progress (placeholder - can be enhanced with actual task completion)
+        dto.setProgress(enrollment.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED ? 100 : 50);
+        
+        // Calculate days remaining
+        LocalDate now = LocalDate.now();
+        if (enrollment.getStudy().getEndDate() != null) {
+            long daysRemaining = ChronoUnit.DAYS.between(now, enrollment.getStudy().getEndDate());
+            dto.setDaysRemaining(daysRemaining);
+        }
         
         return dto;
     }
