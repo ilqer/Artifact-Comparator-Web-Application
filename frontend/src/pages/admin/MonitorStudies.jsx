@@ -58,6 +58,10 @@ import AssessmentIcon from '@mui/icons-material/Assessment';
 import PeopleIcon from '@mui/icons-material/People';
 import PercentIcon from '@mui/icons-material/Percent';
 import CircularProgress from '@mui/material/CircularProgress';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import Switch from '@mui/material/Switch';
+import FormControlLabel from '@mui/material/FormControlLabel';
 
 const statusColor = (status) => {
   switch (status?.toUpperCase()) {
@@ -83,14 +87,29 @@ export default function MonitorStudies({ embedded = false }) {
   const [studies, setStudies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastRefresh, setLastRefresh] = useState(null);
 
   useEffect(() => {
     loadStudies();
   }, []);
 
-  const loadStudies = async () => {
+  useEffect(() => {
+    if (!autoRefresh) return;
+
+    // Set up auto-refresh every 30 seconds
+    const intervalId = setInterval(() => {
+      loadStudies(true); // Pass true to indicate it's a background refresh
+    }, 30000); // 30 seconds
+
+    return () => clearInterval(intervalId);
+  }, [autoRefresh]);
+
+  const loadStudies = async (isBackgroundRefresh = false) => {
     try {
-      setLoading(true);
+      if (!isBackgroundRefresh) {
+        setLoading(true);
+      }
       const response = await studyService.getAllStudies();
       // Transform the data to match the expected format
       const transformedStudies = response.data.map(study => ({
@@ -111,11 +130,17 @@ export default function MonitorStudies({ embedded = false }) {
         lastUpdate: study.updatedAt,
       }));
       setStudies(transformedStudies);
+      setLastRefresh(new Date());
+      setError('');
     } catch (err) {
       console.error('Error loading studies:', err);
-      setError('Failed to load studies');
+      if (!isBackgroundRefresh) {
+        setError('Failed to load studies');
+      }
     } finally {
-      setLoading(false);
+      if (!isBackgroundRefresh) {
+        setLoading(false);
+      }
     }
   };
 
@@ -247,12 +272,48 @@ export default function MonitorStudies({ embedded = false }) {
 
             {/* Header */}
             <Box sx={{ mb: 4 }}>
-              <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-                All Researchers' Studies
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Hi Admin, monitor and manage all ongoing research studies.
-              </Typography>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+                <Box>
+                  <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+                    All Researchers' Studies
+                  </Typography>
+                  <Typography variant="body1" color="text.secondary">
+                    Hi Admin, monitor and manage all ongoing research studies.
+                  </Typography>
+                </Box>
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={autoRefresh}
+                        onChange={(e) => setAutoRefresh(e.target.checked)}
+                        size="small"
+                      />
+                    }
+                    label={
+                      <Typography variant="body2" color="text.secondary">
+                        Auto-refresh (30s)
+                      </Typography>
+                    }
+                  />
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<RefreshIcon />}
+                    onClick={() => loadStudies()}
+                  >
+                    Refresh
+                  </Button>
+                </Stack>
+              </Stack>
+              {lastRefresh && (
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <AccessTimeIcon fontSize="small" color="action" />
+                  <Typography variant="caption" color="text.secondary">
+                    Last updated: {lastRefresh.toLocaleTimeString()}
+                  </Typography>
+                </Stack>
+              )}
             </Box>
 
             {/* KPI cards */}

@@ -69,6 +69,13 @@ const CreateEditStudy = () => {
       const response = await studyService.getStudyById(studyId);
       const study = response.data;
       
+      // Check if study can be edited
+      if (study.status === 'COMPLETED' || study.status === 'CANCELLED') {
+        setError(`Cannot edit ${study.status.toLowerCase()} studies. Only DRAFT, ACTIVE, and PAUSED studies can be edited.`);
+        setLoading(false);
+        return;
+      }
+      
       setFormData({
         title: study.title || '',
         description: study.description || '',

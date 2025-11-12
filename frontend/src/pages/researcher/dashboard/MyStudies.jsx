@@ -1,0 +1,419 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Box, Typography, Container, Grid, Card, CardContent, CardActions,
+  Button, Chip, Stack, TextField, InputAdornment, IconButton,
+  CircularProgress, Alert, Divider, MenuItem, Select, FormControl,
+  InputLabel, Paper, Tabs, Tab, LinearProgress, Tooltip
+} from '@mui/material';
+import {
+  Search as SearchIcon, Clear as ClearIcon, Edit as EditIcon,
+  Visibility as VisibilityIcon, Add as AddIcon, FilterList as FilterListIcon,
+  CalendarToday as CalendarIcon
+} from '@mui/icons-material';
+
+import { studyService } from '../../../services/api';
+
+const MyStudies = ({ user }) => {
+  const navigate = useNavigate();
+  const [studies, setStudies] = useState([]);
+  const [filteredStudies, setFilteredStudies] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [activeTabFilter, setActiveTabFilter] = useState(0); // 0: All, 1: Draft, 2: Active, 3: Completed, 4: Other
+
+  useEffect(() => {
+    loadStudies();
+  }, []);
+
+  useEffect(() => {
+    applyFilters();
+  }, [studies, searchQuery, statusFilter, activeTabFilter]);
+
+  const loadStudies = async () => {
+    try {
+      setLoading(true);
+      const response = await studyService.getMyStudies();
+      setStudies(response.data);
+    } catch (err) {
+      console.error('Error loading studies:', err);
+      setError('Failed to load studies');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const applyFilters = () => {
+    let filtered = [...studies];
+
+    // Apply tab filter
+    switch (activeTabFilter) {
+      case 1:
+        filtered = filtered.filter(s => s.status === 'DRAFT');
+        break;
+      case 2:
+        filtered = filtered.filter(s => s.status === 'ACTIVE');
+        break;
+      case 3:
+        filtered = filtered.filter(s => s.status === 'COMPLETED');
+        break;
+      case 4:
+        filtered = filtered.filter(s => ['PAUSED', 'CANCELLED'].includes(s.status));
+        break;
+      default:
+        // Show all
+        break;
+    }
+
+    // Apply status dropdown filter (if not "ALL" and no tab filter is active)
+    if (statusFilter !== 'ALL' && activeTabFilter === 0) {
+      filtered = filtered.filter(s => s.status === statusFilter);
+    }
+
+    // Apply search query
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(s =>
+        s.title?.toLowerCase().includes(query) ||
+        s.description?.toLowerCase().includes(query) ||
+        s.objective?.toLowerCase().includes(query)
+      );
+    }
+
+    setFilteredStudies(filtered);
+  };
+
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+  };
+
+  const clearSearch = () => {
+    setSearchQuery('');
+  };
+
+  const getStatusColor = (status) => {
+    const colors = {
+      DRAFT: 'default',
+      ACTIVE: 'success',
+      COMPLETED: 'info',
+      PAUSED: 'warning',
+      CANCELLED: 'error',
+    };
+    return colors[status] || 'default';
+  };
+
+  const calculateProgress = (study) => {
+    if (!study.startDate) return 0;
+    if (!study.endDate) return 50;
+    const start = new Date(study.startDate);
+    const end = new Date(study.endDate);
+    const now = new Date();
+    if (now < start) return 0;
+    if (now > end) return 100;
+    const total = end - start;
+    const elapsed = now - start;
+    return Math.round((elapsed / total) * 100);
+  };
+
+  const formatDaysRemaining = (daysRemaining) => {
+    if (daysRemaining === null || daysRemaining === undefined) return 'No deadline';
+    if (daysRemaining < 0) return 'Ended';
+    if (daysRemaining === 0) return 'Ends today';
+    if (daysRemaining === 1) return '1 day left';
+    return `${daysRemaining} days left`;
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  };
+
+  const studyCounts = {
+    all: studies.length,
+    draft: studies.filter(s => s.status === 'DRAFT').length,
+    active: studies.filter(s => s.status === 'ACTIVE').length,
+    completed: studies.filter(s => s.status === 'COMPLETED').length,
+    other: studies.filter(s => ['PAUSED', 'CANCELLED'].includes(s.status)).length,
+  };
+
+  return (
+    <Container maxWidth="xl">
+      <Box sx={{ mb: 4 }}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+          <Box>
+            <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+              My Studies
+            </Typography>
+            <Typography variant="body1" color="text.secondary">
+              Manage and monitor all your research studies
+            </Typography>
+          </Box>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => navigate('/researcher/create-study')}
+            size="large"
+          >
+            Create New Study
+          </Button>
+        </Stack>
+      </Box>
+
+      {/* Tab Filters */}
+      <Paper sx={{ mb: 3 }}>
+        <Tabs 
+          value={activeTabFilter} 
+          onChange={(e, v) => setActiveTabFilter(v)}
+          variant="fullWidth"
+          sx={{ borderBottom: 1, borderColor: 'divider' }}
+        >
+          <Tab label={`All (${studyCounts.all})`} />
+          <Tab label={`Draft (${studyCounts.draft})`} />
+          <Tab label={`Active (${studyCounts.active})`} />
+          <Tab label={`Completed (${studyCounts.completed})`} />
+          <Tab label={`Other (${studyCounts.other})`} />
+        </Tabs>
+      </Paper>
+
+      {/* Search and Filter Bar */}
+      <Paper sx={{ p: 2, mb: 3 }}>
+        <Grid container spacing={2} alignItems="center">
+          <Grid item xs={12} md={8}>
+            <TextField
+              fullWidth
+              placeholder="Search studies by title, description, or objective..."
+              value={searchQuery}
+              onChange={handleSearchChange}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon />
+                  </InputAdornment>
+                ),
+                endAdornment: searchQuery && (
+                  <InputAdornment position="end">
+                    <IconButton onClick={clearSearch} edge="end" size="small">
+                      <ClearIcon />
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <FormControl fullWidth disabled={activeTabFilter !== 0}>
+              <InputLabel>Status Filter</InputLabel>
+              <Select
+                value={statusFilter}
+                label="Status Filter"
+                onChange={(e) => setStatusFilter(e.target.value)}
+                startAdornment={
+                  <InputAdornment position="start">
+                    <FilterListIcon />
+                  </InputAdornment>
+                }
+              >
+                <MenuItem value="ALL">All Statuses</MenuItem>
+                <MenuItem value="DRAFT">Draft</MenuItem>
+                <MenuItem value="ACTIVE">Active</MenuItem>
+                <MenuItem value="COMPLETED">Completed</MenuItem>
+                <MenuItem value="PAUSED">Paused</MenuItem>
+                <MenuItem value="CANCELLED">Cancelled</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
+        </Grid>
+      </Paper>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+          {error}
+        </Alert>
+      )}
+
+      {/* Studies Grid */}
+      {loading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+          <CircularProgress />
+        </Box>
+      ) : filteredStudies.length === 0 ? (
+        <Paper sx={{ p: 6, textAlign: 'center' }}>
+          <Typography variant="h6" color="text.secondary" gutterBottom>
+            {searchQuery || statusFilter !== 'ALL' || activeTabFilter !== 0
+              ? 'No studies match your filters'
+              : 'No studies yet'}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            {searchQuery || statusFilter !== 'ALL' || activeTabFilter !== 0
+              ? 'Try adjusting your search or filters'
+              : 'Create your first study to get started'}
+          </Typography>
+          {!searchQuery && statusFilter === 'ALL' && activeTabFilter === 0 && (
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => navigate('/researcher/create-study')}
+            >
+              Create New Study
+            </Button>
+          )}
+        </Paper>
+      ) : (
+        <>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Showing {filteredStudies.length} of {studies.length} studies
+          </Typography>
+          <Grid container spacing={3}>
+            {filteredStudies.map((study) => {
+              const progress = calculateProgress(study);
+              
+              return (
+                <Grid item xs={12} md={6} lg={4} key={study.id}>
+                  <Card 
+                    sx={{ 
+                      height: '100%', 
+                      display: 'flex', 
+                      flexDirection: 'column',
+                      '&:hover': { boxShadow: 6 },
+                      transition: 'box-shadow 0.3s'
+                    }}
+                  >
+                    <CardContent sx={{ flexGrow: 1 }}>
+                      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
+                        <Chip 
+                          label={study.status} 
+                          color={getStatusColor(study.status)} 
+                          size="small"
+                          sx={{ fontWeight: 600 }}
+                        />
+                        {study.daysRemaining !== null && study.status === 'ACTIVE' && (
+                          <Chip
+                            icon={<CalendarIcon />}
+                            label={formatDaysRemaining(study.daysRemaining)}
+                            size="small"
+                            color={study.daysRemaining < 7 ? 'error' : 'default'}
+                            variant="outlined"
+                          />
+                        )}
+                      </Stack>
+
+                      <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+                        {study.title}
+                      </Typography>
+
+                      <Typography 
+                        variant="body2" 
+                        color="text.secondary" 
+                        sx={{ 
+                          mb: 2,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {study.objective || study.description || 'No description'}
+                      </Typography>
+
+                      <Divider sx={{ my: 1.5 }} />
+
+                      <Stack spacing={1}>
+                        <Stack direction="row" justifyContent="space-between">
+                          <Typography variant="caption" color="text.secondary">
+                            Start Date:
+                          </Typography>
+                          <Typography variant="caption" fontWeight={600}>
+                            {formatDate(study.startDate)}
+                          </Typography>
+                        </Stack>
+                        {study.endDate && (
+                          <Stack direction="row" justifyContent="space-between">
+                            <Typography variant="caption" color="text.secondary">
+                              End Date:
+                            </Typography>
+                            <Typography variant="caption" fontWeight={600}>
+                              {formatDate(study.endDate)}
+                            </Typography>
+                          </Stack>
+                        )}
+                        {study.maxParticipants && (
+                          <Stack direction="row" justifyContent="space-between">
+                            <Typography variant="caption" color="text.secondary">
+                              Max Participants:
+                            </Typography>
+                            <Typography variant="caption" fontWeight={600}>
+                              {study.maxParticipants}
+                            </Typography>
+                          </Stack>
+                        )}
+                      </Stack>
+
+                      {study.status === 'ACTIVE' && study.endDate && (
+                        <Box sx={{ mt: 2 }}>
+                          <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
+                            <Typography variant="caption" color="text.secondary">
+                              Progress
+                            </Typography>
+                            <Typography variant="caption" fontWeight={600}>
+                              {progress}%
+                            </Typography>
+                          </Stack>
+                          <LinearProgress 
+                            variant="determinate" 
+                            value={progress} 
+                            sx={{ 
+                              height: 6, 
+                              borderRadius: 1,
+                              bgcolor: 'action.hover'
+                            }}
+                          />
+                        </Box>
+                      )}
+                    </CardContent>
+                    
+                    <Divider />
+                    
+                    <CardActions sx={{ p: 2, justifyContent: 'space-between' }}>
+                      <Button
+                        size="small"
+                        startIcon={<VisibilityIcon />}
+                        onClick={() => navigate(`/researcher/study/${study.id}`)}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                      >
+                        View
+                      </Button>
+                      <Tooltip 
+                        title={
+                          study.status === 'COMPLETED' || study.status === 'CANCELLED'
+                            ? `Cannot edit ${study.status.toLowerCase()} studies`
+                            : ''
+                        }
+                      >
+                        <span>
+                          <Button
+                            size="small"
+                            startIcon={<EditIcon />}
+                            onClick={() => navigate(`/researcher/study/${study.id}/edit`)}
+                            sx={{ textTransform: 'none', fontWeight: 600 }}
+                            disabled={study.status === 'COMPLETED' || study.status === 'CANCELLED'}
+                          >
+                            Edit
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    </CardActions>
+                  </Card>
+                </Grid>
+              );
+            })}
+          </Grid>
+        </>
+      )}
+    </Container>
+  );
+};
+
+export default MyStudies;

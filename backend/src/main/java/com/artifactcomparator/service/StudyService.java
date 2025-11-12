@@ -119,6 +119,12 @@ public class StudyService {
             throw new IllegalStateException("You can only update your own studies");
         }
         
+        // Check if study can be edited based on status
+        if (study.getStatus() == StudyStatus.COMPLETED || 
+            study.getStatus() == StudyStatus.CANCELLED) {
+            throw new IllegalStateException("Cannot edit " + study.getStatus().name().toLowerCase() + " studies. Only DRAFT, ACTIVE, and PAUSED studies can be edited.");
+        }
+        
         study.setTitle(studyUpdateDTO.getTitle());
         study.setDescription(studyUpdateDTO.getDescription());
         study.setObjective(studyUpdateDTO.getObjective());
@@ -245,6 +251,11 @@ public class StudyService {
         // Only draft studies can be published
         if (study.getStatus() != StudyStatus.DRAFT) {
             throw new IllegalStateException("Only draft studies can be published");
+        }
+        
+        // Check if start date has not yet arrived
+        if (study.getStartDate() != null && study.getStartDate().isAfter(LocalDate.now())) {
+            throw new IllegalStateException("Cannot publish study before its start date. The study will automatically activate on " + study.getStartDate());
         }
         
         study.setStatus(StudyStatus.ACTIVE);
