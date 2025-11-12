@@ -17,12 +17,13 @@ import { studyService } from '../../../services/api';
 const MyStudies = ({ user }) => {
   const navigate = useNavigate();
   const [studies, setStudies] = useState([]);
+  const [archivedStudies, setArchivedStudies] = useState([]);
   const [filteredStudies, setFilteredStudies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [activeTabFilter, setActiveTabFilter] = useState(0); // 0: All, 1: Draft, 2: Active, 3: Completed, 4: Other
+  const [activeTabFilter, setActiveTabFilter] = useState(0); // 0: All, 1: Draft, 2: Active, 3: Completed, 4: Other, 5: Archived
 
   useEffect(() => {
     loadStudies();
@@ -30,13 +31,17 @@ const MyStudies = ({ user }) => {
 
   useEffect(() => {
     applyFilters();
-  }, [studies, searchQuery, statusFilter, activeTabFilter]);
+  }, [studies, archivedStudies, searchQuery, statusFilter, activeTabFilter]);
 
   const loadStudies = async () => {
     try {
       setLoading(true);
-      const response = await studyService.getMyStudies();
-      setStudies(response.data);
+      const [activeResponse, archivedResponse] = await Promise.all([
+        studyService.getMyStudies(),
+        studyService.getArchivedStudies()
+      ]);
+      setStudies(activeResponse.data);
+      setArchivedStudies(archivedResponse.data);
     } catch (err) {
       console.error('Error loading studies:', err);
       setError('Failed to load studies');
@@ -46,25 +51,28 @@ const MyStudies = ({ user }) => {
   };
 
   const applyFilters = () => {
-    let filtered = [...studies];
+    // Start with archived studies if on archived tab, otherwise use active studies
+    let filtered = activeTabFilter === 5 ? [...archivedStudies] : [...studies];
 
-    // Apply tab filter
-    switch (activeTabFilter) {
-      case 1:
-        filtered = filtered.filter(s => s.status === 'DRAFT');
-        break;
-      case 2:
-        filtered = filtered.filter(s => s.status === 'ACTIVE');
-        break;
-      case 3:
-        filtered = filtered.filter(s => s.status === 'COMPLETED');
-        break;
-      case 4:
-        filtered = filtered.filter(s => ['PAUSED', 'CANCELLED'].includes(s.status));
-        break;
-      default:
-        // Show all
-        break;
+    // Apply tab filter (only for non-archived tabs)
+    if (activeTabFilter !== 5) {
+      switch (activeTabFilter) {
+        case 1:
+          filtered = filtered.filter(s => s.status === 'DRAFT');
+          break;
+        case 2:
+          filtered = filtered.filter(s => s.status === 'ACTIVE');
+          break;
+        case 3:
+          filtered = filtered.filter(s => s.status === 'COMPLETED');
+          break;
+        case 4:
+          filtered = filtered.filter(s => ['PAUSED', 'CANCELLED'].includes(s.status));
+          break;
+        default:
+          // Show all
+          break;
+      }
     }
 
     // Apply status dropdown filter (if not "ALL" and no tab filter is active)
@@ -100,6 +108,7 @@ const MyStudies = ({ user }) => {
       COMPLETED: 'info',
       PAUSED: 'warning',
       CANCELLED: 'error',
+      ARCHIVED: 'secondary',
     };
     return colors[status] || 'default';
   };
@@ -137,6 +146,7 @@ const MyStudies = ({ user }) => {
     active: studies.filter(s => s.status === 'ACTIVE').length,
     completed: studies.filter(s => s.status === 'COMPLETED').length,
     other: studies.filter(s => ['PAUSED', 'CANCELLED'].includes(s.status)).length,
+    archived: archivedStudies.length,
   };
 
   return (
@@ -175,6 +185,7 @@ const MyStudies = ({ user }) => {
           <Tab label={`Active (${studyCounts.active})`} />
           <Tab label={`Completed (${studyCounts.completed})`} />
           <Tab label={`Other (${studyCounts.other})`} />
+          <Tab label={`Archived (${studyCounts.archived})`} />
         </Tabs>
       </Paper>
 
@@ -222,6 +233,7 @@ const MyStudies = ({ user }) => {
                 <MenuItem value="COMPLETED">Completed</MenuItem>
                 <MenuItem value="PAUSED">Paused</MenuItem>
                 <MenuItem value="CANCELLED">Cancelled</MenuItem>
+                <MenuItem value="ARCHIVED">Archived</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -264,7 +276,7 @@ const MyStudies = ({ user }) => {
       ) : (
         <>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Showing {filteredStudies.length} of {studies.length} studies
+            Showing {filteredStudies.length} of {activeTabFilter === 5 ? archivedStudies.length : studies.length} studies
           </Typography>
           <Grid container spacing={3}>
             {filteredStudies.map((study) => {

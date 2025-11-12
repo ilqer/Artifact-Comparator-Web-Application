@@ -22,6 +22,9 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
     
     List<Study> findByResearcherIdAndStatus(Long researcherId, StudyStatus status);
     
+    // Exclude archived studies from active lists
+    List<Study> findByResearcherIdAndStatusNot(Long researcherId, StudyStatus status);
+
     // For automatic status transitions
     List<Study> findByStatusAndStartDateBefore(StudyStatus status, LocalDate date);
     

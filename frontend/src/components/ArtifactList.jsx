@@ -1,9 +1,11 @@
 // ArtifactList.jsx
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box, Card, CardContent, Typography, Grid, Chip, Stack, Tooltip,
   Button, CircularProgress,
-  Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions
+  Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions,
+  List, ListItem, ListItemText, ListItemButton, Checkbox, TextField
 } from '@mui/material';
 import {
   InsertDriveFile as FileIcon,
@@ -15,17 +17,29 @@ import {
   Info as InfoIcon,
   Download as DownloadIcon,
   DeleteOutline as DeleteIcon,
+  Assignment as AssignmentIcon,
+  Visibility as VisibilityIcon,
 } from '@mui/icons-material';
 import { artifactService } from '../services/artifactService';
+import { studyService } from '../services/api';
 
 const ArtifactList = ({ artifacts, onDeleted }) => {
+  const navigate = useNavigate();
   const [downloading, setDownloading] = useState({});
   const [deleting, setDeleting] = useState({});
   const [localArtifacts, setLocalArtifacts] = useState(artifacts || []);
 
-  // NEW: confirmation dialog state
+  // Confirmation dialog state
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [targetArtifact, setTargetArtifact] = useState(null);
+
+  // UC2-6: Assignment dialog state
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [assigningArtifact, setAssigningArtifact] = useState(null);
+  const [myStudies, setMyStudies] = useState([]);
+  const [assignedStudies, setAssignedStudies] = useState([]);
+  const [loadingStudies, setLoadingStudies] = useState(false);
+  const [assigning, setAssigning] = useState(false);
 
   // keep local copy in sync if parent changes list
   React.useEffect(() => setLocalArtifacts(artifacts || []), [artifacts]);
@@ -119,6 +133,57 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
     }
   };
 
+  // UC2-6: Open assign dialog
+  const handleAssignClick = async (artifact) => {
+    setAssigningArtifact(artifact);
+    setLoadingStudies(true);
+    setAssignDialogOpen(true);
+
+    try {
+      // Load user's studies and currently assigned studies
+      const [studiesRes, assignedRes] = await Promise.all([
+        studyService.getMyStudies(),
+        artifactService.getArtifactStudies(artifact.id)
+      ]);
+      setMyStudies(studiesRes.data);
+      setAssignedStudies(assignedRes.data.map(s => s.id));
+    } catch (error) {
+      console.error('Error loading studies:', error);
+    } finally {
+      setLoadingStudies(false);
+    }
+  };
+
+  // UC2-6: Toggle study assignment
+  const handleToggleStudy = async (studyId) => {
+    if (!assigningArtifact) return;
+
+    setAssigning(true);
+    try {
+      const isAssigned = assignedStudies.includes(studyId);
+
+      if (isAssigned) {
+        await artifactService.unassignFromStudy(assigningArtifact.id, studyId);
+        setAssignedStudies(prev => prev.filter(id => id !== studyId));
+      } else {
+        await artifactService.assignToStudy(assigningArtifact.id, studyId);
+        setAssignedStudies(prev => [...prev, studyId]);
+      }
+    } catch (error) {
+      console.error('Error toggling assignment:', error);
+      alert('Failed to update assignment: ' + (error.response?.data?.message || error.message));
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const handleCloseAssignDialog = () => {
+    setAssignDialogOpen(false);
+    setAssigningArtifact(null);
+    setMyStudies([]);
+    setAssignedStudies([]);
+  };
+
   if (!localArtifacts || localArtifacts.length === 0) {
     return (
       <Card elevation={0} sx={{ border: 1, borderColor: 'divider', p: 4, textAlign: 'center' }}>
@@ -195,7 +260,17 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
                 </Box>
 
                 {/* Actions */}
-                <Stack direction="row" justifyContent="space-between" sx={{ mt: 2 }}>
+                <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<VisibilityIcon />}
+                    onClick={() => navigate(`/researcher/artifact/${artifact.id}`)}
+                    sx={{ textTransform: 'none', fontWeight: 600 }}
+                  >
+                    View
+                  </Button>
+
                   <Button
                     size="small"
                     startIcon={downloading[artifact.id] ? <CircularProgress size={16} /> : <DownloadIcon />}
@@ -204,6 +279,17 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
                     sx={{ textTransform: 'none', fontWeight: 600 }}
                   >
                     {downloading[artifact.id] ? 'Downloading…' : 'Download'}
+                  </Button>
+
+                  <Button
+                    size="small"
+                    color="primary"
+                    variant="outlined"
+                    startIcon={<AssignmentIcon />}
+                    onClick={() => handleAssignClick(artifact)}
+                    sx={{ textTransform: 'none', fontWeight: 600 }}
+                  >
+                    Assign
                   </Button>
 
                   <Button
@@ -247,6 +333,81 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
             sx={{ textTransform: 'none', fontWeight: 600 }}
           >
             {targetArtifact && deleting[targetArtifact.id] ? 'Deleting…' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* UC2-6: Assign to Study Dialog */}
+      <Dialog
+        open={assignDialogOpen}
+        onClose={handleCloseAssignDialog}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          Assign to Studies
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            {assigningArtifact?.originalFilename}
+          </Typography>
+        </DialogTitle>
+        <DialogContent>
+          {loadingStudies ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+              <CircularProgress />
+            </Box>
+          ) : myStudies.length === 0 ? (
+            <Box sx={{ textAlign: 'center', p: 3 }}>
+              <Typography variant="body2" color="text.secondary">
+                You don't have any studies yet. Create a study first to assign artifacts.
+              </Typography>
+            </Box>
+          ) : (
+            <List sx={{ pt: 0 }}>
+              {myStudies.map((study) => {
+                const isAssigned = assignedStudies.includes(study.id);
+                return (
+                  <ListItem key={study.id} disablePadding>
+                    <ListItemButton
+                      onClick={() => handleToggleStudy(study.id)}
+                      disabled={assigning}
+                      dense
+                    >
+                      <Checkbox
+                        edge="start"
+                        checked={isAssigned}
+                        tabIndex={-1}
+                        disableRipple
+                        disabled={assigning}
+                      />
+                      <ListItemText
+                        primary={study.title}
+                        secondary={
+                          <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
+                            <Chip
+                              label={study.status}
+                              size="small"
+                              color={study.status === 'ACTIVE' ? 'success' : 'default'}
+                            />
+                            {study.comparisonType && (
+                              <Chip
+                                label={study.comparisonType.replace(/-/g, ' ')}
+                                size="small"
+                                variant="outlined"
+                              />
+                            )}
+                          </Stack>
+                        }
+                      />
+                    </ListItemButton>
+                  </ListItem>
+                );
+              })}
+            </List>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseAssignDialog} sx={{ textTransform: 'none', fontWeight: 600 }}>
+            Done
           </Button>
         </DialogActions>
       </Dialog>

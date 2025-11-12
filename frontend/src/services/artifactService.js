@@ -55,9 +55,9 @@ export const artifactService = {
   },
 
   /**
-   * Get artifact by ID
+   * Get artifact by ID (UC2-7)
    * @param {string} artifactId - UUID of the artifact
-   * @returns {Promise}
+   * @returns {Promise} Response with artifact details
    */
   getById(artifactId) {
     return client.get(`/artifacts/${artifactId}`);
@@ -81,6 +81,37 @@ export const artifactService = {
    */
   delete(artifactId) {
     return client.delete(`/artifacts/${artifactId}`);
+  },
+
+  /**
+   * Assign artifact to a study (UC2-6)
+   * @param {string} artifactId - UUID of the artifact
+   * @param {number} studyId - Study ID
+   * @param {string} displayLabel - Optional display label
+   * @returns {Promise}
+   */
+  assignToStudy(artifactId, studyId, displayLabel = null) {
+    const params = displayLabel ? { displayLabel } : {};
+    return client.post(`/artifacts/${artifactId}/assign-to-study/${studyId}`, null, { params });
+  },
+
+  /**
+   * Unassign artifact from a study (UC2-6)
+   * @param {string} artifactId - UUID of the artifact
+   * @param {number} studyId - Study ID
+   * @returns {Promise}
+   */
+  unassignFromStudy(artifactId, studyId) {
+    return client.delete(`/artifacts/${artifactId}/unassign-from-study/${studyId}`);
+  },
+
+  /**
+   * Get studies where artifact is assigned (UC2-6)
+   * @param {string} artifactId - UUID of the artifact
+   * @returns {Promise} Response with list of studies
+   */
+  getArtifactStudies(artifactId) {
+    return client.get(`/artifacts/${artifactId}/studies`);
   },
 };
 

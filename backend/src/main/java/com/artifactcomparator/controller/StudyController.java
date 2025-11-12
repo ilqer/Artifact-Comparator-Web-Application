@@ -1,5 +1,6 @@
 package com.artifactcomparator.controller;
 
+import com.artifactcomparator.dto.ErrorResponse;
 import com.artifactcomparator.dto.StudyCreateDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.StudyUpdateDTO;
@@ -118,82 +119,30 @@ public class StudyController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
     }
-    
-    @GetMapping("/{studyId}/enrollments")
-    public ResponseEntity<List<com.artifactcomparator.dto.StudyEnrollmentDTO>> getStudyEnrollments(@PathVariable Long studyId) {
+
+    @PostMapping("/{studyId}/archive")
+    public ResponseEntity<?> archiveStudy(@PathVariable Long studyId) {
         try {
-            List<com.artifactcomparator.dto.StudyEnrollmentDTO> enrollments = studyService.getStudyEnrollments(studyId);
-            return ResponseEntity.ok(enrollments);
+            StudyResponseDTO archivedStudy = studyService.archiveStudy(studyId);
+            return ResponseEntity.ok(archivedStudy);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse(e.getMessage()));
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse(e.getMessage()));
         }
     }
-    
-    @GetMapping("/{studyId}/enrollment-stats")
-    public ResponseEntity<com.artifactcomparator.dto.StudyEnrollmentStatsDTO> getStudyEnrollmentStats(@PathVariable Long studyId) {
-        try {
-            com.artifactcomparator.dto.StudyEnrollmentStatsDTO stats = studyService.getStudyEnrollmentStats(studyId);
-            return ResponseEntity.ok(stats);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+
+    @GetMapping("/archived")
+    public ResponseEntity<List<StudyResponseDTO>> getArchivedStudies() {
+        List<StudyResponseDTO> studies = studyService.getArchivedStudies();
+        return ResponseEntity.ok(studies);
     }
-    
-    @PostMapping("/{studyId}/enrollments")
-    public ResponseEntity<com.artifactcomparator.dto.StudyEnrollmentDTO> enrollParticipant(
-            @PathVariable Long studyId,
-            @Valid @RequestBody com.artifactcomparator.dto.EnrollParticipantRequest request) {
-        try {
-            com.artifactcomparator.dto.StudyEnrollmentDTO enrollment = studyService.enrollParticipant(
-                    studyId, 
-                    request.getParticipantId()
-            );
-            return ResponseEntity.status(HttpStatus.CREATED).body(enrollment);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(null);
-        }
-    }
-    
-    @GetMapping("/{studyId}/available-participants")
-    public ResponseEntity<List<com.artifactcomparator.dto.UserDTO>> getAvailableParticipants(@PathVariable Long studyId) {
-        try {
-            List<com.artifactcomparator.model.User> participants = studyService.getAvailableParticipants();
-            // Filter out already enrolled participants
-            List<com.artifactcomparator.dto.StudyEnrollmentDTO> enrollments = studyService.getStudyEnrollments(studyId);
-            List<Long> enrolledParticipantIds = enrollments.stream()
-                    .map(com.artifactcomparator.dto.StudyEnrollmentDTO::getParticipantId)
-                    .collect(java.util.stream.Collectors.toList());
-            
-            List<com.artifactcomparator.dto.UserDTO> availableParticipants = participants.stream()
-                    .filter(p -> !enrolledParticipantIds.contains(p.getId()))
-                    .map(com.artifactcomparator.dto.UserDTO::fromEntity)
-                    .collect(java.util.stream.Collectors.toList());
-            
-            return ResponseEntity.ok(availableParticipants);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-    }
-    
-    @DeleteMapping("/{studyId}/enrollments/{enrollmentId}")
-    public ResponseEntity<Void> unenrollParticipant(
-            @PathVariable Long studyId,
-            @PathVariable Long enrollmentId) {
-        try {
-            studyService.unenrollParticipant(studyId, enrollmentId);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+
+    @GetMapping("/active-studies")
+    public ResponseEntity<List<StudyResponseDTO>> getActiveStudiesExcludingArchived() {
+        List<StudyResponseDTO> studies = studyService.getActiveStudiesExcludingArchived();
+        return ResponseEntity.ok(studies);
     }
 }
