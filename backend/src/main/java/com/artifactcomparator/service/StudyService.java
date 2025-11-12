@@ -1,13 +1,9 @@
 package com.artifactcomparator.service;
 
-import com.artifactcomparator.dto.StudyCreateDTO;
-import com.artifactcomparator.dto.StudyResponseDTO;
-import com.artifactcomparator.dto.StudyUpdateDTO;
-import com.artifactcomparator.model.Study;
+import com.artifactcomparator.dto.*;
+import com.artifactcomparator.model.*;
 import com.artifactcomparator.model.Study.StudyStatus;
-import com.artifactcomparator.model.User;
-import com.artifactcomparator.repository.StudyRepository;
-import com.artifactcomparator.repository.UserRepository;
+import com.artifactcomparator.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -26,6 +21,9 @@ public class StudyService {
     
     private final StudyRepository studyRepository;
     private final UserRepository userRepository;
+    private final EvaluationCriterionRepository evaluationCriterionRepository;
+    private final StudyArtifactRepository studyArtifactRepository;
+    private final ArtifactRepository artifactRepository;
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -58,13 +56,54 @@ public class StudyService {
         study.setBlindedMode(studyCreateDTO.getBlindedMode() != null ? studyCreateDTO.getBlindedMode() : false);
         study.setMaxParticipants(studyCreateDTO.getMaxParticipants());
         
-        // Convert evaluation criteria list to comma-separated string
-        if (studyCreateDTO.getEvaluationCriteria() != null && !studyCreateDTO.getEvaluationCriteria().isEmpty()) {
-            study.setEvaluationCriteria(String.join(",", studyCreateDTO.getEvaluationCriteria()));
+        Study savedStudy = studyRepository.save(study);
+        
+        // Save custom evaluation criteria
+        if (studyCreateDTO.getCustomCriteria() != null && !studyCreateDTO.getCustomCriteria().isEmpty()) {
+            saveCustomCriteria(savedStudy, studyCreateDTO.getCustomCriteria());
         }
         
-        Study savedStudy = studyRepository.save(study);
+        // Save study artifacts
+        if (studyCreateDTO.getArtifacts() != null && !studyCreateDTO.getArtifacts().isEmpty()) {
+            saveStudyArtifacts(savedStudy, studyCreateDTO.getArtifacts());
+        }
+        
         return convertToResponseDTO(savedStudy);
+    }
+    
+    private void saveCustomCriteria(Study study, List<EvaluationCriterionDTO> criteriaList) {
+        for (int i = 0; i < criteriaList.size(); i++) {
+            EvaluationCriterionDTO dto = criteriaList.get(i);
+            EvaluationCriterion criterion = new EvaluationCriterion();
+            criterion.setStudy(study);
+            criterion.setName(dto.getName());
+            criterion.setDescription(dto.getDescription());
+            criterion.setDisplayOrder(dto.getDisplayOrder() != null ? dto.getDisplayOrder() : i);
+            
+            try {
+                criterion.setRatingFormat(EvaluationCriterion.RatingFormat.valueOf(dto.getRatingFormat()));
+            } catch (IllegalArgumentException e) {
+                criterion.setRatingFormat(EvaluationCriterion.RatingFormat.FIVE_STAR);
+            }
+            
+            criterion.setRatingOptions(dto.getRatingOptions());
+            evaluationCriterionRepository.save(criterion);
+        }
+    }
+    
+    private void saveStudyArtifacts(Study study, List<StudyArtifactDTO> artifactList) {
+        for (int i = 0; i < artifactList.size(); i++) {
+            StudyArtifactDTO dto = artifactList.get(i);
+            Artifact artifact = artifactRepository.findById(dto.getArtifactId())
+                    .orElseThrow(() -> new IllegalArgumentException("Artifact not found: " + dto.getArtifactId()));
+            
+            StudyArtifact studyArtifact = new StudyArtifact();
+            studyArtifact.setStudy(study);
+            studyArtifact.setArtifact(artifact);
+            studyArtifact.setDisplayLabel(dto.getDisplayLabel());
+            studyArtifact.setDisplayOrder(dto.getDisplayOrder() != null ? dto.getDisplayOrder() : i);
+            studyArtifactRepository.save(studyArtifact);
+        }
     }
     
     @Transactional
@@ -92,11 +131,6 @@ public class StudyService {
         study.setBlindedMode(studyUpdateDTO.getBlindedMode());
         study.setMaxParticipants(studyUpdateDTO.getMaxParticipants());
         
-        // Convert evaluation criteria list to comma-separated string
-        if (studyUpdateDTO.getEvaluationCriteria() != null) {
-            study.setEvaluationCriteria(String.join(",", studyUpdateDTO.getEvaluationCriteria()));
-        }
-        
         // Update status if provided
         if (studyUpdateDTO.getStatus() != null) {
             try {
@@ -108,6 +142,21 @@ public class StudyService {
         }
         
         Study updatedStudy = studyRepository.save(study);
+        
+        // Update custom evaluation criteria
+        if (studyUpdateDTO.getCustomCriteria() != null) {
+            // Delete existing criteria and add new ones
+            evaluationCriterionRepository.deleteByStudy(study);
+            saveCustomCriteria(updatedStudy, studyUpdateDTO.getCustomCriteria());
+        }
+        
+        // Update study artifacts
+        if (studyUpdateDTO.getArtifacts() != null) {
+            // Delete existing artifacts and add new ones
+            studyArtifactRepository.deleteByStudy(study);
+            saveStudyArtifacts(updatedStudy, studyUpdateDTO.getArtifacts());
+        }
+        
         return convertToResponseDTO(updatedStudy);
     }
     
@@ -211,9 +260,40 @@ public class StudyService {
         dto.setBlindedMode(study.getBlindedMode());
         dto.setMaxParticipants(study.getMaxParticipants());
         
-        // Convert comma-separated string to list
-        if (study.getEvaluationCriteria() != null && !study.getEvaluationCriteria().isEmpty()) {
-            dto.setEvaluationCriteria(Arrays.asList(study.getEvaluationCriteria().split(",")));
+        // Fetch and include custom evaluation criteria
+        List<EvaluationCriterion> customCriteria = evaluationCriterionRepository.findByStudyOrderByDisplayOrderAsc(study);
+        if (!customCriteria.isEmpty()) {
+            List<EvaluationCriterionDTO> criteriaList = customCriteria.stream()
+                    .map(criterion -> {
+                        EvaluationCriterionDTO criterionDTO = new EvaluationCriterionDTO();
+                        criterionDTO.setId(criterion.getId());
+                        criterionDTO.setName(criterion.getName());
+                        criterionDTO.setDescription(criterion.getDescription());
+                        criterionDTO.setRatingFormat(criterion.getRatingFormat().name());
+                        criterionDTO.setRatingOptions(criterion.getRatingOptions());
+                        criterionDTO.setDisplayOrder(criterion.getDisplayOrder());
+                        return criterionDTO;
+                    })
+                    .collect(Collectors.toList());
+            dto.setCustomCriteria(criteriaList);
+        }
+        
+        // Fetch and include study artifacts
+        List<StudyArtifact> studyArtifacts = studyArtifactRepository.findByStudyOrderByDisplayOrderAsc(study);
+        if (!studyArtifacts.isEmpty()) {
+            List<StudyArtifactDTO> artifactList = studyArtifacts.stream()
+                    .map(studyArtifact -> {
+                        StudyArtifactDTO artifactDTO = new StudyArtifactDTO();
+                        artifactDTO.setArtifactId(studyArtifact.getArtifact().getId());
+                        artifactDTO.setOriginalFilename(studyArtifact.getArtifact().getOriginalFilename());
+                        artifactDTO.setContentType(studyArtifact.getArtifact().getContentType());
+                        artifactDTO.setSizeBytes(studyArtifact.getArtifact().getSizeBytes());
+                        artifactDTO.setDisplayLabel(studyArtifact.getDisplayLabel());
+                        artifactDTO.setDisplayOrder(studyArtifact.getDisplayOrder());
+                        return artifactDTO;
+                    })
+                    .collect(Collectors.toList());
+            dto.setArtifacts(artifactList);
         }
         
         // Calculate days remaining
