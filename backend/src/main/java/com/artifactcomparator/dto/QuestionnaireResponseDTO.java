@@ -25,4 +25,14 @@ public class QuestionnaireResponseDTO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<QuestionResponseDTO> questions;
+    
+    // UC4-2: Scoring Configuration
+    private Double passingThreshold;
+    private Integer timeLimitMinutes;
+    private Integer totalPoints;
+    private Boolean showCorrectAnswers;
+    private Boolean randomizeQuestions;
+    private Boolean randomizeOptions;
+    private Boolean allowReview;
+    private Questionnaire.GradingMethod gradingMethod;
 }

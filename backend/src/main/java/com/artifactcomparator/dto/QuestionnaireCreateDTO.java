@@ -2,10 +2,7 @@ package com.artifactcomparator.dto;
 
 import com.artifactcomparator.model.Questionnaire;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -29,4 +26,22 @@ public class QuestionnaireCreateDTO {
     @NotEmpty(message = "At least one question is required")
     @Valid
     private List<QuestionCreateDTO> questions;
+    
+    // UC4-2: Scoring Configuration
+    @Min(value = 0, message = "Passing threshold must be at least 0")
+    @Max(value = 100, message = "Passing threshold cannot exceed 100")
+    private Double passingThreshold;
+    
+    @Min(value = 1, message = "Time limit must be at least 1 minute")
+    private Integer timeLimitMinutes;
+    
+    private Boolean showCorrectAnswers = true;
+    
+    private Boolean randomizeQuestions = false;
+    
+    private Boolean randomizeOptions = false;
+    
+    private Boolean allowReview = true;
+    
+    private Questionnaire.GradingMethod gradingMethod = Questionnaire.GradingMethod.AUTOMATIC;
 }
