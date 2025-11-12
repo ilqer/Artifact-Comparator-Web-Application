@@ -3,32 +3,44 @@ import axios from 'axios';
 
 const client = axios.create({
   baseURL: process.env.REACT_APP_API_BASE || 'http://localhost:8080/api',
-  withCredentials: false,
+  withCredentials: false, // set true if you rely on cookies/CSRF instead of JWT
 });
 
-// attach JWT if you already intercept in one place, remove this if redundant
+// Attach JWT (adjust if you store token elsewhere or already add via a global interceptor)
 client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token'); // adjust if you store elsewhere
+  const token = localStorage.getItem('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+/**
+ * Optional helper: parse filename from Content-Disposition header (RFC 5987)
+ * You can import this in your component if you prefer to centralize it.
+ */
+export const getFilenameFromResponse = (res, fallback) => {
+  const cd = res?.headers?.['content-disposition'] || res?.headers?.['Content-Disposition'];
+  if (!cd) return fallback;
+  const m = cd.match(/filename\*=UTF-8''([^;]+)|filename="?([^"]+)"?/i);
+  const raw = m?.[1] || m?.[2];
+  if (!raw) return fallback;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+};
 
 export const artifactService = {
   /**
    * Upload multiple artifacts with optional study association
    * @param {FileList|File[]} files - Files to upload
-   * @param {number} studyId - Optional study ID to link artifacts to
+   * @param {number|string|null} studyId - Optional study ID to link artifacts to
    * @returns {Promise} Response containing uploaded artifacts (with duplicate flags)
    */
   upload(files, studyId = null) {
     const form = new FormData();
     Array.from(files).forEach((f) => form.append('files', f));
-    
-    // Add studyId if provided
-    if (studyId) {
-      form.append('studyId', studyId);
-    }
-    
+    if (studyId) form.append('studyId', studyId);
     return client.post('/artifacts', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
@@ -43,7 +55,7 @@ export const artifactService = {
   },
 
   /**
-   * Get artifact by ID (if you need this later)
+   * Get artifact by ID
    * @param {string} artifactId - UUID of the artifact
    * @returns {Promise}
    */
@@ -52,9 +64,9 @@ export const artifactService = {
   },
 
   /**
-   * Download artifact file (if you need this later)
+   * Download artifact file (returns axios response with blob in data)
    * @param {string} artifactId - UUID of the artifact
-   * @returns {Promise}
+   * @returns {Promise<AxiosResponse<Blob>>}
    */
   download(artifactId) {
     return client.get(`/artifacts/${artifactId}/download`, {
@@ -63,7 +75,7 @@ export const artifactService = {
   },
 
   /**
-   * Delete artifact (if you need this later)
+   * Delete artifact
    * @param {string} artifactId - UUID of the artifact
    * @returns {Promise}
    */
@@ -71,3 +83,6 @@ export const artifactService = {
     return client.delete(`/artifacts/${artifactId}`);
   },
 };
+
+// Allow both named and default imports
+export default artifactService;
