@@ -24,4 +24,10 @@ public class StudyEnrollmentDTO {
     private String studyStatus;
     private Integer progress;
     private Long daysRemaining;
+    
+    // Participant information (for researcher view)
+    private Long participantId;
+    private String participantName;
+    private String participantEmail;
+    private String participantUsername;
 }
