@@ -1,7 +1,8 @@
 // MonitorStudies.jsx
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { studyService } from '../../services/api';
 
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
@@ -56,87 +57,22 @@ import TodayIcon from '@mui/icons-material/Today';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import PeopleIcon from '@mui/icons-material/People';
 import PercentIcon from '@mui/icons-material/Percent';
-
-// ---------- demo data (no real names) ----------
-const DEMO_STUDIES = [
-  {
-    id: 'st_101',
-    title: 'Code Quality Comparison Study',
-    owner: { id: 'u_john', name: 'John Doe' },
-    status: 'Active',
-    participants: { assigned: 24, active: 18 },
-    startDate: '2025-10-20',
-    deadline: '2025-11-15',
-    completionPct: 65,
-    lastUpdate: '2025-11-05T13:10:00Z',
-  },
-  {
-    id: 'st_102',
-    title: 'AI vs Human Documentation',
-    owner: { id: 'u_jane', name: 'Jane Smith' },
-    status: 'Draft',
-    participants: { assigned: 0, active: 0 },
-    startDate: '2025-11-20',
-    deadline: '2025-12-20',
-    completionPct: 0,
-    lastUpdate: '2025-11-02T09:00:00Z',
-  },
-  {
-    id: 'st_103',
-    title: 'Test Case Evaluation',
-    owner: { id: 'u_bob', name: 'Bob Johnson' },
-    status: 'Active',
-    participants: { assigned: 30, active: 27 },
-    startDate: '2025-10-10',
-    deadline: '2025-11-25',
-    completionPct: 72,
-    lastUpdate: '2025-11-06T18:40:00Z',
-  },
-  {
-    id: 'st_104',
-    title: 'UI Consistency Review',
-    owner: { id: 'u_alice', name: 'Alice Williams' },
-    status: 'Archived',
-    participants: { assigned: 20, active: 20 },
-    startDate: '2025-09-05',
-    deadline: '2025-10-01',
-    completionPct: 100,
-    lastUpdate: '2025-10-02T08:20:00Z',
-  },
-  {
-    id: 'st_105',
-    title: 'API Design Comparison',
-    owner: { id: 'u_david', name: 'David Lee' },
-    status: 'Active',
-    participants: { assigned: 10, active: 9 },
-    startDate: '2025-10-28',
-    deadline: '2025-11-30',
-    completionPct: 40,
-    lastUpdate: '2025-11-06T10:12:00Z',
-  },
-  {
-    id: 'st_106',
-    title: 'Database Schema Review',
-    owner: { id: 'u_emma', name: 'Emma Wilson' },
-    status: 'Active',
-    participants: { assigned: 12, active: 11 },
-    startDate: '2025-11-01',
-    deadline: '2025-12-05',
-    completionPct: 55,
-    lastUpdate: '2025-11-07T15:10:00Z',
-  },
-];
+import CircularProgress from '@mui/material/CircularProgress';
 
 const statusColor = (status) => {
-  switch (status) {
-    case 'Active': return 'success';
-    case 'Draft': return 'default';
-    case 'Archived': return 'warning';
+  switch (status?.toUpperCase()) {
+    case 'ACTIVE': return 'success';
+    case 'DRAFT': return 'default';
+    case 'ARCHIVED': return 'warning';
+    case 'PAUSED': return 'info';
+    case 'COMPLETED': return 'primary';
+    case 'CANCELLED': return 'error';
     default: return 'default';
   }
 };
 
 function formatDate(d) {
+  if (!d) return 'N/A';
   return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
@@ -144,7 +80,61 @@ export default function MonitorStudies({ embedded = false }) {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [studies] = useState(DEMO_STUDIES);
+  const [studies, setStudies] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    loadStudies();
+  }, []);
+
+  const loadStudies = async () => {
+    try {
+      setLoading(true);
+      const response = await studyService.getAllStudies();
+      // Transform the data to match the expected format
+      const transformedStudies = response.data.map(study => ({
+        id: study.id,
+        title: study.title,
+        owner: { 
+          id: study.researcherId, 
+          name: study.researcherName 
+        },
+        status: study.status,
+        participants: { 
+          assigned: study.maxParticipants || 0, 
+          active: 0 // TODO: Get from actual participant data when available
+        },
+        startDate: study.startDate,
+        deadline: study.endDate,
+        completionPct: calculateCompletion(study),
+        lastUpdate: study.updatedAt,
+      }));
+      setStudies(transformedStudies);
+    } catch (err) {
+      console.error('Error loading studies:', err);
+      setError('Failed to load studies');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const calculateCompletion = (study) => {
+    // Calculate completion percentage based on dates
+    if (!study.startDate) return 0;
+    if (!study.endDate) return 50; // No deadline, assume ongoing
+    
+    const start = new Date(study.startDate);
+    const end = new Date(study.endDate);
+    const now = new Date();
+    
+    if (now < start) return 0;
+    if (now > end) return 100;
+    
+    const total = end - start;
+    const elapsed = now - start;
+    return Math.round((elapsed / total) * 100);
+  };
 
   // filters
   const [q, setQ] = useState('');
@@ -168,7 +158,7 @@ export default function MonitorStudies({ embedded = false }) {
         !q ||
         s.title.toLowerCase().includes(q.toLowerCase()) ||
         s.owner.name.toLowerCase().includes(q.toLowerCase());
-      const matchesStatus = status === 'all' || s.status === status;
+      const matchesStatus = status === 'all' || s.status?.toUpperCase() === status.toUpperCase();
       const startOk = !from || s.startDate >= from;
       const endOk = !to || s.deadline <= to;
       return matchesQ && matchesStatus && startOk && endOk;
@@ -216,7 +206,7 @@ export default function MonitorStudies({ embedded = false }) {
 
   // actions (demo)
   const onOpen = (study) => {
-    setSnack({ open: true, message: `Demo: Would navigate to /admin/studies/${study.id}`, severity: 'info' });
+    navigate(`/admin/studies/${study.id}`);
   };
   const onArchive = (study) => setConfirm({ open: true, action: 'archive', study });
   const onDelete = (study) => setConfirm({ open: true, action: 'delete', study });
@@ -237,8 +227,24 @@ export default function MonitorStudies({ embedded = false }) {
     setOrderBy(property);
   };
 
+  if (loading) {
+    return (
+      <AppTheme>
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+          <CircularProgress />
+        </Box>
+      </AppTheme>
+    );
+  }
+
   const content = (
     <Container maxWidth="xl">
+            {error && (
+              <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+                {error}
+              </Alert>
+            )}
+
             {/* Header */}
             <Box sx={{ mb: 4 }}>
               <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
@@ -471,7 +477,7 @@ export default function MonitorStudies({ embedded = false }) {
                           </TableCell>
                           <TableCell align="right">
                             <Stack direction="row" spacing={1} justifyContent="flex-end">
-                              <Tooltip title="Open details (demo)">
+                              <Tooltip title="View study details">
                                 <IconButton size="small" onClick={() => onOpen(s)}>
                                   <OpenInNewIcon fontSize="small" />
                                 </IconButton>

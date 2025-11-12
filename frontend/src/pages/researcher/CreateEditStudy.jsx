@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { studyService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
+import CustomCriteriaBuilder from '../../components/CustomCriteriaBuilder';
+import ArtifactSelector from '../../components/ArtifactSelector';
 import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -27,6 +29,7 @@ import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
 
 const CreateEditStudy = () => {
   const { studyId } = useParams();
@@ -46,12 +49,12 @@ const CreateEditStudy = () => {
     startDate: '',
     endDate: '',
     comparisonType: '',
-    evaluationCriteria: [],
     blindedMode: false,
     maxParticipants: '',
+    customCriteria: [],
+    artifacts: [],
   });
 
-  const criteriaOptions = ['readability', 'correctness', 'completeness', 'maintainability', 'efficiency'];
   const comparisonTypes = ['side-by-side', '3-way', 'sequential', 'semantic'];
 
   useEffect(() => {
@@ -73,9 +76,10 @@ const CreateEditStudy = () => {
         startDate: study.startDate || '',
         endDate: study.endDate || '',
         comparisonType: study.comparisonType || '',
-        evaluationCriteria: study.evaluationCriteria || [],
         blindedMode: study.blindedMode || false,
         maxParticipants: study.maxParticipants || '',
+        customCriteria: study.customCriteria || [],
+        artifacts: study.artifacts || [],
       });
     } catch (err) {
       setError('Failed to load study. ' + (err.response?.data?.message || err.message));
@@ -139,15 +143,6 @@ const CreateEditStudy = () => {
     }
   };
 
-  const handleCriteriaToggle = (criterion) => {
-    setFormData(prev => ({
-      ...prev,
-      evaluationCriteria: prev.evaluationCriteria.includes(criterion)
-        ? prev.evaluationCriteria.filter(c => c !== criterion)
-        : [...prev.evaluationCriteria, criterion]
-    }));
-  };
-
   const handleSave = async () => {
     setError('');
     setSuccess('');
@@ -168,9 +163,10 @@ const CreateEditStudy = () => {
         startDate: formData.startDate,
         endDate: formData.endDate || null,
         comparisonType: formData.comparisonType || null,
-        evaluationCriteria: formData.evaluationCriteria,
         blindedMode: formData.blindedMode,
         maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
+        customCriteria: formData.customCriteria.filter(c => c.name.trim()), // Only include criteria with names
+        artifacts: formData.artifacts,
       };
 
       if (isEdit) {
@@ -313,24 +309,6 @@ const CreateEditStudy = () => {
                     </Select>
                   </FormControl>
 
-                  <Box>
-                    <Typography variant="subtitle1" gutterBottom>
-                      Evaluation Criteria
-                    </Typography>
-                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                      {criteriaOptions.map(criterion => (
-                        <Chip
-                          key={criterion}
-                          label={criterion.charAt(0).toUpperCase() + criterion.slice(1)}
-                          onClick={() => !loading && handleCriteriaToggle(criterion)}
-                          color={formData.evaluationCriteria.includes(criterion) ? 'primary' : 'default'}
-                          variant={formData.evaluationCriteria.includes(criterion) ? 'filled' : 'outlined'}
-                          disabled={loading}
-                        />
-                      ))}
-                    </Box>
-                  </Box>
-
                   <FormControlLabel
                     control={
                       <Switch
@@ -352,6 +330,22 @@ const CreateEditStudy = () => {
                     fullWidth
                     error={!!formErrors.maxParticipants}
                     helperText={formErrors.maxParticipants}
+                    disabled={loading}
+                  />
+
+                  <Divider sx={{ my: 2 }} />
+
+                  <ArtifactSelector
+                    selectedArtifacts={formData.artifacts}
+                    onChange={(artifacts) => setFormData(prev => ({ ...prev, artifacts }))}
+                    disabled={loading}
+                  />
+
+                  <Divider sx={{ my: 2 }} />
+
+                  <CustomCriteriaBuilder
+                    criteria={formData.customCriteria}
+                    onChange={(criteria) => setFormData(prev => ({ ...prev, customCriteria: criteria }))}
                     disabled={loading}
                   />
 

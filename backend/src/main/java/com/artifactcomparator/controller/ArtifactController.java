@@ -1,17 +1,23 @@
 package com.artifactcomparator.controller;
 
 import com.artifactcomparator.dto.ArtifactResponseDTO;
+import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.repository.StudyRepository;
 import com.artifactcomparator.security.CustomUserDetailsService;
 import com.artifactcomparator.service.ArtifactService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 @RestController
@@ -38,7 +44,7 @@ public class ArtifactController {
                     .orElseThrow(() -> new IllegalArgumentException("Study not found"));
         }
 
-        User user = principal.getUser(); // ✅ now your actual User entity
+        User user = principal.getUser();
         var saved = artifactService.upload(user, files, study);
         return ResponseEntity.ok(saved);
     }
@@ -49,5 +55,42 @@ public class ArtifactController {
     ) {
         User user = principal.getUser();
         return ResponseEntity.ok(artifactService.listMine(user));
+    }
+
+    // UC2-3: Download artifact
+    @GetMapping("/{id}/download")
+    public ResponseEntity<Resource> download(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+
+        // Get artifact and file resource
+        var result = artifactService.download(id, user);
+        Artifact artifact = result.getArtifact();
+        Resource resource = result.getResource();
+
+        // Encode filename properly for safe download
+        String encodedFilename = URLEncoder.encode(
+                artifact.getOriginalFilename(), StandardCharsets.UTF_8
+        ).replaceAll("\\+", "%20");
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(artifact.getContentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename*=UTF-8''" + encodedFilename)
+                .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Disposition")
+                .body(resource);
+    }
+
+    // UC2-7: Delete artifact (only owner can delete)
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        artifactService.deleteById(id, user); // now matches ArtifactService signature
+        return ResponseEntity.noContent().build();
     }
 }

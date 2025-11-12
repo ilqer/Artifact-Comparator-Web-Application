@@ -31,9 +31,12 @@ public class StudyUpdateDTO {
     
     private String comparisonType;
     
-    private List<String> evaluationCriteria;
-    
     private Boolean blindedMode;
     
     private Integer maxParticipants;
+    
+    // UC3-2: Custom evaluation criteria and artifacts
+    private List<EvaluationCriterionDTO> customCriteria;
+    
+    private List<StudyArtifactDTO> artifacts;
 }

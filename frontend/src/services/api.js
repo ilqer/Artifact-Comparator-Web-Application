@@ -80,4 +80,20 @@ export const studyService = {
   publishStudy: (studyId) => api.post(`/api/studies/${studyId}/publish`),
 };
 
+export const artifactService = {
+  uploadArtifacts: (files, studyId = null) => {
+    const formData = new FormData();
+    files.forEach(file => formData.append('files', file));
+    if (studyId) {
+      formData.append('studyId', studyId);
+    }
+    return api.post('/api/artifacts', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
+  getMyArtifacts: () => api.get('/api/artifacts/mine'),
+};
+
 export default api;

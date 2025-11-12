@@ -57,6 +57,11 @@ const ResearcherOverview = ({ user }) => {
     }
   };
 
+  // NEW: remove an artifact locally after a successful delete from ArtifactList
+  const handleArtifactDeleted = (id) => {
+    setArtifacts((list) => list.filter((a) => a.id !== id));
+  };
+
   const activeStudies = studies.filter(study => study.status === 'ACTIVE' && study.isActive);
   const draftStudies = studies.filter(study => study.status === 'DRAFT');
 
@@ -184,6 +189,15 @@ const ResearcherOverview = ({ user }) => {
                 >
                   AI Artifact Generator
                 </Button>
+                <Button
+                  variant="outlined"
+                  size="large"
+                  startIcon={<AssessmentIcon />}
+                  onClick={() => navigate('/researcher/questionnaires')}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+                >
+                  Manage Questionnaires
+                </Button>
               </Stack>
             </CardContent>
           </Card>
@@ -308,7 +322,10 @@ const ResearcherOverview = ({ user }) => {
                 <CircularProgress />
               </Box>
             ) : (
-              <ArtifactList artifacts={artifacts} />
+              <ArtifactList
+                artifacts={artifacts}
+                onDeleted={handleArtifactDeleted}  // <-- pass deletion callback
+              />
             )}
           </Box>
         </>

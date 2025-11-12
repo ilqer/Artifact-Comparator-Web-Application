@@ -1,0 +1,403 @@
+package com.artifactcomparator.service;
+
+import com.artifactcomparator.dto.*;
+import com.artifactcomparator.model.*;
+import com.artifactcomparator.repository.*;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class QuestionnaireService {
+    
+    private final QuestionnaireRepository questionnaireRepository;
+    private final QuestionRepository questionRepository;
+    private final QuestionOptionRepository questionOptionRepository;
+    private final QuestionVersionRepository questionVersionRepository;
+    private final UserRepository userRepository;
+    private final ObjectMapper objectMapper;
+    
+    @Transactional
+    public QuestionnaireResponseDTO createQuestionnaire(QuestionnaireCreateDTO dto) {
+        User researcher = getCurrentUser();
+        
+        if (!researcher.getRole().equals(User.Role.RESEARCHER)) {
+            throw new IllegalStateException("Only researchers can create questionnaires");
+        }
+        
+        Questionnaire questionnaire = Questionnaire.builder()
+                .title(dto.getTitle())
+                .description(dto.getDescription())
+                .type(dto.getType())
+                .researcher(researcher)
+                .version(1)
+                .isActive(true)
+                .build();
+        
+        // Add questions
+        for (int i = 0; i < dto.getQuestions().size(); i++) {
+            QuestionCreateDTO questionDTO = dto.getQuestions().get(i);
+            Question question = createQuestionFromDTO(questionDTO, questionnaire, i);
+            questionnaire.addQuestion(question);
+        }
+        
+        Questionnaire saved = questionnaireRepository.save(questionnaire);
+        
+        // Create initial version history for all questions
+        saved.getQuestions().forEach(this::createQuestionVersion);
+        
+        return convertToResponseDTO(saved);
+    }
+    
+    @Transactional
+    public QuestionnaireResponseDTO updateQuestionnaire(Long questionnaireId, QuestionnaireUpdateDTO dto) {
+        Questionnaire questionnaire = questionnaireRepository.findById(questionnaireId)
+                .orElseThrow(() -> new IllegalArgumentException("Questionnaire not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        if (!questionnaire.getResearcher().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only update your own questionnaires");
+        }
+        
+        // Update basic info
+        questionnaire.setTitle(dto.getTitle());
+        questionnaire.setDescription(dto.getDescription());
+        questionnaire.setType(dto.getType());
+        
+        // Handle questions update
+        if (dto.getQuestions() != null) {
+            // Remove old questions
+            questionnaire.getQuestions().clear();
+            
+            // Add new/updated questions
+            for (int i = 0; i < dto.getQuestions().size(); i++) {
+                QuestionCreateDTO questionDTO = dto.getQuestions().get(i);
+                Question question = createQuestionFromDTO(questionDTO, questionnaire, i);
+                questionnaire.addQuestion(question);
+            }
+            
+            // Increment version
+            questionnaire.setVersion(questionnaire.getVersion() + 1);
+        }
+        
+        Questionnaire updated = questionnaireRepository.save(questionnaire);
+        
+        // Create version history for updated questions
+        updated.getQuestions().forEach(this::createQuestionVersion);
+        
+        return convertToResponseDTO(updated);
+    }
+    
+    @Transactional
+    public QuestionnaireResponseDTO importQuestionnaire(QuestionnaireImportDTO importDTO) {
+        User researcher = getCurrentUser();
+        
+        if (!researcher.getRole().equals(User.Role.RESEARCHER)) {
+            throw new IllegalStateException("Only researchers can import questionnaires");
+        }
+        
+        // Validate the import data
+        validateImportData(importDTO);
+        
+        Questionnaire questionnaire = Questionnaire.builder()
+                .title(importDTO.getTitle())
+                .description(importDTO.getDescription())
+                .type(importDTO.getType())
+                .researcher(researcher)
+                .version(1)
+                .isActive(true)
+                .build();
+        
+        // Import questions
+        for (int i = 0; i < importDTO.getQuestions().size(); i++) {
+            QuestionImportDTO questionDTO = importDTO.getQuestions().get(i);
+            Question question = createQuestionFromImportDTO(questionDTO, questionnaire, i);
+            questionnaire.addQuestion(question);
+        }
+        
+        Questionnaire saved = questionnaireRepository.save(questionnaire);
+        
+        // Create version history
+        saved.getQuestions().forEach(this::createQuestionVersion);
+        
+        return convertToResponseDTO(saved);
+    }
+    
+    @Transactional(readOnly = true)
+    public QuestionnaireResponseDTO getQuestionnaireById(Long id) {
+        Questionnaire questionnaire = questionnaireRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Questionnaire not found"));
+        
+        return convertToResponseDTO(questionnaire);
+    }
+    
+    @Transactional(readOnly = true)
+    public List<QuestionnaireListDTO> getMyQuestionnaires() {
+        User researcher = getCurrentUser();
+        return questionnaireRepository.findByResearcherIdOrderByCreatedAtDesc(researcher.getId())
+                .stream()
+                .map(this::convertToListDTO)
+                .collect(Collectors.toList());
+    }
+    
+    @Transactional(readOnly = true)
+    public List<QuestionnaireListDTO> getActiveQuestionnaires() {
+        User researcher = getCurrentUser();
+        return questionnaireRepository.findByResearcherIdAndIsActiveTrueOrderByCreatedAtDesc(researcher.getId())
+                .stream()
+                .map(this::convertToListDTO)
+                .collect(Collectors.toList());
+    }
+    
+    @Transactional
+    public void deleteQuestionnaire(Long id) {
+        Questionnaire questionnaire = questionnaireRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Questionnaire not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        if (!questionnaire.getResearcher().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only delete your own questionnaires");
+        }
+        
+        questionnaireRepository.delete(questionnaire);
+    }
+    
+    @Transactional
+    public QuestionnaireResponseDTO deactivateQuestionnaire(Long id) {
+        Questionnaire questionnaire = questionnaireRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Questionnaire not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        if (!questionnaire.getResearcher().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only deactivate your own questionnaires");
+        }
+        
+        questionnaire.setIsActive(false);
+        Questionnaire updated = questionnaireRepository.save(questionnaire);
+        
+        return convertToResponseDTO(updated);
+    }
+    
+    @Transactional
+    public QuestionnaireResponseDTO activateQuestionnaire(Long id) {
+        Questionnaire questionnaire = questionnaireRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Questionnaire not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        if (!questionnaire.getResearcher().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only activate your own questionnaires");
+        }
+        
+        questionnaire.setIsActive(true);
+        Questionnaire updated = questionnaireRepository.save(questionnaire);
+        
+        return convertToResponseDTO(updated);
+    }
+    
+    // Helper methods
+    
+    private Question createQuestionFromDTO(QuestionCreateDTO dto, Questionnaire questionnaire, int order) {
+        Question question = Question.builder()
+                .questionText(dto.getQuestionText())
+                .type(dto.getType())
+                .correctAnswer(dto.getCorrectAnswer())
+                .displayOrder(dto.getDisplayOrder() != null ? dto.getDisplayOrder() : order)
+                .points(dto.getPoints() != null ? dto.getPoints() : 1)
+                .version(1)
+                .isActive(true)
+                .build();
+        
+        // Add options for MCQ and True/False
+        if (dto.getOptions() != null && !dto.getOptions().isEmpty()) {
+            for (int i = 0; i < dto.getOptions().size(); i++) {
+                QuestionOptionDTO optionDTO = dto.getOptions().get(i);
+                QuestionOption option = QuestionOption.builder()
+                        .optionText(optionDTO.getOptionText())
+                        .isCorrect(optionDTO.getIsCorrect() != null ? optionDTO.getIsCorrect() : false)
+                        .displayOrder(optionDTO.getDisplayOrder() != null ? optionDTO.getDisplayOrder() : i)
+                        .build();
+                question.addOption(option);
+            }
+        }
+        
+        return question;
+    }
+    
+    private Question createQuestionFromImportDTO(QuestionImportDTO dto, Questionnaire questionnaire, int order) {
+        Question question = Question.builder()
+                .questionText(dto.getQuestionText())
+                .type(dto.getType())
+                .correctAnswer(dto.getCorrectAnswer())
+                .displayOrder(dto.getDisplayOrder() != null ? dto.getDisplayOrder() : order)
+                .points(dto.getPoints() != null ? dto.getPoints() : 1)
+                .version(1)
+                .isActive(true)
+                .build();
+        
+        // Add options
+        if (dto.getOptions() != null && !dto.getOptions().isEmpty()) {
+            for (int i = 0; i < dto.getOptions().size(); i++) {
+                QuestionOptionImportDTO optionDTO = dto.getOptions().get(i);
+                QuestionOption option = QuestionOption.builder()
+                        .optionText(optionDTO.getOptionText())
+                        .isCorrect(optionDTO.getIsCorrect() != null ? optionDTO.getIsCorrect() : false)
+                        .displayOrder(optionDTO.getDisplayOrder() != null ? optionDTO.getDisplayOrder() : i)
+                        .build();
+                question.addOption(option);
+            }
+        }
+        
+        return question;
+    }
+    
+    private void createQuestionVersion(Question question) {
+        String optionsJson = null;
+        if (!question.getOptions().isEmpty()) {
+            try {
+                optionsJson = objectMapper.writeValueAsString(
+                        question.getOptions().stream()
+                                .map(opt -> new QuestionOptionDTO(
+                                        opt.getId(),
+                                        opt.getOptionText(),
+                                        opt.getIsCorrect(),
+                                        opt.getDisplayOrder()
+                                ))
+                                .collect(Collectors.toList())
+                );
+            } catch (JsonProcessingException e) {
+                throw new RuntimeException("Failed to serialize options", e);
+            }
+        }
+        
+        QuestionVersion version = QuestionVersion.builder()
+                .questionId(question.getId())
+                .version(question.getVersion())
+                .questionText(question.getQuestionText())
+                .type(question.getType())
+                .correctAnswer(question.getCorrectAnswer())
+                .optionsJson(optionsJson)
+                .points(question.getPoints())
+                .createdBy(getCurrentUser().getId())
+                .build();
+        
+        questionVersionRepository.save(version);
+    }
+    
+    private void validateImportData(QuestionnaireImportDTO importDTO) {
+        // Validate each question
+        for (QuestionImportDTO question : importDTO.getQuestions()) {
+            // Validate MCQ has options
+            if (question.getType() == Question.QuestionType.MULTIPLE_CHOICE) {
+                if (question.getOptions() == null || question.getOptions().isEmpty()) {
+                    throw new IllegalArgumentException("Multiple choice questions must have options");
+                }
+                
+                long correctCount = question.getOptions().stream()
+                        .filter(opt -> opt.getIsCorrect() != null && opt.getIsCorrect())
+                        .count();
+                
+                if (correctCount == 0) {
+                    throw new IllegalArgumentException("Multiple choice questions must have at least one correct option");
+                }
+            }
+            
+            // Validate True/False has exactly 2 options
+            if (question.getType() == Question.QuestionType.TRUE_FALSE) {
+                if (question.getOptions() == null || question.getOptions().size() != 2) {
+                    throw new IllegalArgumentException("True/False questions must have exactly 2 options");
+                }
+            }
+            
+            // Validate Short Answer has correct answer
+            if (question.getType() == Question.QuestionType.SHORT_ANSWER) {
+                if (question.getCorrectAnswer() == null || question.getCorrectAnswer().trim().isEmpty()) {
+                    throw new IllegalArgumentException("Short answer questions must have a correct answer");
+                }
+            }
+        }
+    }
+    
+    private QuestionnaireResponseDTO convertToResponseDTO(Questionnaire questionnaire) {
+        QuestionnaireResponseDTO dto = new QuestionnaireResponseDTO();
+        dto.setId(questionnaire.getId());
+        dto.setTitle(questionnaire.getTitle());
+        dto.setDescription(questionnaire.getDescription());
+        dto.setType(questionnaire.getType());
+        dto.setVersion(questionnaire.getVersion());
+        dto.setIsActive(questionnaire.getIsActive());
+        dto.setResearcherId(questionnaire.getResearcher().getId());
+        dto.setResearcherName(questionnaire.getResearcher().getFullName());
+        dto.setQuestionCount(questionnaire.getQuestions().size());
+        dto.setCreatedAt(questionnaire.getCreatedAt());
+        dto.setUpdatedAt(questionnaire.getUpdatedAt());
+        
+        // Convert questions
+        List<QuestionResponseDTO> questions = questionnaire.getQuestions().stream()
+                .map(this::convertQuestionToDTO)
+                .collect(Collectors.toList());
+        dto.setQuestions(questions);
+        
+        return dto;
+    }
+    
+    private QuestionnaireListDTO convertToListDTO(Questionnaire questionnaire) {
+        QuestionnaireListDTO dto = new QuestionnaireListDTO();
+        dto.setId(questionnaire.getId());
+        dto.setTitle(questionnaire.getTitle());
+        dto.setDescription(questionnaire.getDescription());
+        dto.setType(questionnaire.getType());
+        dto.setVersion(questionnaire.getVersion());
+        dto.setIsActive(questionnaire.getIsActive());
+        dto.setQuestionCount(questionnaire.getQuestions().size());
+        dto.setCreatedAt(questionnaire.getCreatedAt());
+        dto.setUpdatedAt(questionnaire.getUpdatedAt());
+        
+        return dto;
+    }
+    
+    private QuestionResponseDTO convertQuestionToDTO(Question question) {
+        QuestionResponseDTO dto = new QuestionResponseDTO();
+        dto.setId(question.getId());
+        dto.setQuestionText(question.getQuestionText());
+        dto.setType(question.getType());
+        dto.setCorrectAnswer(question.getCorrectAnswer());
+        dto.setDisplayOrder(question.getDisplayOrder());
+        dto.setPoints(question.getPoints());
+        dto.setVersion(question.getVersion());
+        dto.setIsActive(question.getIsActive());
+        dto.setCreatedAt(question.getCreatedAt());
+        dto.setUpdatedAt(question.getUpdatedAt());
+        
+        // Convert options
+        List<QuestionOptionDTO> options = question.getOptions().stream()
+                .map(opt -> new QuestionOptionDTO(
+                        opt.getId(),
+                        opt.getOptionText(),
+                        opt.getIsCorrect(),
+                        opt.getDisplayOrder()
+                ))
+                .collect(Collectors.toList());
+        dto.setOptions(options);
+        
+        return dto;
+    }
+    
+    private User getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new IllegalStateException("Current user not found"));
+    }
+}

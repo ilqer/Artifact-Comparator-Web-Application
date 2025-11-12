@@ -59,9 +59,6 @@ public class Study {
     @Column(name = "comparison_type")
     private String comparisonType;
     
-    @Column(name = "evaluation_criteria")
-    private String evaluationCriteria; // Stored as comma-separated values
-    
     @Column(name = "blinded_mode")
     private Boolean blindedMode = false;
     
