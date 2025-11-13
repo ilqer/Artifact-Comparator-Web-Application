@@ -1,5 +1,6 @@
 -- V3__add_scoring_configuration.sql
 -- Migration script for UC4-2: Scoring, Time Limits, and Passing Thresholds
+-- Also creates quiz_assignments table for UC4-3: Quiz Assignment and Management
 
 -- Add scoring configuration columns to questionnaires table
 ALTER TABLE questionnaires ADD COLUMN IF NOT EXISTS passing_threshold DECIMAL(5,2);
@@ -33,4 +34,46 @@ COMMENT ON COLUMN questionnaires.randomize_questions IS 'Randomize question orde
 COMMENT ON COLUMN questionnaires.randomize_options IS 'Randomize option order for MCQ questions';
 COMMENT ON COLUMN questionnaires.allow_review IS 'Allow participants to review answers before submission';
 COMMENT ON COLUMN questionnaires.grading_method IS 'Method for grading: AUTOMATIC, MANUAL, or PARTIAL_CREDIT';
+
+-- Create quiz_assignments table for UC4-3: Quiz Assignment
+CREATE TABLE IF NOT EXISTS quiz_assignments (
+    id BIGSERIAL PRIMARY KEY,
+    questionnaire_id BIGINT NOT NULL REFERENCES questionnaires(id) ON DELETE CASCADE,
+    participant_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    researcher_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    study_id BIGINT, -- Optional: link to a specific study (FK added later when studies table exists)
+
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'ACCEPTED', 'DECLINED', 'IN_PROGRESS', 'COMPLETED', 'EXPIRED')),
+
+    due_date TIMESTAMP,
+    max_attempts INTEGER DEFAULT 1,
+    attempts_taken INTEGER DEFAULT 0,
+    allow_retake BOOLEAN NOT NULL DEFAULT FALSE,
+
+    assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    accepted_at TIMESTAMP,
+    declined_at TIMESTAMP,
+    completed_at TIMESTAMP,
+
+    score DECIMAL(5,2),
+    passed BOOLEAN,
+
+    notes TEXT,
+    decline_reason TEXT
+);
+
+-- Create indexes for quiz_assignments
+CREATE INDEX idx_quiz_assignments_questionnaire ON quiz_assignments(questionnaire_id);
+CREATE INDEX idx_quiz_assignments_participant ON quiz_assignments(participant_id);
+CREATE INDEX idx_quiz_assignments_researcher ON quiz_assignments(researcher_id);
+CREATE INDEX idx_quiz_assignments_study ON quiz_assignments(study_id);
+CREATE INDEX idx_quiz_assignments_status ON quiz_assignments(status);
+CREATE INDEX idx_quiz_assignments_due_date ON quiz_assignments(due_date);
+
+-- Add comments
+COMMENT ON TABLE quiz_assignments IS 'Stores quiz assignments from researchers to participants';
+COMMENT ON COLUMN quiz_assignments.status IS 'Assignment status: PENDING, ACCEPTED, DECLINED, IN_PROGRESS, COMPLETED, EXPIRED';
+COMMENT ON COLUMN quiz_assignments.max_attempts IS 'Maximum number of attempts allowed';
+COMMENT ON COLUMN quiz_assignments.allow_retake IS 'Whether participant can retake the quiz';
+COMMENT ON COLUMN quiz_assignments.score IS 'Final score in percentage (0-100)';
 

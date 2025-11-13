@@ -1,4 +1,4 @@
--- V3__create_quiz_submissions_and_grading.sql
+-- V4__create_quiz_submissions_and_grading.sql
 -- Migration script for UC4-4: Quiz Submissions and Grading
 
 -- Create quiz_submissions table
