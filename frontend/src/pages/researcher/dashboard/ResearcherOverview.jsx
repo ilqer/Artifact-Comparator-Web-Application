@@ -2,19 +2,24 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box, Typography, Container, Grid, Card, CardContent, CardActions,
-  Button, Chip, Stack, Divider, LinearProgress, CircularProgress, Alert
+  Button, Chip, Stack, Divider, LinearProgress, CircularProgress, Alert,
+  TextField, InputAdornment, Autocomplete
 } from '@mui/material';
 import {
   Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon,
   Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon,
-  Visibility as VisibilityIcon, BarChart as BarChartIcon
+  Visibility as VisibilityIcon, BarChart as BarChartIcon,
+  Search as SearchIcon, FilterList as FilterListIcon,
+  Label as LabelIcon
 } from '@mui/icons-material';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 
 import { studyService } from '../../../services/api';
 import { artifactService } from '../../../services/artifactService';
+import { tagService } from '../../../services/tagService';
 import ArtifactUploader from '../../../components/ArtifactUploader';
 import ArtifactList from '../../../components/ArtifactList';
+import TagManager from '../../../components/TagManager';
 
 const ResearcherOverview = ({ user }) => {
   const navigate = useNavigate();
@@ -22,14 +27,22 @@ const ResearcherOverview = ({ user }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // new states for artifact feature
+  // Artifact states
   const [uploadOpen, setUploadOpen] = useState(false);
   const [artifacts, setArtifacts] = useState([]);
   const [loadingArtifacts, setLoadingArtifacts] = useState(false);
 
+  // UC2-5: Tag and search states
+  const [tagManagerOpen, setTagManagerOpen] = useState(false);
+  const [availableTags, setAvailableTags] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedTags, setSelectedTags] = useState([]);
+  const [searching, setSearching] = useState(false);
+
   useEffect(() => {
     loadStudies();
-    loadArtifacts(); // load artifacts on mount
+    loadArtifacts();
+    loadTags();
   }, []);
 
   const loadStudies = async () => {
@@ -57,7 +70,41 @@ const ResearcherOverview = ({ user }) => {
     }
   };
 
-  // NEW: remove an artifact locally after a successful delete from ArtifactList
+  // UC2-5: Load available tags
+  const loadTags = async () => {
+    try {
+      const res = await tagService.getAllTags();
+      setAvailableTags(res.data || []);
+    } catch (e) {
+      console.error('Error loading tags:', e);
+    }
+  };
+
+  // UC2-5: Search artifacts with filters
+  const handleSearch = async () => {
+    try {
+      setSearching(true);
+      const tagIds = selectedTags.map(t => t.id);
+      const res = await tagService.searchArtifacts(
+        searchTerm.trim() || null,
+        tagIds.length > 0 ? tagIds : null
+      );
+      setArtifacts(res.data || []);
+    } catch (e) {
+      console.error('Error searching artifacts:', e);
+      setError('Failed to search artifacts');
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  // UC2-5: Clear filters
+  const handleClearFilters = async () => {
+    setSearchTerm('');
+    setSelectedTags([]);
+    await loadArtifacts();
+  };
+
   const handleArtifactDeleted = (id) => {
     setArtifacts((list) => list.filter((a) => a.id !== id));
   };
@@ -180,6 +227,15 @@ const ResearcherOverview = ({ user }) => {
                   sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
                 >
                   Upload Artifact
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="large"
+                  startIcon={<LabelIcon />}
+                  onClick={() => setTagManagerOpen(true)}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+                >
+                  Manage Tags
                 </Button>
                 <Button
                   variant="outlined"
@@ -318,11 +374,109 @@ const ResearcherOverview = ({ user }) => {
             onUploaded={() => loadArtifacts()}
           />
 
-          {/* Uploaded artifacts section */}
+          {/* UC2-5: Tag Manager */}
+          <TagManager
+            open={tagManagerOpen}
+            onClose={() => setTagManagerOpen(false)}
+            onTagsUpdated={loadTags}
+          />
+
+          {/* UC2-5: Uploaded artifacts section with search and filtering */}
           <Box sx={{ mt: 6 }}>
-            <Typography variant="h5" sx={{ fontWeight: 600, mb: 2 }}>
-              Uploaded Artifacts
-            </Typography>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+              <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                Uploaded Artifacts
+              </Typography>
+            </Stack>
+
+            {/* UC2-5: Search and filter controls */}
+            <Card elevation={0} sx={{ mb: 3, border: 1, borderColor: 'divider', p: 2 }}>
+              <Grid container spacing={2} alignItems="center">
+                <Grid item xs={12} md={5}>
+                  <TextField
+                    fullWidth
+                    placeholder="Search by filename or content type..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+                    size="small"
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SearchIcon />
+                        </InputAdornment>
+                      )
+                    }}
+                  />
+                </Grid>
+                <Grid item xs={12} md={5}>
+                  <Autocomplete
+                    multiple
+                    options={availableTags}
+                    value={selectedTags}
+                    onChange={(e, newValue) => setSelectedTags(newValue)}
+                    getOptionLabel={(option) => option.name}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        placeholder="Filter by tags..."
+                        size="small"
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <>
+                              <InputAdornment position="start">
+                                <FilterListIcon />
+                              </InputAdornment>
+                              {params.InputProps.startAdornment}
+                            </>
+                          )
+                        }}
+                      />
+                    )}
+                    renderTags={(value, getTagProps) =>
+                      value.map((option, index) => (
+                        <Chip
+                          {...getTagProps({ index })}
+                          key={option.id}
+                          label={option.name}
+                          size="small"
+                          sx={{
+                            bgcolor: option.color || '#3f51b5',
+                            color: '#fff',
+                            fontWeight: 600
+                          }}
+                        />
+                      ))
+                    }
+                  />
+                </Grid>
+                <Grid item xs={12} md={2}>
+                  <Stack direction="row" spacing={1}>
+                    <Button
+                      variant="contained"
+                      onClick={handleSearch}
+                      disabled={searching}
+                      startIcon={searching ? <CircularProgress size={16} /> : <SearchIcon />}
+                      sx={{ textTransform: 'none', fontWeight: 600 }}
+                      fullWidth
+                    >
+                      Search
+                    </Button>
+                    {(searchTerm || selectedTags.length > 0) && (
+                      <Button
+                        variant="outlined"
+                        onClick={handleClearFilters}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </Stack>
+                </Grid>
+              </Grid>
+            </Card>
+
             {loadingArtifacts ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', my: 3 }}>
                 <CircularProgress />
@@ -330,7 +484,7 @@ const ResearcherOverview = ({ user }) => {
             ) : (
               <ArtifactList
                 artifacts={artifacts}
-                onDeleted={handleArtifactDeleted}  // <-- pass deletion callback
+                onDeleted={handleArtifactDeleted}
               />
             )}
           </Box>
