@@ -51,6 +51,7 @@ import NotificationsIcon from '@mui/icons-material/Notifications';
 import ErrorIcon from '@mui/icons-material/Error';
 import BlockIcon from '@mui/icons-material/Block';
 import FeedbackIcon from '@mui/icons-material/Feedback';
+import GradingIcon from '@mui/icons-material/Grading';
 
 const xThemeComponents = {
   ...chartsCustomizations,
@@ -700,6 +701,28 @@ export default function Dashboard(props) {
                   <Divider />
                   <CardActions sx={{ p: 1.5 }}>
                     <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/create-quiz')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                      Open
+                    </Button>
+                  </CardActions>
+                </Card>
+              </Grid>
+
+              <Grid item xs={12} sm={6} md={4} lg={3}>
+                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'secondary.main' } }}>
+                  <CardContent sx={{ p: 2.5 }}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'secondary.50', display: 'inline-flex', mb: 2 }}>
+                      <GradingIcon sx={{ fontSize: 28, color: 'secondary.main' }} />
+                    </Box>
+                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
+                      Grade Submissions
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
+                      Review and grade quiz submissions
+                    </Typography>
+                  </CardContent>
+                  <Divider />
+                  <CardActions sx={{ p: 1.5 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/grading')} sx={{ textTransform: 'none', fontWeight: 600 }}>
                       Open
                     </Button>
                   </CardActions>
