@@ -6,7 +6,8 @@ import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 import {
   AppBar, Toolbar, CssBaseline, Box, Typography, Container, Paper,
   Button, IconButton, CircularProgress, Alert, Divider, Stack, Chip,
-  Grid, Card, CardContent, List, ListItem, ListItemText, Tooltip
+  Grid, Card, CardContent, List, ListItem, ListItemText, Tooltip,
+  Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, ListItemButton
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon,
@@ -23,10 +24,14 @@ import {
   Person as PersonIcon,
   Storage as StorageIcon,
   Label as LabelIcon,
-  Translate as LanguageIcon,
-  Visibility as VisibilityIcon
+  Add as AddIcon,
+  Edit as EditIcon,
+  Visibility as VisibilityIcon,
+  Close as CloseIcon
 } from '@mui/icons-material';
 import { artifactService } from '../../services/artifactService';
+import { tagService } from '../../services/tagService';
+import TagManager from '../../components/TagManager';
 
 const ArtifactDetails = () => {
   const { artifactId } = useParams();
@@ -40,8 +45,16 @@ const ArtifactDetails = () => {
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
 
+  // UC2-5: Tag management states
+  const [tagManagerOpen, setTagManagerOpen] = useState(false);
+  const [tagSelectorOpen, setTagSelectorOpen] = useState(false);
+  const [availableTags, setAvailableTags] = useState([]);
+  const [selectedTagIds, setSelectedTagIds] = useState([]);
+  const [savingTags, setSavingTags] = useState(false);
+
   useEffect(() => {
     loadArtifactDetails();
+    loadAvailableTags();
   }, [artifactId]);
 
   const loadArtifactDetails = async () => {
@@ -49,7 +62,6 @@ const ArtifactDetails = () => {
       setLoading(true);
       setError('');
 
-      // Load artifact details and assigned studies
       const [artifactRes, studiesRes] = await Promise.all([
         artifactService.getById(artifactId),
         artifactService.getArtifactStudies(artifactId)
@@ -58,7 +70,11 @@ const ArtifactDetails = () => {
       setArtifact(artifactRes.data);
       setAssignedStudies(studiesRes.data);
 
-      // Load content preview for text-based files
+      // Set currently selected tags
+      if (artifactRes.data.tags) {
+        setSelectedTagIds(artifactRes.data.tags.map(t => t.id));
+      }
+
       if (artifactRes.data.contentType?.startsWith('text/')) {
         loadContentPreview();
       }
@@ -70,14 +86,21 @@ const ArtifactDetails = () => {
     }
   };
 
+  const loadAvailableTags = async () => {
+    try {
+      const res = await tagService.getAllTags();
+      setAvailableTags(res.data);
+    } catch (err) {
+      console.error('Error loading tags:', err);
+    }
+  };
+
   const loadContentPreview = async () => {
     try {
       setLoadingPreview(true);
       const res = await artifactService.download(artifactId);
       const blob = res.data;
       const text = await blob.text();
-
-      // Get first 100 lines
       const lines = text.split('\n').slice(0, 100);
       const preview = lines.join('\n');
       setContentPreview(preview + (text.split('\n').length > 100 ? '\n\n... (truncated)' : ''));
@@ -110,6 +133,60 @@ const ArtifactDetails = () => {
       alert('Failed to download artifact: ' + (err.response?.data?.message || err.message));
     } finally {
       setDownloading(false);
+    }
+  };
+
+  // UC2-5: Handle tag selection toggle
+  const handleToggleTag = (tagId) => {
+    setSelectedTagIds(prev => {
+      if (prev.includes(tagId)) {
+        return prev.filter(id => id !== tagId);
+      } else {
+        return [...prev, tagId];
+      }
+    });
+  };
+
+  // UC2-5: Save tag changes
+  const handleSaveTags = async () => {
+    setSavingTags(true);
+    try {
+      // Get current tag IDs
+      const currentTagIds = artifact.tags ? artifact.tags.map(t => t.id) : [];
+      
+      // Find tags to add and remove
+      const tagsToAdd = selectedTagIds.filter(id => !currentTagIds.includes(id));
+      const tagsToRemove = currentTagIds.filter(id => !selectedTagIds.includes(id));
+
+      // Add new tags
+      if (tagsToAdd.length > 0) {
+        await tagService.addTagsToArtifact(artifactId, tagsToAdd);
+      }
+
+      // Remove old tags
+      for (const tagId of tagsToRemove) {
+        await tagService.removeTagFromArtifact(artifactId, tagId);
+      }
+
+      // Reload artifact to get updated tags
+      await loadArtifactDetails();
+      setTagSelectorOpen(false);
+    } catch (err) {
+      console.error('Error saving tags:', err);
+      alert('Failed to save tags: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setSavingTags(false);
+    }
+  };
+
+  // UC2-5: Remove individual tag
+  const handleRemoveTag = async (tagId) => {
+    try {
+      await tagService.removeTagFromArtifact(artifactId, tagId);
+      await loadArtifactDetails();
+    } catch (err) {
+      console.error('Error removing tag:', err);
+      alert('Failed to remove tag: ' + (err.response?.data?.message || err.message));
     }
   };
 
@@ -322,36 +399,6 @@ const ArtifactDetails = () => {
                         secondary={user?.fullName || user?.username}
                       />
                     </ListItem>
-                    {artifact.description && (
-                      <ListItem>
-                        <ListItemText
-                          primary={
-                            <Stack direction="row" spacing={1} alignItems="center">
-                              <TextIcon fontSize="small" color="action" />
-                              <Typography variant="body2" fontWeight={600}>
-                                Description
-                              </Typography>
-                            </Stack>
-                          }
-                          secondary={artifact.description}
-                        />
-                      </ListItem>
-                    )}
-                    {artifact.language && (
-                      <ListItem>
-                        <ListItemText
-                          primary={
-                            <Stack direction="row" spacing={1} alignItems="center">
-                              <LanguageIcon fontSize="small" color="action" />
-                              <Typography variant="body2" fontWeight={600}>
-                                Programming Language
-                              </Typography>
-                            </Stack>
-                          }
-                          secondary={artifact.language}
-                        />
-                      </ListItem>
-                    )}
                     <ListItem>
                       <ListItemText
                         primary={
@@ -432,30 +479,66 @@ const ArtifactDetails = () => {
                 </Paper>
               </Grid>
 
-              {/* Tags Section - Ready for UC2-5 */}
+              {/* UC2-5: Tags Section */}
               <Grid item xs={12}>
                 <Paper elevation={0} sx={{ p: 3, border: 1, borderColor: 'divider' }}>
-                  <Typography variant="h6" gutterBottom sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <LabelIcon color="primary" />
-                    Tags
-                  </Typography>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <LabelIcon color="primary" />
+                      Tags
+                    </Typography>
+                    <Stack direction="row" spacing={1}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<EditIcon />}
+                        onClick={() => setTagSelectorOpen(true)}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                      >
+                        Edit Tags
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<AddIcon />}
+                        onClick={() => setTagManagerOpen(true)}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                      >
+                        Manage Tags
+                      </Button>
+                    </Stack>
+                  </Stack>
                   <Divider sx={{ mb: 2 }} />
                   {artifact.tags && artifact.tags.length > 0 ? (
                     <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                      {artifact.tags.map((tag, index) => (
+                      {artifact.tags.map((tag) => (
                         <Chip
-                          key={index}
-                          label={tag}
-                          color="primary"
-                          variant="outlined"
+                          key={tag.id}
+                          label={tag.name}
+                          onDelete={() => handleRemoveTag(tag.id)}
+                          sx={{
+                            bgcolor: tag.color || '#3f51b5',
+                            color: '#fff',
+                            fontWeight: 600,
+                            '& .MuiChip-deleteIcon': { color: 'rgba(255,255,255,0.7)' }
+                          }}
                         />
                       ))}
                     </Stack>
                   ) : (
                     <Box sx={{ textAlign: 'center', py: 2 }}>
-                      <Typography variant="body2" color="text.secondary">
-                        No tags assigned yet. Tags will be available after UC2-5 implementation.
+                      <Typography variant="body2" color="text.secondary" gutterBottom>
+                        No tags assigned yet
                       </Typography>
+                      <Button
+                        size="small"
+                        variant="text"
+                        startIcon={<AddIcon />}
+                        onClick={() => setTagSelectorOpen(true)}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                      >
+                        Add Tags
+                      </Button>
                     </Box>
                   )}
                 </Paper>
@@ -563,9 +646,93 @@ const ArtifactDetails = () => {
           </Container>
         </Box>
       </Box>
+
+      {/* UC2-5: Tag Manager Dialog */}
+      <TagManager
+        open={tagManagerOpen}
+        onClose={() => setTagManagerOpen(false)}
+        onTagsUpdated={loadAvailableTags}
+      />
+
+      {/* UC2-5: Tag Selector Dialog */}
+      <Dialog open={tagSelectorOpen} onClose={() => setTagSelectorOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography variant="h6">Select Tags</Typography>
+            <IconButton onClick={() => setTagSelectorOpen(false)} size="small">
+              <CloseIcon />
+            </IconButton>
+          </Stack>
+        </DialogTitle>
+        <DialogContent>
+          {availableTags.length === 0 ? (
+            <Box sx={{ textAlign: 'center', py: 3 }}>
+              <Typography variant="body2" color="text.secondary" gutterBottom>
+                No tags available. Create tags first.
+              </Typography>
+              <Button
+                variant="outlined"
+                startIcon={<AddIcon />}
+                onClick={() => {
+                  setTagSelectorOpen(false);
+                  setTagManagerOpen(true);
+                }}
+                sx={{ mt: 2, textTransform: 'none', fontWeight: 600 }}
+              >
+                Create Tags
+              </Button>
+            </Box>
+          ) : (
+            <List>
+              {availableTags.map((tag) => (
+                <ListItem key={tag.id} disablePadding>
+                  <ListItemButton onClick={() => handleToggleTag(tag.id)} dense>
+                    <Checkbox
+                      edge="start"
+                      checked={selectedTagIds.includes(tag.id)}
+                      tabIndex={-1}
+                      disableRipple
+                    />
+                    <ListItemText
+                      primary={
+                        <Chip
+                          label={tag.name}
+                          size="small"
+                          sx={{
+                            bgcolor: tag.color || '#3f51b5',
+                            color: '#fff',
+                            fontWeight: 600
+                          }}
+                        />
+                      }
+                      secondary={tag.description}
+                    />
+                  </ListItemButton>
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setTagSelectorOpen(false)}
+            sx={{ textTransform: 'none', fontWeight: 600 }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleSaveTags}
+            disabled={savingTags || availableTags.length === 0}
+            startIcon={savingTags ? <CircularProgress size={20} /> : null}
+            sx={{ textTransform: 'none', fontWeight: 600 }}
+          >
+            {savingTags ? 'Saving...' : 'Save'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </AppTheme>
   );
 };
 
 export default ArtifactDetails;
-

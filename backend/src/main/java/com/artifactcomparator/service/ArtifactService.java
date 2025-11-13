@@ -2,15 +2,18 @@ package com.artifactcomparator.service;
 
 import com.artifactcomparator.dto.ArtifactResponseDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
+import com.artifactcomparator.dto.TagDTO;
 import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.StudyArtifact;
 import com.artifactcomparator.model.StudyEnrollment;
+import com.artifactcomparator.model.Tag;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.repository.ArtifactRepository;
 import com.artifactcomparator.repository.StudyRepository;
 import com.artifactcomparator.repository.StudyArtifactRepository;
 import com.artifactcomparator.repository.StudyEnrollmentRepository;
+import com.artifactcomparator.repository.TagRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +37,7 @@ public class ArtifactService {
     private final StudyRepository studyRepository;
     private final StudyArtifactRepository studyArtifactRepository;
     private final StudyEnrollmentRepository studyEnrollmentRepository;
+    private final TagRepository tagRepository;  // UC2-5: Add TagRepository
 
     @Value("${app.artifacts.storage-dir}")
     private String storageDir;
@@ -127,7 +131,7 @@ public class ArtifactService {
                     .storedFilename(storedName)
                     .contentType(ct)
                     .sizeBytes(mf.getSize())
-                    .sha256(sha256)
+                    .sha256(sha256)   // DB’de kalıyor, DTO’ya gitmiyor
                     .width(width)
                     .height(height)
                     .pageCount(pages)
@@ -266,18 +270,132 @@ public class ArtifactService {
         return sb.toString();
     }
 
+    /**
+     * DTO mapper – SHA-256 BİLGİSİNİ BİLİNÇLİ OLARAK EKLEMİYORUZ.
+     */
     private ArtifactResponseDTO toDto(Artifact a) {
+        // UC2-5: Include tags in the response
+        List<TagDTO> tagDTOs = null;
+        if (a.getTags() != null && !a.getTags().isEmpty()) {
+            tagDTOs = a.getTags().stream()
+                    .map(tag -> TagDTO.builder()
+                            .id(tag.getId())
+                            .name(tag.getName())
+                            .color(tag.getColor())
+                            .description(tag.getDescription())
+                            .createdById(tag.getCreatedBy().getId())
+                            .createdByName(tag.getCreatedBy().getFullName())
+                            .createdAt(tag.getCreatedAt())
+                            .updatedAt(tag.getUpdatedAt())
+                            .build())
+                    .collect(Collectors.toList());
+        }
+
         return ArtifactResponseDTO.builder()
                 .id(a.getId())
                 .originalFilename(a.getOriginalFilename())
                 .contentType(a.getContentType())
                 .sizeBytes(a.getSizeBytes())
-                .sha256(a.getSha256())
+                // .sha256(...) YOK → kullanıcıya gitmiyor
                 .width(a.getWidth())
                 .height(a.getHeight())
                 .pageCount(a.getPageCount())
                 .createdAt(a.getCreatedAt())
+                .tags(tagDTOs)
                 .build();
+    }
+
+    // UC2-5: Add tags to artifact
+    @Transactional
+    public ArtifactResponseDTO addTagsToArtifact(UUID artifactId, List<Long> tagIds, User user) {
+        Artifact artifact = artifactRepository.findById(artifactId)
+                .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
+
+        // Security check: only owner can add tags
+        if (!artifact.getUploadedBy().getId().equals(user.getId())) {
+            throw new IllegalArgumentException("Access denied: You can only tag your own artifacts");
+        }
+
+        // Find all tags by IDs
+        List<Tag> tagsToAdd = tagRepository.findAllById(tagIds);
+
+        // Verify all tags belong to the user
+        for (Tag tag : tagsToAdd) {
+            if (!tag.getCreatedBy().getId().equals(user.getId())) {
+                throw new IllegalArgumentException("Access denied: Tag '" + tag.getName() + "' does not belong to you");
+            }
+            artifact.addTag(tag);
+        }
+
+        Artifact updated = artifactRepository.save(artifact);
+        return toDto(updated);
+    }
+
+    // UC2-5: Remove tag from artifact
+    @Transactional
+    public ArtifactResponseDTO removeTagFromArtifact(UUID artifactId, Long tagId, User user) {
+        Artifact artifact = artifactRepository.findById(artifactId)
+                .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
+
+        // Security check: only owner can remove tags
+        if (!artifact.getUploadedBy().getId().equals(user.getId())) {
+            throw new IllegalArgumentException("Access denied");
+        }
+
+        Tag tag = tagRepository.findById(tagId)
+                .orElseThrow(() -> new IllegalArgumentException("Tag not found"));
+
+        artifact.removeTag(tag);
+        Artifact updated = artifactRepository.save(artifact);
+        return toDto(updated);
+    }
+
+    // UC2-5 / UC2-4: Search and filter artifacts (4 senaryoyu da yönetir)
+    @Transactional(readOnly = true)
+    public List<ArtifactResponseDTO> searchArtifacts(String rawSearchTerm, List<Long> tagIds, User user) {
+        String searchTerm = (rawSearchTerm == null) ? "" : rawSearchTerm.trim();
+        boolean hasText = !searchTerm.isEmpty();
+        boolean hasTags = tagIds != null && !tagIds.isEmpty();
+
+        List<Artifact> artifacts;
+
+        // 1) Text yok, tag yok -> tüm artifact'lar
+        if (!hasText && !hasTags) {
+            artifacts = artifactRepository.findByUploadedByOrderByCreatedAtDesc(user);
+
+        // 2) Sadece text var
+        } else if (hasText && !hasTags) {
+            artifacts = artifactRepository.searchByTerm(searchTerm, user);
+
+        // 3) Sadece tag var
+        } else if (!hasText && hasTags) {
+            artifacts = artifactRepository.findByTagIdsAndUploadedBy(tagIds, user);
+
+        // 4) Text + tag var
+        } else {
+            artifacts = artifactRepository.searchByTermAndTags(searchTerm, tagIds, user);
+        }
+
+        // Ek: Kullanıcı direkt ID (UUID) yapıştırırsa, onu da deneyelim
+        if ((artifacts == null || artifacts.isEmpty()) && hasText) {
+            try {
+                UUID artifactId = UUID.fromString(searchTerm);
+
+                Optional<Artifact> opt = artifactRepository.findById(artifactId)
+                        .filter(a -> a.getUploadedBy().getId().equals(user.getId()));
+
+                if (opt.isPresent()) {
+                    artifacts = List.of(opt.get());
+                }
+            } catch (IllegalArgumentException ignored) {
+                // geçerli UUID değilse sessizce geç
+            }
+        }
+
+
+        return artifacts.stream()
+                .map(this::toDto)
+                .collect(Collectors.toList());
     }
 
     // UC2-6: Assign artifact to study
