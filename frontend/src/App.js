@@ -26,6 +26,8 @@ import QuestionnaireList from './pages/researcher/questionnaires/QuestionnaireLi
 import QuestionnaireBuilder from './pages/researcher/questionnaires/QuestionnaireBuilder';
 import QuestionnaireView from './pages/researcher/questionnaires/QuestionnaireView';
 import AssignQuiz from './pages/researcher/AssignQuiz';
+import GradeSubmissions from './pages/researcher/GradeSubmissions';
+import GradeSubmissionDetail from './pages/researcher/GradeSubmissionDetail';
 
 
 
@@ -290,6 +292,22 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <AssignQuiz />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/grading"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <GradeSubmissions />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/grading/:submissionId"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <GradeSubmissionDetail />
                 </PrivateRoute>
               }
             />

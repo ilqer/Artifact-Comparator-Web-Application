@@ -71,7 +71,8 @@ public class Notification {
         SYSTEM_ALERT,
         QUIZ_INVITATION,
         QUIZ_INVITATION_ACCEPTED,
-        QUIZ_INVITATION_DECLINED
+        QUIZ_INVITATION_DECLINED,
+        QUIZ_GRADED
     }
 
     public enum RelatedEntityType {

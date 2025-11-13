@@ -266,14 +266,14 @@ const ParticipantOverview = ({ user }) => {
                         </Button>
                       </>
                     )}
-                    {assignment.status === 'ACCEPTED' && (
+                    {(assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
                       <Button
                         size="small"
                         variant="contained"
                         startIcon={<Quiz />}
                         onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
                       >
-                        Start Quiz
+                        {assignment.status === 'IN_PROGRESS' ? 'Continue Quiz' : 'Start Quiz'}
                       </Button>
                     )}
                     {assignment.status === 'COMPLETED' && (

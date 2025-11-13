@@ -124,4 +124,25 @@ export const quizAssignmentService = {
   deleteAssignment: (id) => api.delete(`/api/quiz-assignments/${id}`),
 };
 
+// Quiz submission service (for participants taking quizzes)
+export const quizSubmissionService = {
+  startQuizAttempt: (assignmentId) => api.post(`/api/quiz-submissions/start/${assignmentId}`),
+  getQuizForTaking: (submissionId) => api.get(`/api/quiz-submissions/${submissionId}/quiz`),
+  submitAnswer: (answerData) => api.post('/api/quiz-submissions/answer', answerData),
+  submitQuiz: (submissionId) => api.post(`/api/quiz-submissions/${submissionId}/submit`),
+  getSubmissionResult: (submissionId) => api.get(`/api/quiz-submissions/${submissionId}/result`),
+};
+
+// Grading service (for researchers grading quizzes)
+export const gradingService = {
+  autoGradeSubmission: (submissionId) => api.post(`/api/grading/submissions/${submissionId}/auto-grade`),
+  manuallyGradeAnswer: (gradeData) => api.post('/api/grading/answers/manual-grade', gradeData),
+  bulkGradeSubmission: (bulkGradeData) => api.post('/api/grading/submissions/bulk-grade', bulkGradeData),
+  finalizeGrading: (submissionId, finalizeData) => api.post(`/api/grading/submissions/${submissionId}/finalize`, finalizeData),
+  getSubmissions: () => api.get('/api/grading/submissions'),
+  getPendingManualGrading: () => api.get('/api/grading/submissions/pending'),
+  getSubmissionDetails: (submissionId) => api.get(`/api/grading/submissions/${submissionId}`),
+  getGradingHistory: (submissionId) => api.get(`/api/grading/submissions/${submissionId}/history`),
+};
+
 export default api;
