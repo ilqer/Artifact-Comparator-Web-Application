@@ -12,9 +12,9 @@ CREATE TABLE IF NOT EXISTS quiz_submissions (
     started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     submitted_at TIMESTAMP,
     graded_at TIMESTAMP,
-    auto_score DECIMAL(5,2), -- Auto-graded score (0-100)
-    manual_score DECIMAL(5,2), -- Manually adjusted score (0-100)
-    final_score DECIMAL(5,2), -- Final score after grading (0-100)
+    auto_score DOUBLE PRECISION, -- Auto-graded score (0-100)
+    manual_score DOUBLE PRECISION, -- Manually adjusted score (0-100)
+    final_score DOUBLE PRECISION, -- Final score after grading (0-100)
     total_points_earned INTEGER, -- Raw points earned
     total_points_possible INTEGER, -- Total points possible
     passed BOOLEAN, -- Whether the submission passed based on threshold
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS question_answers (
     answer_text TEXT, -- For short answer questions
     selected_option_ids TEXT, -- Comma-separated option IDs for MCQ (supports multiple select in future)
     is_correct BOOLEAN, -- Auto-graded result
-    points_earned DECIMAL(5,2), -- Points awarded (can be partial)
+    points_earned DOUBLE PRECISION, -- Points awarded (can be partial)
     points_possible INTEGER NOT NULL, -- Max points for this question
     requires_manual_grading BOOLEAN NOT NULL DEFAULT FALSE,
     answered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -45,8 +45,8 @@ CREATE TABLE IF NOT EXISTS grading_actions (
     question_answer_id BIGINT REFERENCES question_answers(id) ON DELETE CASCADE, -- NULL for overall submission grading
     grader_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     action_type VARCHAR(50) NOT NULL CHECK (action_type IN ('AUTO_GRADE', 'MANUAL_GRADE', 'GRADE_ADJUSTMENT', 'FEEDBACK_ADDED', 'FINALIZED')),
-    points_before DECIMAL(5,2),
-    points_after DECIMAL(5,2),
+    points_before DOUBLE PRECISION,
+    points_after DOUBLE PRECISION,
     feedback TEXT,
     notes TEXT, -- Internal notes from grader
     graded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS grading_feedback (
     question_answer_id BIGINT NOT NULL REFERENCES question_answers(id) ON DELETE CASCADE,
     grader_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     feedback_text TEXT NOT NULL,
-    points_awarded DECIMAL(5,2),
+    points_awarded DOUBLE PRECISION,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

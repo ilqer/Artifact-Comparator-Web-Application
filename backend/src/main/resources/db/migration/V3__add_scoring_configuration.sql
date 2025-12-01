@@ -3,7 +3,7 @@
 -- Also creates quiz_assignments table for UC4-3: Quiz Assignment and Management
 
 -- Add scoring configuration columns to questionnaires table
-ALTER TABLE questionnaires ADD COLUMN IF NOT EXISTS passing_threshold DECIMAL(5,2);
+ALTER TABLE questionnaires ADD COLUMN IF NOT EXISTS passing_threshold DOUBLE PRECISION;
 ALTER TABLE questionnaires ADD COLUMN IF NOT EXISTS time_limit_minutes INTEGER;
 ALTER TABLE questionnaires ADD COLUMN IF NOT EXISTS total_points INTEGER;
 ALTER TABLE questionnaires ADD COLUMN IF NOT EXISTS show_correct_answers BOOLEAN DEFAULT TRUE;
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS quiz_assignments (
     declined_at TIMESTAMP,
     completed_at TIMESTAMP,
 
-    score DECIMAL(5,2),
+    score DOUBLE PRECISION,
     passed BOOLEAN,
 
     notes TEXT,

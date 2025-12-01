@@ -8,7 +8,7 @@ import {
 import {
   Add as AddIcon, Edit as EditIcon, Delete as DeleteIcon,
   Visibility as VisibilityIcon, PowerSettingsNew as PowerIcon,
-  Assessment as AssessmentIcon
+  Assessment as AssessmentIcon, ArrowBack as ArrowBackIcon
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
 
@@ -93,13 +93,26 @@ const QuestionnaireList = () => {
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
       <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Box>
-          <Typography variant="h4" fontWeight={700} gutterBottom>
-            My Questionnaires
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Manage your competency and background questionnaires
-          </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <IconButton
+            onClick={() => navigate('/dashboard')}
+            sx={{
+              bgcolor: 'background.paper',
+              border: 1,
+              borderColor: 'divider',
+              '&:hover': { bgcolor: 'action.hover' }
+            }}
+          >
+            <ArrowBackIcon />
+          </IconButton>
+          <Box>
+            <Typography variant="h4" fontWeight={700} gutterBottom>
+              My Questionnaires
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Manage your competency and background questionnaires
+            </Typography>
+          </Box>
         </Box>
         <Button
           variant="contained"
