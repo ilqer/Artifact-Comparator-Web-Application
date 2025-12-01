@@ -145,4 +145,46 @@ export const gradingService = {
   getGradingHistory: (submissionId) => api.get(`/api/grading/submissions/${submissionId}/history`),
 };
 
+export const reviewerAssignmentService = {
+  // Researcher: assign reviewers to study
+  assignReviewersToStudy: (data) => api.post('/api/reviewer-assignments', data),
+
+  // Reviewer: my assignments (hepsi)
+  getMyAssignments: () => api.get('/api/reviewer-assignments'),
+
+  // Reviewer: pending assignments
+  getPendingAssignments: () => api.get('/api/reviewer-assignments/pending'),
+
+  // Reviewer: active (accepted / in-progress)
+  getActiveAssignments: () => api.get('/api/reviewer-assignments/active'),
+
+  // Researcher: assignments for a study
+  getAssignmentsByStudy: (studyId) =>
+    api.get(`/api/reviewer-assignments/study/${studyId}`),
+
+  // Reviewer: accept / decline
+  acceptAssignment: (id) => api.put(`/api/reviewer-assignments/${id}/accept`),
+  declineAssignment: (id, reason) =>
+    api.put(`/api/reviewer-assignments/${id}/decline`, { reason }),
+
+  // Researcher: delete assignment
+  deleteAssignment: (id) => api.delete(`/api/reviewer-assignments/${id}`),
+};
+
+// Participant evaluation reviews (for reviewers)
+export const evaluationReviewService = {
+  // Reviewer: kendisine atanmış participant değerlendirmeleri listesi
+  getAssignedReviews: () => api.get('/api/evaluation-reviews'),
+
+  // Reviewer: tek bir evaluation review detay
+  getReviewDetail: (reviewId) => api.get(`/api/evaluation-reviews/${reviewId}`),
+
+  // Reviewer: evaluation için karar (approve / reject / flag) gönderme
+  submitReviewDecision: (reviewId, payload) =>
+    api.post(`/api/evaluation-reviews/${reviewId}/decision`, payload),
+
+  // Reviewer: geçmişte tamamladığı review’lar
+  getReviewHistory: () => api.get('/api/evaluation-reviews/history'),
+};
+
 export default api;

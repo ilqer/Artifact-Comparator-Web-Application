@@ -9,7 +9,7 @@ import {
 import {
   Search as SearchIcon, Clear as ClearIcon, Edit as EditIcon,
   Visibility as VisibilityIcon, Add as AddIcon, FilterList as FilterListIcon,
-  CalendarToday as CalendarIcon, People as PeopleIcon
+  CalendarToday as CalendarIcon, People as PeopleIcon, Group as GroupIcon
 } from '@mui/icons-material';
 
 import { studyService } from '../../../services/api';
@@ -389,45 +389,63 @@ const MyStudies = ({ user }) => {
                     <Divider />
                     
                     <CardActions sx={{ p: 2, justifyContent: 'space-between' }}>
-                      <Stack direction="row" spacing={1}>
-                        <Button
-                          size="small"
-                          startIcon={<PeopleIcon />}
-                          onClick={() => navigate(`/researcher/study/${study.id}/enrollments`)}
-                          sx={{ textTransform: 'none', fontWeight: 600 }}
-                          variant="outlined"
-                        >
-                          Participants
-                        </Button>
-                        <Button
-                          size="small"
-                          startIcon={<VisibilityIcon />}
-                          onClick={() => navigate(`/researcher/study/${study.id}`)}
-                          sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
-                          View
-                        </Button>
-                      </Stack>
-                      <Tooltip 
-                        title={
-                          study.status === 'COMPLETED' || study.status === 'CANCELLED'
-                            ? `Cannot edit ${study.status.toLowerCase()} studies`
-                            : ''
-                        }
+                    <Stack direction="row" spacing={1}>
+
+                      {/* Participants */}
+                      <Button
+                        size="small"
+                        startIcon={<PeopleIcon />}
+                        onClick={() => navigate(`/researcher/study/${study.id}/enrollments`)}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                        variant="outlined"
                       >
-                        <span>
-                          <Button
-                            size="small"
-                            startIcon={<EditIcon />}
-                            onClick={() => navigate(`/researcher/study/${study.id}/edit`)}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                            disabled={study.status === 'COMPLETED' || study.status === 'CANCELLED'}
-                          >
-                            Edit
-                          </Button>
-                        </span>
-                      </Tooltip>
-                    </CardActions>
+                        Participants
+                      </Button>
+
+                      {/* Reviewers */}
+                      <Button
+                        size="small"
+                        startIcon={<GroupIcon />}
+                        onClick={() => navigate(`/researcher/study/${study.id}/reviewers`)}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                        variant="outlined"
+                      >
+                        Reviewers
+                      </Button>
+
+                      {/* View */}
+                      <Button
+                        size="small"
+                        startIcon={<VisibilityIcon />}
+                        onClick={() => navigate(`/researcher/study/${study.id}`)}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                      >
+                        View
+                      </Button>
+
+                    </Stack>
+
+                    <Tooltip
+                      title={
+                        study.status === 'COMPLETED' || study.status === 'CANCELLED'
+                          ? `Cannot edit ${study.status.toLowerCase()} studies`
+                          : ''
+                      }
+                    >
+                      <span>
+                        <Button
+                          size="small"
+                          startIcon={<EditIcon />}
+                          onClick={() => navigate(`/researcher/study/${study.id}/edit`)}
+                          sx={{ textTransform: 'none', fontWeight: 600 }}
+                          disabled={study.status === 'COMPLETED' || study.status === 'CANCELLED'}
+                        >
+                          Edit
+                        </Button>
+                      </span>
+                    </Tooltip>
+                  </CardActions>
+
                   </Card>
                 </Grid>
               );

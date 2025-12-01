@@ -1,21 +1,48 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { studyService } from '../../services/api';
+import { studyService, reviewerAssignmentService } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
-import { AppBar, Toolbar, CssBaseline, Box, Typography, Container, Paper, Button, Stack, Chip, Divider, List, ListItem, ListItemText, IconButton, CircularProgress, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
+import {
+  AppBar,
+  Toolbar,
+  CssBaseline,
+  Box,
+  Typography,
+  Container,
+  Paper,
+  Button,
+  Stack,
+  Chip,
+  Divider,
+  List,
+  ListItem,
+  ListItemText,
+  IconButton,
+  CircularProgress,
+  Alert,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  LinearProgress,
+} from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import LaunchIcon from '@mui/icons-material/Launch';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ArchiveIcon from '@mui/icons-material/Archive';
+import { Group as GroupIcon } from '@mui/icons-material';
 
 const StudyPreview = () => {
   const { studyId } = useParams();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
+
   const [study, setStudy] = useState(null);
+  const [reviewerAssignments, setReviewerAssignments] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [publishing, setPublishing] = useState(false);
@@ -26,16 +53,28 @@ const StudyPreview = () => {
 
   useEffect(() => {
     loadStudy();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studyId]);
 
   const loadStudy = async () => {
     try {
       setLoading(true);
-      const response = await studyService.getStudyById(studyId);
-      setStudy(response.data);
+      setError('');
+
+      // Study + reviewer assignments birlikte çek
+      const [studyRes, assignmentsRes] = await Promise.all([
+        studyService.getStudyById(studyId),
+        reviewerAssignmentService.getAssignmentsByStudy(studyId),
+      ]);
+
+      setStudy(studyRes.data);
+      setReviewerAssignments(assignmentsRes.data || []);
     } catch (err) {
       console.error('Error loading study:', err);
-      setError('Failed to load study: ' + (err.response?.data?.message || err.message));
+      setError(
+        'Failed to load study: ' +
+          (err.response?.data?.message || err.message)
+      );
     } finally {
       setLoading(false);
     }
@@ -49,7 +88,10 @@ const StudyPreview = () => {
       loadStudy(); // Reload to get updated status
     } catch (err) {
       console.error('Error publishing study:', err);
-      alert('Failed to publish study: ' + (err.response?.data?.message || err.message));
+      alert(
+        'Failed to publish study: ' +
+          (err.response?.data?.message || err.message)
+      );
     } finally {
       setPublishing(false);
     }
@@ -67,7 +109,10 @@ const StudyPreview = () => {
       navigate('/dashboard');
     } catch (err) {
       console.error('Error deleting study:', err);
-      alert('Failed to delete study: ' + (err.response?.data?.message || err.message));
+      alert(
+        'Failed to delete study: ' +
+          (err.response?.data?.message || err.message)
+      );
       setDeleting(false);
     }
   };
@@ -88,7 +133,11 @@ const StudyPreview = () => {
       navigate('/dashboard');
     } catch (err) {
       console.error('Error archiving study:', err);
-      const errorMessage = err.response?.data?.message || err.response?.data?.error || err.message || 'Unknown error';
+      const errorMessage =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        'Unknown error';
       alert('Failed to archive study: ' + errorMessage);
       setArchiving(false);
       setArchiveDialogOpen(false);
@@ -102,25 +151,60 @@ const StudyPreview = () => {
   const formatDate = (dateString) => {
     if (!dateString) return 'Not set';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
   };
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'DRAFT': return 'warning';
-      case 'ACTIVE': return 'success';
-      case 'PAUSED': return 'default';
-      case 'COMPLETED': return 'info';
-      case 'CANCELLED': return 'error';
-      case 'ARCHIVED': return 'secondary';
-      default: return 'default';
+      case 'DRAFT':
+        return 'warning';
+      case 'ACTIVE':
+        return 'success';
+      case 'PAUSED':
+        return 'default';
+      case 'COMPLETED':
+        return 'info';
+      case 'CANCELLED':
+        return 'error';
+      case 'ARCHIVED':
+        return 'secondary';
+      default:
+        return 'default';
+    }
+  };
+
+  // Reviewer assignment status chip color
+  const getAssignmentStatusColor = (status) => {
+    switch (status) {
+      case 'PENDING':
+        return 'warning';
+      case 'ACCEPTED':
+      case 'IN_PROGRESS':
+        return 'info';
+      case 'COMPLETED':
+        return 'success';
+      case 'DECLINED':
+        return 'error';
+      default:
+        return 'default';
     }
   };
 
   if (loading) {
     return (
       <AppTheme>
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            minHeight: '100vh',
+          }}
+        >
           <CircularProgress />
         </Box>
       </AppTheme>
@@ -132,7 +216,9 @@ const StudyPreview = () => {
       <AppTheme>
         <Container maxWidth="md" sx={{ mt: 8 }}>
           <Alert severity="error">{error || 'Study not found'}</Alert>
-          <Button onClick={() => navigate(-1)} sx={{ mt: 2 }}>Go Back</Button>
+          <Button onClick={() => navigate(-1)} sx={{ mt: 2 }}>
+            Go Back
+          </Button>
         </Container>
       </AppTheme>
     );
@@ -144,10 +230,17 @@ const StudyPreview = () => {
         <CssBaseline />
         <AppBar position="fixed" color="default" elevation={0}>
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
+            <IconButton
+              edge="start"
+              color="inherit"
+              onClick={() => navigate(-1)}
+              sx={{ mr: 1 }}
+            >
               <ArrowBackIcon />
             </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>Study Preview</Typography>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              Study Preview
+            </Typography>
             <ColorModeSelect />
           </Toolbar>
         </AppBar>
@@ -155,77 +248,104 @@ const StudyPreview = () => {
           <Toolbar />
           <Container maxWidth="md">
             <Paper sx={{ p: 3 }}>
-              <Typography variant="h4" gutterBottom>{study.title}</Typography>
+              <Typography variant="h4" gutterBottom>
+                {study.title}
+              </Typography>
               <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-                <Chip label={study.status} color={getStatusColor(study.status)} size="small" />
-                {study.blindedMode && <Chip label="Blinded Mode" color="info" size="small" />}
-                {study.daysRemaining !== null && study.daysRemaining !== undefined && (
-                  <Chip 
-                    label={study.daysRemaining < 0 ? 'Ended' : `${study.daysRemaining} days left`} 
-                    color={study.daysRemaining < 7 ? 'error' : 'default'}
-                    variant="outlined"
-                    size="small" 
-                  />
+                <Chip
+                  label={study.status}
+                  color={getStatusColor(study.status)}
+                  size="small"
+                />
+                {study.blindedMode && (
+                  <Chip label="Blinded Mode" color="info" size="small" />
                 )}
+                {study.daysRemaining !== null &&
+                  study.daysRemaining !== undefined && (
+                    <Chip
+                      label={
+                        study.daysRemaining < 0
+                          ? 'Ended'
+                          : `${study.daysRemaining} days left`
+                      }
+                      color={study.daysRemaining < 7 ? 'error' : 'default'}
+                      variant="outlined"
+                      size="small"
+                    />
+                  )}
               </Stack>
-              
+
               <Divider sx={{ my: 2 }} />
-              
+
               {study.description && (
                 <>
-                  <Typography variant="h6" gutterBottom>Description</Typography>
-                  <Typography variant="body1" paragraph>{study.description}</Typography>
+                  <Typography variant="h6" gutterBottom>
+                    Description
+                  </Typography>
+                  <Typography variant="body1" paragraph>
+                    {study.description}
+                  </Typography>
                 </>
               )}
-              
-              <Typography variant="h6" gutterBottom>Objective</Typography>
-              <Typography variant="body1" paragraph>{study.objective}</Typography>
-              
+
+              <Typography variant="h6" gutterBottom>
+                Objective
+              </Typography>
+              <Typography variant="body1" paragraph>
+                {study.objective}
+              </Typography>
+
               <Divider sx={{ my: 2 }} />
-              
+
               <List>
                 <ListItem>
-                  <ListItemText 
-                    primary="Start Date" 
-                    secondary={formatDate(study.startDate)} 
+                  <ListItemText
+                    primary="Start Date"
+                    secondary={formatDate(study.startDate)}
                   />
                 </ListItem>
                 {study.endDate && (
                   <ListItem>
-                    <ListItemText 
-                      primary="End Date (Deadline)" 
-                      secondary={formatDate(study.endDate)} 
+                    <ListItemText
+                      primary="End Date (Deadline)"
+                      secondary={formatDate(study.endDate)}
                     />
                   </ListItem>
                 )}
                 {study.comparisonType && (
                   <ListItem>
-                    <ListItemText 
-                      primary="Comparison Type" 
-                      secondary={study.comparisonType.split('-').map(word => 
-                        word.charAt(0).toUpperCase() + word.slice(1)
-                      ).join(' ')} 
+                    <ListItemText
+                      primary="Comparison Type"
+                      secondary={study.comparisonType
+                        .split('-')
+                        .map(
+                          (word) =>
+                            word.charAt(0).toUpperCase() + word.slice(1)
+                        )
+                        .join(' ')}
                     />
                   </ListItem>
                 )}
                 {study.maxParticipants && (
                   <ListItem>
-                    <ListItemText 
-                      primary="Maximum Participants" 
-                      secondary={study.maxParticipants} 
+                    <ListItemText
+                      primary="Maximum Participants"
+                      secondary={study.maxParticipants}
                     />
                   </ListItem>
                 )}
                 <ListItem>
-                  <ListItemText 
-                    primary="Created By" 
-                    secondary={study.researcherName} 
+                  <ListItemText
+                    primary="Created By"
+                    secondary={study.researcherName}
                   />
                 </ListItem>
                 <ListItem>
-                  <ListItemText 
-                    primary="Created At" 
-                    secondary={new Date(study.createdAt).toLocaleString()} 
+                  <ListItemText
+                    primary="Created At"
+                    secondary={new Date(
+                      study.createdAt
+                    ).toLocaleString()}
                   />
                 </ListItem>
               </List>
@@ -234,24 +354,41 @@ const StudyPreview = () => {
               {study.artifacts && study.artifacts.length > 0 && (
                 <>
                   <Divider sx={{ my: 2 }} />
-                  <Typography variant="h6" gutterBottom>Study Artifacts</Typography>
+                  <Typography variant="h6" gutterBottom>
+                    Study Artifacts
+                  </Typography>
                   <List>
                     {study.artifacts.map((artifact, index) => (
                       <ListItem key={index}>
                         <ListItemText
-                          primary={artifact.displayLabel || artifact.originalFilename}
+                          primary={
+                            artifact.displayLabel ||
+                            artifact.originalFilename
+                          }
                           secondary={
-                            <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
-                              <Chip label={artifact.contentType} size="small" variant="outlined" />
-                              <Chip 
-                                label={`${(artifact.sizeBytes / 1024).toFixed(1)} KB`} 
-                                size="small" 
-                                variant="outlined" 
+                            <Stack
+                              direction="row"
+                              spacing={1}
+                              sx={{ mt: 0.5 }}
+                            >
+                              <Chip
+                                label={artifact.contentType}
+                                size="small"
+                                variant="outlined"
                               />
-                              <Chip 
-                                label={`Order: ${artifact.displayOrder + 1}`} 
-                                size="small" 
-                                color="primary" 
+                              <Chip
+                                label={`${(
+                                  artifact.sizeBytes / 1024
+                                ).toFixed(1)} KB`}
+                                size="small"
+                                variant="outlined"
+                              />
+                              <Chip
+                                label={`Order: ${
+                                  artifact.displayOrder + 1
+                                }`}
+                                size="small"
+                                color="primary"
                               />
                             </Stack>
                           }
@@ -263,56 +400,192 @@ const StudyPreview = () => {
               )}
 
               {/* Custom Evaluation Criteria Section */}
-              {study.customCriteria && study.customCriteria.length > 0 && (
-                <>
-                  <Divider sx={{ my: 2 }} />
-                  <Typography variant="h6" gutterBottom>Custom Evaluation Criteria</Typography>
-                  <List>
-                    {study.customCriteria.map((criterion, index) => (
-                      <ListItem key={index}>
-                        <ListItemText
-                          primary={
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Typography variant="subtitle1">{criterion.name}</Typography>
-                              <Chip 
-                                label={criterion.ratingFormat.replace('_', ' ')} 
-                                size="small" 
-                                color="secondary" 
-                              />
+              {study.customCriteria &&
+                study.customCriteria.length > 0 && (
+                  <>
+                    <Divider sx={{ my: 2 }} />
+                    <Typography variant="h6" gutterBottom>
+                      Custom Evaluation Criteria
+                    </Typography>
+                    <List>
+                      {study.customCriteria.map((criterion, index) => (
+                        <ListItem key={index}>
+                          <ListItemText
+                            primary={
+                              <Box
+                                sx={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 1,
+                                }}
+                              >
+                                <Typography variant="subtitle1">
+                                  {criterion.name}
+                                </Typography>
+                                <Chip
+                                  label={criterion.ratingFormat.replace(
+                                    '_',
+                                    ' '
+                                  )}
+                                  size="small"
+                                  color="secondary"
+                                />
+                              </Box>
+                            }
+                            secondary={
+                              <>
+                                {criterion.description && (
+                                  <Typography
+                                    variant="body2"
+                                    color="text.secondary"
+                                  >
+                                    {criterion.description}
+                                  </Typography>
+                                )}
+                                {criterion.ratingOptions && (
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                  >
+                                    Options: {criterion.ratingOptions}
+                                  </Typography>
+                                )}
+                              </>
+                            }
+                          />
+                        </ListItem>
+                      ))}
+                    </List>
+                  </>
+                )}
+
+              {/* Assigned Reviewers Section */}
+              <Divider sx={{ my: 2 }} />
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                <GroupIcon sx={{ mr: 1 }} />
+                <Typography variant="h6" gutterBottom>
+                  Assigned Reviewers
+                </Typography>
+              </Box>
+
+              {reviewerAssignments.length === 0 ? (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mb: 2 }}
+                >
+                  No reviewers assigned yet.
+                </Typography>
+              ) : (
+                <List>
+                  {reviewerAssignments.map((a) => (
+                    <ListItem key={a.id} alignItems="flex-start">
+                      <ListItemText
+                        primary={
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                          >
+                            <Typography variant="subtitle1">
+                              {a.reviewerName}
+                            </Typography>
+                            <Chip
+                              label={a.status}
+                              size="small"
+                              color={getAssignmentStatusColor(a.status)}
+                            />
+                          </Stack>
+                        }
+                        secondary={
+                          <Box sx={{ mt: 0.5 }}>
+                            <Typography
+                              variant="body2"
+                              color="text.secondary"
+                            >
+                              {a.reviewerEmail}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ display: 'block', mt: 0.5 }}
+                            >
+                              Assigned by {a.assignedByName} on{' '}
+                              {a.assignedAt
+                                ? new Date(
+                                    a.assignedAt
+                                  ).toLocaleString()
+                                : '—'}
+                            </Typography>
+
+                            <Box sx={{ mt: 1 }}>
+                              <Stack
+                                direction="row"
+                                spacing={1}
+                                alignItems="center"
+                              >
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                >
+                                  Progress:
+                                </Typography>
+                                <Box sx={{ flexGrow: 1 }}>
+                                  <LinearProgress
+                                    variant="determinate"
+                                    value={a.progressPercentage ?? 0}
+                                    sx={{
+                                      height: 6,
+                                      borderRadius: 1,
+                                    }}
+                                    color={
+                                      (a.progressPercentage ?? 0) >= 100
+                                        ? 'success'
+                                        : 'primary'
+                                    }
+                                  />
+                                </Box>
+                                <Typography
+                                  variant="caption"
+                                  sx={{ minWidth: 40, textAlign: 'right' }}
+                                >
+                                  {a.progressPercentage ?? 0}%
+                                </Typography>
+                              </Stack>
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                sx={{ display: 'block', mt: 0.5 }}
+                              >
+                                Evaluations: {a.reviewedEvaluations ?? 0}/
+                                {a.totalEvaluations ?? a.totalParticipants ?? 0}
+                                {typeof a.flaggedEvaluations === 'number' &&
+                                  a.flaggedEvaluations > 0 &&
+                                  ` • Flagged: ${a.flaggedEvaluations}`}
+                              </Typography>
                             </Box>
-                          }
-                          secondary={
-                            <>
-                              {criterion.description && (
-                                <Typography variant="body2" color="text.secondary">
-                                  {criterion.description}
-                                </Typography>
-                              )}
-                              {criterion.ratingOptions && (
-                                <Typography variant="caption" color="text.secondary">
-                                  Options: {criterion.ratingOptions}
-                                </Typography>
-                              )}
-                            </>
-                          }
-                        />
-                      </ListItem>
-                    ))}
-                  </List>
-                </>
+                          </Box>
+                        }
+                      />
+                    </ListItem>
+                  ))}
+                </List>
               )}
-              
 
               <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
-                {study.status !== 'ARCHIVED' && study.status !== 'COMPLETED' && study.status !== 'CANCELLED' && (
-                  <Button
-                    variant="contained"
-                    startIcon={<EditIcon />}
-                    onClick={() => navigate(`/researcher/study/${studyId}/edit`)}
-                  >
-                    Edit Study
-                  </Button>
-                )}
+                {study.status !== 'ARCHIVED' &&
+                  study.status !== 'COMPLETED' &&
+                  study.status !== 'CANCELLED' && (
+                    <Button
+                      variant="contained"
+                      startIcon={<EditIcon />}
+                      onClick={() =>
+                        navigate(`/researcher/study/${studyId}/edit`)
+                      }
+                    >
+                      Edit Study
+                    </Button>
+                  )}
                 {study.status === 'COMPLETED' && (
                   <Button
                     variant="contained"
@@ -333,7 +606,9 @@ const StudyPreview = () => {
                     Delete Study
                   </Button>
                 )}
-                <Button variant="outlined" onClick={() => navigate(-1)}>Back</Button>
+                <Button variant="outlined" onClick={() => navigate(-1)}>
+                  Back
+                </Button>
               </Stack>
             </Paper>
           </Container>
@@ -341,45 +616,52 @@ const StudyPreview = () => {
       </Box>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog
-        open={deleteDialogOpen}
-        onClose={handleDeleteCancel}
-      >
+      <Dialog open={deleteDialogOpen} onClose={handleDeleteCancel}>
         <DialogTitle>Delete Study?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to delete "{study?.title}"? This action cannot be undone.
+            Are you sure you want to delete "{study?.title}"? This action cannot
+            be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
           <Button onClick={handleDeleteCancel} disabled={deleting}>
             Cancel
           </Button>
-          <Button onClick={handleDeleteConfirm} color="error" variant="contained" disabled={deleting}>
+          <Button
+            onClick={handleDeleteConfirm}
+            color="error"
+            variant="contained"
+            disabled={deleting}
+          >
             {deleting ? 'Deleting...' : 'Delete'}
           </Button>
         </DialogActions>
       </Dialog>
 
       {/* Archive Confirmation Dialog */}
-      <Dialog
-        open={archiveDialogOpen}
-        onClose={handleArchiveCancel}
-      >
+      <Dialog open={archiveDialogOpen} onClose={handleArchiveCancel}>
         <DialogTitle>Archive Study?</DialogTitle>
         <DialogContent>
           <DialogContentText>
             Are you sure you want to archive "{study?.title}"?
-            <br /><br />
-            Archived studies will be removed from your active dashboard but remain accessible
-            via the "Archived" tab. All collected data will be retained and can be exported at any time.
+            <br />
+            <br />
+            Archived studies will be removed from your active dashboard but
+            remain accessible via the "Archived" tab. All collected data will be
+            retained and can be exported at any time.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
           <Button onClick={handleArchiveCancel} disabled={archiving}>
             Cancel
           </Button>
-          <Button onClick={handleArchiveConfirm} color="secondary" variant="contained" disabled={archiving}>
+          <Button
+            onClick={handleArchiveConfirm}
+            color="secondary"
+            variant="contained"
+            disabled={archiving}
+          >
             {archiving ? 'Archiving...' : 'Archive'}
           </Button>
         </DialogActions>
