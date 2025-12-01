@@ -244,20 +244,14 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
                   </Typography>
                 </Box>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 1, bgcolor: 'action.hover', borderRadius: 1, mt: 2 }}>
-                  <FingerprintIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                  <Tooltip title={`Full SHA-256: ${artifact.sha256}`} arrow>
-                    <Typography
-                      variant="caption" color="text.secondary"
-                      sx={{ fontFamily: 'monospace', fontSize: '0.7rem', cursor: 'pointer', '&:hover': { color: 'primary.main' } }}
-                    >
-                      {artifact.sha256.substring(0, 16)}...
+                {artifact.duplicate && (
+                  <Box sx={{ mt: 2, p: 1, borderRadius: 1, bgcolor: 'warning.light' }}>
+                    <Typography variant="caption" sx={{ color: 'warning.dark' }}>
+                      Possible duplicate file detected.
                     </Typography>
-                  </Tooltip>
-                  <Tooltip title="This hash ensures file integrity and detects duplicates" arrow>
-                    <InfoIcon sx={{ fontSize: 14, color: 'text.disabled', ml: 'auto' }} />
-                  </Tooltip>
-                </Box>
+                  </Box>
+                )}
+
 
                 {/* Actions */}
                 <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>

@@ -28,7 +28,7 @@ import QuestionnaireView from './pages/researcher/questionnaires/QuestionnaireVi
 import AssignQuiz from './pages/researcher/AssignQuiz';
 import GradeSubmissions from './pages/researcher/GradeSubmissions';
 import GradeSubmissionDetail from './pages/researcher/GradeSubmissionDetail';
-
+import AssignReviewers from './pages/researcher/AssignReviewers';
 
 
 // ==================== NEW IMPORTS - Participant Pages ====================
@@ -311,7 +311,10 @@ function App() {
                 </PrivateRoute>
               }
             />
-
+            <Route
+              path="/researcher/study/:studyId/reviewers"
+              element={<AssignReviewers />}
+            />
             {/* ==================== PARTICIPANT ROUTES ==================== */}
             <Route
               path="/participant/study/:studyId"

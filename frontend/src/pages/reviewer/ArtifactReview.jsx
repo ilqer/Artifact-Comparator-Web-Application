@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { evaluationReviewService } from '../../services/api';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { alpha } from '@mui/material/styles';
@@ -84,94 +85,32 @@ export default function ArtifactReview(props) {
     'Other quality concerns'
   ];
 
-  // Load review data
+  // Load review data from backend
   React.useEffect(() => {
-    setLoading(true);
-    setTimeout(() => {
-      // Mock data - replace with API call
-      const mockReview = {
-        id: reviewId,
-        studyName: 'Code Quality Comparison Study',
-        participantName: 'John Doe',
-        participantEmail: 'john.doe@email.com',
-        submittedDate: '2025-11-01T10:30:00',
-        artifacts: [
-          {
-            id: 1,
-            name: 'Artifact A - Human Code',
-            type: 'Java Code',
-            content: `public class LoginController {
-    private UserService userService;
-    
-    public LoginController(UserService userService) {
-        this.userService = userService;
-    }
-    
-    public Response login(LoginRequest request) {
-        try {
-            User user = userService.authenticate(
-                request.getUsername(), 
-                request.getPassword()
-            );
-            
-            if (user != null) {
-                String token = generateToken(user);
-                return Response.success(token);
-            }
-            
-            return Response.error("Invalid credentials");
-        } catch (Exception e) {
-            return Response.error("Login failed: " + e.getMessage());
-        }
-    }
-}`
-          },
-          {
-            id: 2,
-            name: 'Artifact B - AI Generated',
-            type: 'Java Code',
-            content: `public class LoginController {
-    private final UserService userService;
-    
-    public LoginController(UserService userService) {
-        this.userService = Objects.requireNonNull(userService);
-    }
-    
-    public Response login(LoginRequest request) {
-        validateRequest(request);
-        
-        return userService.authenticate(request.getUsername(), request.getPassword())
-            .map(this::generateSuccessResponse)
-            .orElse(Response.error("Invalid credentials"));
-    }
-}`
-          }
-        ],
-        participantRatings: {
-          artifact1: {
-            readability: 4,
-            correctness: 4,
-            maintainability: 3
-          },
-          artifact2: {
-            readability: 5,
-            correctness: 5,
-            maintainability: 4
-          }
-        },
-        participantAnnotations: {
-          artifact1: 'Code is clear but could use better error handling. The try-catch is good but might be too broad.',
-          artifact2: 'More functional approach, uses Optional which is modern Java practice. Very clean code.'
-        },
-        participantPreference: 'artifact2',
-        participantJustification: 'Artifact B uses more modern Java patterns and is more concise while maintaining readability.',
-        timeSpent: '12 minutes',
-        completeness: 85
-      };
-      
-      setReviewData(mockReview);
-      setLoading(false);
-    }, 1000);
+    const load = async () => {
+      try {
+        setLoading(true);
+        const res = await evaluationReviewService.getReviewDetail(reviewId);
+        // Beklenen DTO: ParticipantEvaluationDetailDTO
+        // Örnek alanlar:
+        // {
+        //   id, studyName, participantName, participantEmail,
+        //   submittedDate, timeSpent, completeness,
+        //   artifacts: [...],
+        //   participantRatings: {...},
+        //   participantAnnotations: {...},
+        //   participantPreference,
+        //   participantJustification
+        // }
+        setReviewData(res.data);
+      } catch (err) {
+        console.error('Error loading review detail', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    load();
   }, [reviewId]);
 
   const handleLogout = () => {
@@ -198,30 +137,43 @@ export default function ArtifactReview(props) {
       return;
     }
 
-    if (reviewForm.flagged && !reviewForm.flagReason) {
+    if (reviewForm.decision === 'flag' && !reviewForm.flagReason) {
       alert('Please provide a reason for flagging');
       return;
     }
 
     setSaving(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      console.log('Saving review:', {
-        reviewId,
-        ...reviewForm,
-        reviewedBy: user.id,
-        reviewedAt: new Date().toISOString()
-      });
-      
-      setSaving(false);
+
+    try {
+      const payload = {
+        qualityRating: reviewForm.qualityRating,
+        consistencyRating: reviewForm.consistencyRating,
+        completenessRating: reviewForm.completenessRating,
+        decision: reviewForm.decision,        // 'approve' | 'reject' | 'flag'
+        issues: reviewForm.issues,            // string[]
+        reviewerNotes: reviewForm.reviewerNotes,
+        flagged: reviewForm.decision === 'flag',
+        flagReason: reviewForm.flagReason || null,
+      };
+
+      await evaluationReviewService.submitReviewDecision(reviewId, payload);
+
       setSuccessMessage('Review saved successfully!');
-      
       setTimeout(() => {
         navigate('/reviewer/reviews');
-      }, 2000);
-    }, 1500);
+      }, 1500);
+    } catch (err) {
+      console.error('Error saving review decision', err);
+      alert(
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          'Failed to save review'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
+
 
   const renderReviewContent = () => {
     if (loading) {

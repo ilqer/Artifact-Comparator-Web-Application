@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { evaluationReviewService } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -45,96 +46,27 @@ export default function ReviewHistory({ embedded = false }) {
   const [loading, setLoading] = React.useState(false);
   const [timeFilter, setTimeFilter] = React.useState('all');
 
-  // Load history
+  // Load history from backend
   React.useEffect(() => {
-    setLoading(true);
-    setTimeout(() => {
-      const mockHistory = [
-        {
-          id: 1,
-          studyName: 'Code Quality Comparison Study',
-          participantName: 'John Doe',
-          reviewDate: '2025-11-05T14:30:00',
-          decision: 'approved',
-          qualityScore: 4.5,
-          issuesFound: 2,
-          timeSpent: '18 minutes'
-        },
-        {
-          id: 2,
-          studyName: 'AI vs Human Documentation',
-          participantName: 'Jane Smith',
-          reviewDate: '2025-11-04T10:15:00',
-          decision: 'approved',
-          qualityScore: 5.0,
-          issuesFound: 0,
-          timeSpent: '12 minutes'
-        },
-        {
-          id: 3,
-          studyName: 'Test Case Evaluation',
-          participantName: 'Bob Johnson',
-          reviewDate: '2025-11-03T16:45:00',
-          decision: 'approved',
-          qualityScore: 4.0,
-          issuesFound: 1,
-          timeSpent: '15 minutes'
-        },
-        {
-          id: 4,
-          studyName: 'Code Quality Comparison Study',
-          participantName: 'Alice Williams',
-          reviewDate: '2025-11-02T09:20:00',
-          decision: 'flagged',
-          qualityScore: 2.5,
-          issuesFound: 5,
-          timeSpent: '25 minutes'
-        },
-        {
-          id: 5,
-          studyName: 'UML Diagram Assessment',
-          participantName: 'Charlie Brown',
-          reviewDate: '2025-11-01T13:00:00',
-          decision: 'rejected',
-          qualityScore: 2.0,
-          issuesFound: 4,
-          timeSpent: '20 minutes'
-        },
-        {
-          id: 6,
-          studyName: 'API Design Comparison',
-          participantName: 'David Lee',
-          reviewDate: '2025-10-31T11:30:00',
-          decision: 'approved',
-          qualityScore: 4.5,
-          issuesFound: 1,
-          timeSpent: '14 minutes'
-        },
-        {
-          id: 7,
-          studyName: 'Database Schema Review',
-          participantName: 'Emma Wilson',
-          reviewDate: '2025-10-30T15:20:00',
-          decision: 'approved',
-          qualityScore: 5.0,
-          issuesFound: 0,
-          timeSpent: '10 minutes'
-        },
-        {
-          id: 8,
-          studyName: 'Security Analysis Study',
-          participantName: 'Frank Miller',
-          reviewDate: '2025-10-29T10:45:00',
-          decision: 'approved',
-          qualityScore: 4.0,
-          issuesFound: 2,
-          timeSpent: '16 minutes'
-        },
-      ];
-      setHistory(mockHistory);
-      setLoading(false);
-    }, 800);
+    const load = async () => {
+      try {
+        setLoading(true);
+        const res = await evaluationReviewService.getReviewHistory();
+        // DTO beklenen alanlar:
+        // id, studyName, participantName, reviewDate,
+        // decision ('approved' | 'rejected' | 'flagged'),
+        // qualityScore (0–5), issuesFound, timeSpent
+        setHistory(res.data);
+      } catch (err) {
+        console.error('Error loading review history', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    load();
   }, []);
+
 
   const getDecisionColor = (decision) => {
     switch (decision) {

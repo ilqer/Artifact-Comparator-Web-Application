@@ -1,3 +1,4 @@
+import { reviewerAssignmentService } from '../../services/api';
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -9,7 +10,7 @@ import Container from '@mui/material/Container';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
-// Import MUI components
+// MUI
 import Typography from '@mui/material/Typography';
 import Paper from '@mui/material/Paper';
 import Chip from '@mui/material/Chip';
@@ -29,6 +30,8 @@ import LinearProgress from '@mui/material/LinearProgress';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import InputAdornment from '@mui/material/InputAdornment';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
 
 // Icons
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -36,6 +39,8 @@ import SearchIcon from '@mui/icons-material/Search';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import FlagIcon from '@mui/icons-material/Flag';
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
 
 export default function AssignedReviews({ embedded = false }) {
   const navigate = useNavigate();
@@ -51,117 +56,92 @@ export default function AssignedReviews({ embedded = false }) {
   const [orderBy, setOrderBy] = React.useState('date');
   const [order, setOrder] = React.useState('desc');
 
-  // Load reviews
-  React.useEffect(() => {
-    setLoading(true);
-    setTimeout(() => {
-      const mockReviews = [
-        {
-          id: 1,
-          studyName: 'Code Quality Comparison Study',
-          participantName: 'John Doe',
-          participantEmail: 'john.doe@email.com',
-          evaluationDate: '2025-11-01T10:30:00',
-          status: 'pending',
-          artifactsCount: 2,
-          completeness: 85,
-          issuesFound: 2,
-          priority: 'high',
-          assignedDate: '2025-11-01',
-          dueDate: '2025-11-10'
-        },
-        {
-          id: 2,
-          studyName: 'AI vs Human Documentation',
-          participantName: 'Jane Smith',
-          participantEmail: 'jane.smith@email.com',
-          evaluationDate: '2025-11-02T14:20:00',
-          status: 'pending',
-          artifactsCount: 2,
-          completeness: 95,
-          issuesFound: 0,
-          priority: 'low',
-          assignedDate: '2025-11-02',
-          dueDate: '2025-11-12'
-        },
-        {
-          id: 3,
-          studyName: 'Test Case Evaluation',
-          participantName: 'Bob Johnson',
-          participantEmail: 'bob.j@email.com',
-          evaluationDate: '2025-11-03T09:15:00',
-          status: 'completed',
-          artifactsCount: 2,
-          completeness: 100,
-          issuesFound: 1,
-          priority: 'medium',
-          assignedDate: '2025-11-03',
-          dueDate: '2025-11-13',
-          completedDate: '2025-11-05'
-        },
-        {
-          id: 4,
-          studyName: 'Code Quality Comparison Study',
-          participantName: 'Alice Williams',
-          participantEmail: 'alice.w@email.com',
-          evaluationDate: '2025-11-04T16:45:00',
-          status: 'flagged',
-          artifactsCount: 2,
-          completeness: 60,
-          issuesFound: 5,
-          priority: 'high',
-          assignedDate: '2025-11-04',
-          dueDate: '2025-11-14'
-        },
-        {
-          id: 5,
-          studyName: 'UML Diagram Assessment',
-          participantName: 'Charlie Brown',
-          participantEmail: 'charlie.b@email.com',
-          evaluationDate: '2025-11-05T11:00:00',
-          status: 'pending',
-          artifactsCount: 3,
-          completeness: 75,
-          issuesFound: 3,
-          priority: 'medium',
-          assignedDate: '2025-11-05',
-          dueDate: '2025-11-15'
-        },
-        {
-          id: 6,
-          studyName: 'API Design Comparison',
-          participantName: 'David Lee',
-          participantEmail: 'david.lee@email.com',
-          evaluationDate: '2025-11-06T13:30:00',
-          status: 'in-progress',
-          artifactsCount: 2,
-          completeness: 40,
-          issuesFound: 1,
-          priority: 'low',
-          assignedDate: '2025-11-06',
-          dueDate: '2025-11-16'
-        },
-        {
-          id: 7,
-          studyName: 'Database Schema Review',
-          participantName: 'Emma Wilson',
-          participantEmail: 'emma.w@email.com',
-          evaluationDate: '2025-11-07T15:10:00',
-          status: 'completed',
-          artifactsCount: 4,
-          completeness: 100,
-          issuesFound: 0,
-          priority: 'low',
-          assignedDate: '2025-11-07',
-          dueDate: '2025-11-17',
-          completedDate: '2025-11-08'
-        },
-      ];
-      setReviews(mockReviews);
+  // ---------- Helper: backend DTO -> UI row ----------
+  const mapAssignment = (a) => {
+    // Status mapping:
+    // PENDING -> 'pending'
+    // ACCEPTED / IN_PROGRESS -> 'in-progress'
+    // COMPLETED -> 'completed'
+    // DECLINED -> satırı göstermeyelim (null döndürüp sonra filter(Boolean))
+    let status;
+    switch (a.status) {
+      case 'PENDING':
+        status = 'pending';
+        break;
+      case 'COMPLETED':
+        status = 'completed';
+        break;
+      case 'DECLINED':
+        return null; // listede göstermiyoruz
+      case 'ACCEPTED':
+      case 'IN_PROGRESS':
+      default:
+        status = 'in-progress';
+    }
+
+    // Eğer flaggedEvaluations > 0 ise ve completed değilse, status'i 'flagged' yapalım
+    const flaggedCount = a.flaggedEvaluations ?? 0;
+    if (flaggedCount > 0 && status !== 'completed') {
+      status = 'flagged';
+    }
+
+    return {
+      id: a.id,
+      studyName: a.studyTitle || 'Untitled study',
+      // Participant yok, assign eden researcher’ı burada gösteriyoruz
+      participantName: a.assignedByName || 'Study owner',
+      participantEmail: a.reviewerEmail || '',
+      evaluationDate: a.assignedAt,
+      status, // 'pending' | 'in-progress' | 'completed' | 'flagged'
+      priority: 'medium', // şimdilik sabit
+      completeness: a.progressPercentage ?? 0,
+      artifactsCount: a.totalEvaluations ?? 0,
+      issuesFound: flaggedCount,
+    };
+  };
+
+  const loadAssignments = async () => {
+    try {
+      setLoading(true);
+      const res = await reviewerAssignmentService.getMyAssignments();
+      const mapped = (res.data || [])
+        .map(mapAssignment)
+        .filter(Boolean); // DECLINED olanları atmıştık
+      setReviews(mapped);
+    } catch (err) {
+      console.error('Error loading assigned reviews', err);
+    } finally {
       setLoading(false);
-    }, 800);
+    }
+  };
+
+  React.useEffect(() => {
+    loadAssignments();
   }, []);
 
+  // ---------- Accept / Decline ----------
+  const handleAccept = async (id) => {
+    try {
+      await reviewerAssignmentService.acceptAssignment(id);
+      await loadAssignments(); // status in-progress olur, listede kalır
+    } catch (err) {
+      console.error('Error accepting assignment', err);
+      alert(err.response?.data?.message || 'Failed to accept assignment');
+    }
+  };
+
+  const handleDecline = async (id) => {
+    const reason = window.prompt('Reason for declining? (optional)');
+    try {
+      await reviewerAssignmentService.declineAssignment(id, reason || null);
+      await loadAssignments(); // DECLINED olan listeden düşer
+    } catch (err) {
+      console.error('Error declining assignment', err);
+      alert(err.response?.data?.message || 'Failed to decline assignment');
+    }
+  };
+
+  // ---------- Sort / Filter helpers ----------
   const handleRequestSort = (property) => {
     const isAsc = orderBy === property && order === 'asc';
     setOrder(isAsc ? 'desc' : 'asc');
@@ -383,7 +363,7 @@ export default function AssignedReviews({ embedded = false }) {
                     direction={orderBy === 'participant' ? order : 'asc'}
                     onClick={() => handleRequestSort('participant')}
                   >
-                    Participant
+                    Assigned By
                   </TableSortLabel>
                 </TableCell>
                 <TableCell>
@@ -473,7 +453,13 @@ export default function AssignedReviews({ embedded = false }) {
                         variant="determinate" 
                         value={review.completeness} 
                         sx={{ flexGrow: 1, height: 6, borderRadius: 1 }}
-                        color={review.completeness >= 80 ? 'success' : review.completeness >= 50 ? 'warning' : 'error'}
+                        color={
+                          review.completeness >= 80
+                            ? 'success'
+                            : review.completeness >= 50
+                            ? 'warning'
+                            : 'error'
+                        }
                       />
                       <Typography variant="caption" fontWeight="medium">
                         {review.completeness}%
@@ -496,15 +482,40 @@ export default function AssignedReviews({ embedded = false }) {
                     )}
                   </TableCell>
                   <TableCell align="center">
-                    <Tooltip title="Review Evaluation">
-                      <IconButton 
-                        size="small" 
-                        color="primary"
-                        onClick={() => navigate(`/reviewer/review/${review.id}`)}
-                      >
-                        <VisibilityIcon />
-                      </IconButton>
-                    </Tooltip>
+                    {review.status === 'pending' ? (
+                      <Stack direction="row" spacing={1} justifyContent="center">
+                        <Button
+                          size="small"
+                          color="success"
+                          variant="contained"
+                          startIcon={<CheckIcon />}
+                          onClick={() => handleAccept(review.id)}
+                        >
+                          Accept
+                        </Button>
+                        <Button
+                          size="small"
+                          color="error"
+                          variant="outlined"
+                          startIcon={<CloseIcon />}
+                          onClick={() => handleDecline(review.id)}
+                        >
+                          Decline
+                        </Button>
+                      </Stack>
+                    ) : (
+                      <Tooltip title="Open (when evaluation view is ready)">
+                        <span>
+                          <IconButton
+                            size="small"
+                            color="primary"
+                            onClick={() => navigate(`/reviewer/review/${review.id}`)}
+                          >
+                            <VisibilityIcon />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

@@ -3,6 +3,7 @@ package com.artifactcomparator.controller;
 import com.artifactcomparator.dto.ArtifactResponseDTO;
 import com.artifactcomparator.dto.AssignArtifactsRequest;
 import com.artifactcomparator.dto.StudyResponseDTO;
+import com.artifactcomparator.dto.AddTagsToArtifactRequest;
 import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.User;
@@ -14,6 +15,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -30,8 +32,9 @@ public class ArtifactController {
     private final ArtifactService artifactService;
     private final StudyRepository studyRepository;
 
-    // UC2-1: select multiple files and upload; UC2-2: verify & extract metadata
+    // UC2-1: upload
     @PostMapping
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<List<ArtifactResponseDTO>> upload(
             @RequestParam("files") List<MultipartFile> files,
             @RequestParam(value = "studyId", required = false) Long studyId,
@@ -52,11 +55,36 @@ public class ArtifactController {
     }
 
     @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<List<ArtifactResponseDTO>> mine(
             @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         return ResponseEntity.ok(artifactService.listMine(user));
+    }
+
+    // 🔍 UC2-4 / UC2-5: Search artifacts (text + tag filtreleri)
+    // Frontend: GET /artifacts/search?query=...&tagIds=1&tagIds=2
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
+    public ResponseEntity<List<ArtifactResponseDTO>> searchArtifacts(
+        @RequestParam(value = "query", required = false) String query,
+
+        // Axios çoğu zaman ?tagIds[]=1&tagIds[]=2 şeklinde gönderiyor
+        @RequestParam(value = "tagIds", required = false) List<Long> tagIds,
+        @RequestParam(value = "tagIds[]", required = false) List<Long> tagIdsBracket,
+
+        @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+
+        // Hangisi doluysa onu kullan
+        List<Long> effectiveTagIds = (tagIds != null && !tagIds.isEmpty())
+                ? tagIds
+                : tagIdsBracket;
+
+        List<ArtifactResponseDTO> results = artifactService.searchArtifacts(query, effectiveTagIds, user);
+        return ResponseEntity.ok(results);
     }
 
     // UC2-7: Get artifact details by ID (with authorization check)
@@ -72,18 +100,17 @@ public class ArtifactController {
 
     // UC2-3: Download artifact
     @GetMapping("/{id}/download")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<Resource> download(
             @PathVariable UUID id,
             @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
 
-        // Get artifact and file resource
         var result = artifactService.download(id, user);
         Artifact artifact = result.getArtifact();
         Resource resource = result.getResource();
 
-        // Encode filename properly for safe download
         String encodedFilename = URLEncoder.encode(
                 artifact.getOriginalFilename(), StandardCharsets.UTF_8
         ).replaceAll("\\+", "%20");
@@ -98,17 +125,19 @@ public class ArtifactController {
 
     // UC2-7: Delete artifact (only owner can delete)
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<Void> delete(
             @PathVariable UUID id,
             @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
-        artifactService.deleteById(id, user); // now matches ArtifactService signature
+        artifactService.deleteById(id, user);
         return ResponseEntity.noContent().build();
     }
 
     // UC2-6: Assign artifacts to a study
     @PostMapping("/{id}/assign-to-study/{studyId}")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<Void> assignToStudy(
             @PathVariable UUID id,
             @PathVariable Long studyId,
@@ -122,6 +151,7 @@ public class ArtifactController {
 
     // UC2-6: Unassign artifact from a study
     @DeleteMapping("/{id}/unassign-from-study/{studyId}")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<Void> unassignFromStudy(
             @PathVariable UUID id,
             @PathVariable Long studyId,
@@ -134,6 +164,7 @@ public class ArtifactController {
 
     // UC2-6: Get studies where this artifact is assigned
     @GetMapping("/{id}/studies")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<List<StudyResponseDTO>> getArtifactStudies(
             @PathVariable UUID id,
             @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
@@ -141,5 +172,31 @@ public class ArtifactController {
         User user = principal.getUser();
         List<StudyResponseDTO> studies = artifactService.getArtifactStudies(id, user);
         return ResponseEntity.ok(studies);
+    }
+
+    // 🟢 UC2-5: Add tags to artifact (RESEARCHER/ADMIN)
+    @PostMapping("/{id}/tags")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
+    public ResponseEntity<ArtifactResponseDTO> addTagsToArtifact(
+            @PathVariable("id") UUID artifactId,
+            @RequestBody AddTagsToArtifactRequest request,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        ArtifactResponseDTO dto = artifactService.addTagsToArtifact(artifactId, request.getTagIds(), user);
+        return ResponseEntity.ok(dto);
+    }
+
+    // 🟢 UC2-5: Remove tag from artifact (RESEARCHER/ADMIN)
+    @DeleteMapping("/{id}/tags/{tagId}")
+    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
+    public ResponseEntity<ArtifactResponseDTO> removeTagFromArtifact(
+            @PathVariable("id") UUID artifactId,
+            @PathVariable Long tagId,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        ArtifactResponseDTO dto = artifactService.removeTagFromArtifact(artifactId, tagId, user);
+        return ResponseEntity.ok(dto);
     }
 }
