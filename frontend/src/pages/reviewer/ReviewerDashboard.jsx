@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { reviewerAssignmentService } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { alpha } from '@mui/material/styles';
@@ -56,72 +57,66 @@ export default function ReviewerDashboard(props) {
   const [reviews, setReviews] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
 
-  // Simulated data - replace with API call
   React.useEffect(() => {
-    setLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      const mockReviews = [
-        {
-          id: 1,
-          studyName: 'Code Quality Comparison Study',
-          participantName: 'John Doe',
-          evaluationDate: '2025-11-01',
-          status: 'pending',
-          artifactsCount: 2,
-          completeness: 85,
-          issuesFound: 2,
-          priority: 'high'
-        },
-        {
-          id: 2,
-          studyName: 'AI vs Human Documentation',
-          participantName: 'Jane Smith',
-          evaluationDate: '2025-11-02',
-          status: 'pending',
-          artifactsCount: 2,
-          completeness: 95,
-          issuesFound: 0,
-          priority: 'low'
-        },
-        {
-          id: 3,
-          studyName: 'Test Case Evaluation',
-          participantName: 'Bob Johnson',
-          evaluationDate: '2025-11-03',
-          status: 'completed',
-          artifactsCount: 2,
-          completeness: 100,
-          issuesFound: 1,
-          priority: 'medium'
-        },
-        {
-          id: 4,
-          studyName: 'Code Quality Comparison Study',
-          participantName: 'Alice Williams',
-          evaluationDate: '2025-11-04',
-          status: 'flagged',
-          artifactsCount: 2,
-          completeness: 60,
-          issuesFound: 5,
-          priority: 'high'
-        },
-        {
-          id: 5,
-          studyName: 'UML Diagram Assessment',
-          participantName: 'Charlie Brown',
-          evaluationDate: '2025-11-05',
-          status: 'pending',
-          artifactsCount: 3,
-          completeness: 75,
-          issuesFound: 3,
-          priority: 'medium'
-        },
-      ];
-      setReviews(mockReviews);
-      setLoading(false);
-    }, 500);
+    const load = async () => {
+      try {
+        setLoading(true);
+
+        // Tüm assignment'ları alalım (veya istersen pending+active ayrı da çekebilirsin)
+        const res = await reviewerAssignmentService.getMyAssignments();
+
+        const mapped = (res.data || []).map((a) => {
+          // Backend status: PENDING, ACCEPTED, IN_PROGRESS, COMPLETED
+          let status;
+          switch (a.status) {
+            case 'PENDING':
+              status = 'pending';
+              break;
+            case 'COMPLETED':
+              status = 'completed';
+              break;
+            case 'IN_PROGRESS':
+            case 'ACCEPTED':
+            default:
+              status = 'pending'; // dashboard'ta "pending reviews" kartına girsin
+              break;
+          }
+
+          return {
+            id: a.id,
+            studyName: a.studyTitle || 'Untitled study',
+
+            // Şimdilik participant yok, o yüzden assign eden researcher'ı burada gösteriyoruz
+            participantName: a.assignedByName || 'Study owner',
+
+            // Reviewer email'i varsa dursun, bazı yerlerde işine yarayabilir
+            participantEmail: a.reviewerEmail || '',
+
+            // AssignedAt tarihini "review görevinin başlangıç tarihi" gibi kullanıyoruz
+            evaluationDate: a.assignedAt,
+
+            status,
+            priority: 'medium', // istersen backend'e gerçek priority alanı eklersin
+
+            // İlerleme ve sayılar doğrudan ReviewerAssignmentDTO'dan:
+            completeness: a.progressPercentage ?? 0,
+            artifactsCount: a.totalEvaluations ?? 0,
+            issuesFound: a.flaggedEvaluations ?? 0,
+          };
+        });
+
+        setReviews(mapped);
+      } catch (err) {
+        console.error('Error loading reviewer dashboard data', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    load();
   }, []);
+
+
 
   const pendingReviews = reviews.filter(r => r.status === 'pending');
   const completedReviews = reviews.filter(r => r.status === 'completed');
