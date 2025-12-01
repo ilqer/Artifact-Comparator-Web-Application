@@ -147,8 +147,17 @@ public class GradingService {
                 return false;
             }
             String userAnswer = answer.getAnswerText().trim().toLowerCase();
-            String correctAnswer = question.getCorrectAnswer().trim().toLowerCase();
-            return userAnswer.equals(correctAnswer);
+
+            // First try to use correctAnswer field if populated
+            if (question.getCorrectAnswer() != null && !question.getCorrectAnswer().trim().isEmpty()) {
+                String correctAnswer = question.getCorrectAnswer().trim().toLowerCase();
+                return userAnswer.equals(correctAnswer);
+            }
+
+            // Fall back to checking options (for backwards compatibility with old questions)
+            return question.getOptions().stream()
+                    .filter(QuestionOption::getIsCorrect)
+                    .anyMatch(opt -> opt.getOptionText().trim().equalsIgnoreCase(userAnswer));
         }
 
         return false;

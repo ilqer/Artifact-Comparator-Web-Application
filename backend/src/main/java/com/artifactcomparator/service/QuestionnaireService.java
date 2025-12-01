@@ -28,11 +28,14 @@ public class QuestionnaireService {
     @Transactional
     public QuestionnaireResponseDTO createQuestionnaire(QuestionnaireCreateDTO dto) {
         User researcher = getCurrentUser();
-    
+
         if (!researcher.getRole().equals(User.Role.RESEARCHER)) {
             throw new IllegalStateException("Only researchers can create questionnaires");
         }
-    
+
+        // Validate questions before creating
+        validateQuestions(dto.getQuestions());
+
         Questionnaire questionnaire = Questionnaire.builder()
                 .title(dto.getTitle())
                 .description(dto.getDescription())
@@ -49,22 +52,22 @@ public class QuestionnaireService {
                 .version(1)
                 .isActive(true)
                 .build();
-    
+
         // Add questions
         for (int i = 0; i < dto.getQuestions().size(); i++) {
             QuestionCreateDTO questionDTO = dto.getQuestions().get(i);
             Question question = createQuestionFromDTO(questionDTO, questionnaire, i);
             questionnaire.addQuestion(question);
         }
-    
+
         // Calculate total points
         questionnaire.calculateTotalPoints();
-    
+
         Questionnaire saved = questionnaireRepository.save(questionnaire);
-    
+
         // Create initial version history for all questions
         saved.getQuestions().forEach(this::createQuestionVersion);
-    
+
         return convertToResponseDTO(saved);
     }
     
@@ -244,7 +247,7 @@ public class QuestionnaireService {
                 .version(1)
                 .isActive(true)
                 .build();
-        
+
         // Add options for MCQ and True/False
         if (dto.getOptions() != null && !dto.getOptions().isEmpty()) {
             for (int i = 0; i < dto.getOptions().size(); i++) {
@@ -255,9 +258,14 @@ public class QuestionnaireService {
                         .displayOrder(optionDTO.getDisplayOrder() != null ? optionDTO.getDisplayOrder() : i)
                         .build();
                 question.addOption(option);
+
+                // For TRUE_FALSE questions, set correctAnswer from the option marked as correct
+                if (dto.getType() == Question.QuestionType.TRUE_FALSE && option.getIsCorrect()) {
+                    question.setCorrectAnswer(option.getOptionText().toLowerCase());
+                }
             }
         }
-        
+
         return question;
     }
     
@@ -271,7 +279,7 @@ public class QuestionnaireService {
                 .version(1)
                 .isActive(true)
                 .build();
-        
+
         // Add options
         if (dto.getOptions() != null && !dto.getOptions().isEmpty()) {
             for (int i = 0; i < dto.getOptions().size(); i++) {
@@ -282,9 +290,14 @@ public class QuestionnaireService {
                         .displayOrder(optionDTO.getDisplayOrder() != null ? optionDTO.getDisplayOrder() : i)
                         .build();
                 question.addOption(option);
+
+                // For TRUE_FALSE questions, set correctAnswer from the option marked as correct
+                if (dto.getType() == Question.QuestionType.TRUE_FALSE && option.getIsCorrect()) {
+                    question.setCorrectAnswer(option.getOptionText().toLowerCase());
+                }
             }
         }
-        
+
         return question;
     }
     
@@ -320,7 +333,51 @@ public class QuestionnaireService {
         
         questionVersionRepository.save(version);
     }
-    
+
+    private void validateQuestions(List<QuestionCreateDTO> questions) {
+        for (int i = 0; i < questions.size(); i++) {
+            QuestionCreateDTO question = questions.get(i);
+            String questionLabel = "Question " + (i + 1);
+
+            // Validate MCQ has options and at least one correct option
+            if (question.getType() == Question.QuestionType.MULTIPLE_CHOICE) {
+                if (question.getOptions() == null || question.getOptions().isEmpty()) {
+                    throw new IllegalArgumentException(questionLabel + ": Multiple choice questions must have options");
+                }
+
+                long correctCount = question.getOptions().stream()
+                        .filter(opt -> opt.getIsCorrect() != null && opt.getIsCorrect())
+                        .count();
+
+                if (correctCount == 0) {
+                    throw new IllegalArgumentException(questionLabel + ": Multiple choice questions must have at least one correct option");
+                }
+            }
+
+            // Validate True/False has exactly 2 options and at least one correct
+            if (question.getType() == Question.QuestionType.TRUE_FALSE) {
+                if (question.getOptions() == null || question.getOptions().size() != 2) {
+                    throw new IllegalArgumentException(questionLabel + ": True/False questions must have exactly 2 options");
+                }
+
+                long correctCount = question.getOptions().stream()
+                        .filter(opt -> opt.getIsCorrect() != null && opt.getIsCorrect())
+                        .count();
+
+                if (correctCount != 1) {
+                    throw new IllegalArgumentException(questionLabel + ": True/False questions must have exactly one correct option");
+                }
+            }
+
+            // Validate Short Answer has correct answer
+            if (question.getType() == Question.QuestionType.SHORT_ANSWER) {
+                if (question.getCorrectAnswer() == null || question.getCorrectAnswer().trim().isEmpty()) {
+                    throw new IllegalArgumentException(questionLabel + ": Short answer questions must have a correct answer");
+                }
+            }
+        }
+    }
+
     private void validateImportData(QuestionnaireImportDTO importDTO) {
         // Validate each question
         for (QuestionImportDTO question : importDTO.getQuestions()) {
