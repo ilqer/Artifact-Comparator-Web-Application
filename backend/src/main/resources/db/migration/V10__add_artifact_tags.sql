@@ -1,4 +1,4 @@
--- V4__add_artifact_tags.sql
+-- V10__add_artifact_tags.sql
 -- Migration script for UC2-5: Artifact Tags and Classification
 
 -- Enable required extensions for trigram search
