@@ -30,8 +30,18 @@ public class QuizSubmissionService {
     /**
      * Start a new quiz attempt
      */
-    @Transactional
     public QuizSubmissionDTO startQuizAttempt(Long assignmentId) {
+        try {
+            return startQuizAttemptInternal(assignmentId);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // Handle race condition: submission was created by concurrent request
+            log.warn("Duplicate submission detected for assignment {}, fetching existing submission", assignmentId);
+            return getExistingSubmission(assignmentId);
+        }
+    }
+
+    @Transactional
+    private QuizSubmissionDTO startQuizAttemptInternal(Long assignmentId) {
         User participant = getCurrentUser();
 
         QuizAssignment assignment = assignmentRepository.findById(assignmentId)
@@ -42,7 +52,13 @@ public class QuizSubmissionService {
             throw new IllegalStateException("You can only start your own quiz assignments");
         }
 
-        // Check if assignment is accepted
+        // Auto-accept pending assignments when participant starts the quiz
+        if (assignment.getStatus() == QuizAssignment.AssignmentStatus.PENDING) {
+            assignment.accept();
+            assignmentRepository.save(assignment);
+        }
+
+        // Check if assignment is in a valid state to start
         if (assignment.getStatus() != QuizAssignment.AssignmentStatus.ACCEPTED &&
             assignment.getStatus() != QuizAssignment.AssignmentStatus.IN_PROGRESS) {
             throw new IllegalStateException("Quiz assignment must be accepted before starting");
@@ -86,6 +102,23 @@ public class QuizSubmissionService {
                 attemptNumber, assignmentId, participant.getUsername());
 
         return convertToDTO(submission);
+    }
+
+    @Transactional(readOnly = true)
+    private QuizSubmissionDTO getExistingSubmission(Long assignmentId) {
+        QuizAssignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Quiz assignment not found"));
+
+        int attemptNumber = assignment.getAttemptsTaken() + 1;
+
+        QuizSubmission existingSubmission = submissionRepository
+                .findByQuizAssignmentIdAndAttemptNumber(assignmentId, attemptNumber)
+                .orElseThrow(() -> new IllegalStateException("Failed to retrieve submission after race condition"));
+
+        log.info("Returning existing submission {} for assignment {} after handling race condition",
+                existingSubmission.getId(), assignmentId);
+
+        return convertToDTO(existingSubmission);
     }
 
     /**

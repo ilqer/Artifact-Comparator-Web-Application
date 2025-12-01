@@ -62,6 +62,8 @@ const QuizPage = () => {
 
   // Initialize quiz
   useEffect(() => {
+    let isMounted = true;
+
     const startQuiz = async () => {
       try {
         setLoading(true);
@@ -69,10 +71,16 @@ const QuizPage = () => {
 
         // Start quiz attempt
         const submissionResponse = await quizSubmissionService.startQuizAttempt(quizId);
+
+        if (!isMounted) return; // Prevent state updates if component unmounted
+
         setSubmission(submissionResponse.data);
 
         // Get quiz questions
         const quizResponse = await quizSubmissionService.getQuizForTaking(submissionResponse.data.id);
+
+        if (!isMounted) return; // Prevent state updates if component unmounted
+
         setQuiz(quizResponse.data);
 
         // Initialize timer if time limit exists
@@ -84,13 +92,21 @@ const QuizPage = () => {
         }
       } catch (err) {
         console.error('Error starting quiz:', err);
-        setError(err.response?.data?.message || 'Failed to load quiz. Please try again.');
+        if (isMounted) {
+          setError(err.response?.data?.message || 'Failed to load quiz. Please try again.');
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
     startQuiz();
+
+    return () => {
+      isMounted = false; // Cleanup: mark as unmounted
+    };
   }, [quizId]);
 
   // Timer countdown
