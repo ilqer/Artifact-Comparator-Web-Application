@@ -57,67 +57,91 @@ public class ArtifactService {
     @Transactional
     public List<ArtifactResponseDTO> upload(User user, List<MultipartFile> files, Study studyOpt) {
         ensureStorage();
-        var allowed = allowed();
+        var allowedMime = allowed();  // from application.properties
+
+        // 🔹 Ek uzantı listesi (mock artifact'ler için gerekli tüm dosya türlerini destekler)
+        final Set<String> allowedExtensions = Set.of(
+                "json", "md", "zip", "png", "jpg", "jpeg", "webp",
+                "csv", "txt", "diff", "pkl", "java", "pdf"
+        );
 
         List<ArtifactResponseDTO> saved = new ArrayList<>();
-        for (MultipartFile mf : files) {
-            if (mf.isEmpty()) throw new IllegalArgumentException("Empty file: " + mf.getOriginalFilename());
-            if (mf.getSize() > maxSize) throw new IllegalArgumentException(mf.getOriginalFilename() + " exceeds max size");
-            String ct = Optional.ofNullable(mf.getContentType()).orElse("application/octet-stream");
-            if (!allowed.contains(ct)) throw new IllegalArgumentException(mf.getOriginalFilename() + " has unsupported content type: " + ct);
 
-            // STEP 1: Save to temporary location first to compute hash
-            String tempName = "temp-" + UUID.randomUUID() + "-" + sanitize(mf.getOriginalFilename());
+        for (MultipartFile mf : files) {
+
+            if (mf.isEmpty())
+                throw new IllegalArgumentException("Empty file: " + mf.getOriginalFilename());
+
+            if (mf.getSize() > maxSize)
+                throw new IllegalArgumentException(mf.getOriginalFilename() + " exceeds max size");
+
+            // 🔹 MIME type’ı al, yoksa application/octet-stream olarak kabul et
+            String ct = Optional.ofNullable(mf.getContentType()).orElse("application/octet-stream");
+
+            // 🔹 Uzantıyı çıkar
+            String originalName = mf.getOriginalFilename();
+            String ext = "";
+            if (originalName != null && originalName.contains(".")) {
+                ext = originalName.substring(originalName.lastIndexOf('.') + 1).toLowerCase();
+            }
+
+            // 🔹 MIME + extension ikili kontrolü
+            if (!allowedMime.contains(ct) && !allowedExtensions.contains(ext)) {
+                throw new IllegalArgumentException(
+                        originalName + " has unsupported type. contentType=" + ct + ", ext=" + ext
+                );
+            }
+
+            // STEP 1 — Temp'e kaydet
+            String tempName = "temp-" + UUID.randomUUID() + "-" + sanitize(originalName);
             Path tempPath = Path.of(storageDir).resolve(tempName);
 
             try (InputStream in = mf.getInputStream()) {
                 Files.copy(in, tempPath, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
-                throw new RuntimeException("Failed saving " + mf.getOriginalFilename(), e);
+                throw new RuntimeException("Failed saving " + originalName, e);
             }
 
-            // STEP 2: Compute hash from temp file
+            // STEP 2 — SHA256 hesapla
             String sha256;
             try {
                 sha256 = sha256Hex(tempPath);
             } catch (Exception e) {
-                // Clean up temp file on error
                 try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
-                throw new RuntimeException("Failed hashing " + mf.getOriginalFilename(), e);
+                throw new RuntimeException("Failed hashing " + originalName, e);
             }
 
-            // STEP 3: Check for duplicates BEFORE saving to database
-            Optional<Artifact> existingArtifact = artifactRepository.findBySha256(sha256);
-            if (existingArtifact.isPresent()) {
-                // Delete the temp file since it's a duplicate
-                try {
-                    Files.deleteIfExists(tempPath);
-                } catch (IOException ignored) {}
+            // STEP 3 — duplicate kontrolü
+            Optional<Artifact> existing = artifactRepository.findBySha256(sha256);
+            if (existing.isPresent()) {
+                try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
 
-                // Return the existing artifact with duplicate flag
-                ArtifactResponseDTO dto = toDto(existingArtifact.get());
+                ArtifactResponseDTO dto = toDto(existing.get());
                 dto.setDuplicate(true);
                 saved.add(dto);
-                continue; // Skip to next file
+                continue;
             }
 
-            // STEP 4: File is unique - rename temp to final name and extract metadata
-            String storedName = UUID.randomUUID() + "-" + sanitize(mf.getOriginalFilename());
+            // STEP 4 — Temp'i final konumuna taşı
+            String storedName = UUID.randomUUID() + "-" + sanitize(originalName);
             Path finalPath = Path.of(storageDir).resolve(storedName);
 
             try {
                 Files.move(tempPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
-                throw new RuntimeException("Failed moving file " + mf.getOriginalFilename(), e);
+                throw new RuntimeException("Failed moving file " + originalName, e);
             }
 
-            // STEP 5: Extract metadata
+            // STEP 5 — Metadata extraction
             Integer width = null, height = null, pages = null;
             try {
                 if (ct.startsWith("image/")) {
                     BufferedImage img = ImageIO.read(finalPath.toFile());
-                    if (img != null) { width = img.getWidth(); height = img.getHeight(); }
+                    if (img != null) {
+                        width = img.getWidth();
+                        height = img.getHeight();
+                    }
                 } else if (ct.equals("application/pdf")) {
                     try (PDDocument doc = PDDocument.load(finalPath.toFile())) {
                         pages = doc.getNumberOfPages();
@@ -125,13 +149,13 @@ public class ArtifactService {
                 }
             } catch (Exception ignored) {}
 
-            // STEP 6: Save to database
+            // STEP 6 — Database'e kaydet
             Artifact a = Artifact.builder()
-                    .originalFilename(mf.getOriginalFilename())
+                    .originalFilename(originalName)
                     .storedFilename(storedName)
                     .contentType(ct)
                     .sizeBytes(mf.getSize())
-                    .sha256(sha256)   // DB’de kalıyor, DTO’ya gitmiyor
+                    .sha256(sha256)
                     .width(width)
                     .height(height)
                     .pageCount(pages)
@@ -144,8 +168,10 @@ public class ArtifactService {
             dto.setDuplicate(false);
             saved.add(dto);
         }
+
         return saved;
     }
+
 
     public List<ArtifactResponseDTO> listMine(User user) {
         return artifactRepository.findByUploadedByOrderByCreatedAtDesc(user)
