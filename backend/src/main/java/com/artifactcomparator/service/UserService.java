@@ -136,7 +136,7 @@ public class UserService {
     }
 
     @Transactional
-    public UserDTO updateUser(Long id,String email, String fullName, String currentPassword, String newPassword) {
+    public UserDTO updateUser(Long id,String email, String fullName, String currentPassword, String newPassword, String geminiApiKey) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
@@ -156,6 +156,16 @@ public class UserService {
                 throw new RuntimeException("Current password is incorrect");
             }
             user.setPassword(passwordEncoder.encode(newPassword));
+        }
+
+        // Only researchers can set/update Gemini API key
+        // Allow empty string to clear the API key, or a non-empty value to set it
+        if (geminiApiKey != null && user.getRole() == User.Role.RESEARCHER) {
+            // If empty string is sent, clear the API key; otherwise set it
+            user.setGeminiApiKey(geminiApiKey.trim().isEmpty() ? null : geminiApiKey.trim());
+        } else if (geminiApiKey != null && user.getRole() != User.Role.RESEARCHER) {
+            // Non-researchers trying to set API key - silently ignore (don't throw error)
+            // This allows the update to proceed for other fields
         }
 
         User updatedUser = userRepository.save(user);

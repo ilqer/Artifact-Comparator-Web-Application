@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Box, Container, Paper, Typography, Button, Card, CardContent,
-  Chip, Stack, Divider, CircularProgress, Alert, IconButton
+  Chip, Stack, Divider, CircularProgress, Alert, IconButton,
+  AppBar, Toolbar, CssBaseline
 } from '@mui/material';
 import {
   Edit as EditIcon, Delete as DeleteIcon, ArrowBack as ArrowBackIcon,
@@ -11,6 +12,8 @@ import {
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
 import { quizAssignmentService } from '../../../services/api';
+import AppTheme from '../../../shared-theme/AppTheme';
+import ColorModeSelect from '../../../shared-theme/ColorModeSelect';
 
 const QuestionnaireView = () => {
   const navigate = useNavigate();
@@ -89,32 +92,45 @@ const QuestionnaireView = () => {
 
   if (loading) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-          <CircularProgress />
-        </Box>
-      </Container>
+      <AppTheme>
+        <CssBaseline />
+        <Container maxWidth="lg" sx={{ py: 4 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+            <CircularProgress />
+          </Box>
+        </Container>
+      </AppTheme>
     );
   }
 
   if (!questionnaire) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="error">Questionnaire not found</Alert>
-      </Container>
+      <AppTheme>
+        <CssBaseline />
+        <Container maxWidth="lg" sx={{ py: 4 }}>
+          <Alert severity="error">Questionnaire not found</Alert>
+        </Container>
+      </AppTheme>
     );
   }
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    <AppTheme>
+      <CssBaseline />
+      <AppBar position="fixed" color="default" elevation={0}>
+        <Toolbar>
+          <IconButton edge="start" color="inherit" onClick={() => navigate('/researcher/questionnaires')} sx={{ mr: 1 }}>
+            <ArrowBackIcon />
+          </IconButton>
+          <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+            {questionnaire.title}
+          </Typography>
+          <ColorModeSelect />
+        </Toolbar>
+      </AppBar>
+      <Box sx={{ mt: 8 }} />
+      <Container maxWidth="lg" sx={{ py: 4 }}>
       <Box sx={{ mb: 3 }}>
-        <Button
-          startIcon={<ArrowBackIcon />}
-          onClick={() => navigate('/researcher/questionnaires')}
-          sx={{ mb: 2 }}
-        >
-          Back to Questionnaires
-        </Button>
         
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
           <Box>
@@ -404,6 +420,7 @@ const QuestionnaireView = () => {
         ))}
       </Stack>
     </Container>
+    </AppTheme>
   );
 };
 

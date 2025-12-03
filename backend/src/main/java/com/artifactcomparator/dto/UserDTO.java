@@ -35,6 +35,7 @@ public class UserDTO {
     private Boolean reactivationRejected;
     private Boolean researcherRequested;
     private Boolean researcherRejected;
+    private String geminiApiKey; // Only for researchers
     
     public static UserDTO fromEntity(User user) {
         UserDTO dto = new UserDTO();
@@ -48,6 +49,7 @@ public class UserDTO {
         dto.setUpdatedAt(user.getUpdatedAt());
         dto.setReactivationRequested(user.getReactivationRequested());
         dto.setReactivationRejected(user.getReactivationRejected());
+        dto.setGeminiApiKey(user.getGeminiApiKey());
         // researcherRequested and researcherRejected will be set separately by UserService
         return dto;
     }

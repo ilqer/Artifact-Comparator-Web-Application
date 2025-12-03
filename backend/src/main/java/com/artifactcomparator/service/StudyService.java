@@ -27,6 +27,7 @@ public class StudyService {
     private final EvaluationCriterionRepository evaluationCriterionRepository;
     private final StudyArtifactRepository studyArtifactRepository;
     private final ArtifactRepository artifactRepository;
+    private final ParticipantEvaluationReviewRepository evaluationReviewRepository;
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -656,4 +657,227 @@ public class StudyService {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalStateException("Current user not found"));
     }
+    
+    /**
+     * Get dashboard overview statistics for the current researcher
+     */
+    public DashboardOverviewDTO getDashboardOverview() {
+        User researcher = getCurrentUser();
+        
+        if (!researcher.getRole().equals(User.Role.RESEARCHER)) {
+            throw new IllegalStateException("Only researchers can access dashboard overview");
+        }
+        
+        List<Study> myStudies = studyRepository.findByResearcherId(researcher.getId());
+        
+        // Calculate overall statistics
+        int totalStudies = myStudies.size();
+        int activeStudies = (int) myStudies.stream()
+                .filter(s -> s.getStatus() == StudyStatus.ACTIVE)
+                .count();
+        int draftStudies = (int) myStudies.stream()
+                .filter(s -> s.getStatus() == StudyStatus.DRAFT)
+                .count();
+        int completedStudies = (int) myStudies.stream()
+                .filter(s -> s.getStatus() == StudyStatus.COMPLETED)
+                .count();
+        
+        // Calculate participant and artifact statistics
+        int totalParticipants = 0;
+        int totalArtifacts = 0;
+        double totalCompletionRate = 0;
+        double totalRating = 0;
+        int studiesWithRatings = 0;
+        
+        List<DashboardOverviewDTO.StudyStatDTO> studyStats = myStudies.stream()
+                .map(study -> {
+                    List<StudyEnrollment> enrollments = enrollmentRepository.findByStudyId(study.getId());
+                    int participantCount = enrollments.size();
+                    int completed = (int) enrollments.stream()
+                            .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                            .count();
+                    
+                    double completionPercentage = participantCount > 0 
+                            ? (completed * 100.0 / participantCount) 
+                            : 0.0;
+                    
+                    List<ParticipantEvaluationReview> reviews = 
+                            evaluationReviewRepository.findByStudyIdOrderByCreatedAtDesc(study.getId());
+                    
+                    Double avgRating = reviews.stream()
+                            .map(ParticipantEvaluationReview::getAverageRating)
+                            .filter(r -> r != null)
+                            .mapToDouble(Double::doubleValue)
+                            .average()
+                            .orElse(0.0);
+                    
+                    return DashboardOverviewDTO.StudyStatDTO.builder()
+                            .studyId(study.getId())
+                            .studyTitle(study.getTitle())
+                            .status(study.getStatus().name())
+                            .participantCount(participantCount)
+                            .completedParticipants(completed)
+                            .completionPercentage(Math.round(completionPercentage * 10) / 10.0)
+                            .averageRating(Math.round(avgRating * 10) / 10.0)
+                            .totalEvaluations(reviews.size())
+                            .build();
+                })
+                .toList();
+        
+        // Aggregate totals
+        for (DashboardOverviewDTO.StudyStatDTO stat : studyStats) {
+            totalParticipants += stat.getParticipantCount();
+            totalCompletionRate += stat.getCompletionPercentage();
+            if (stat.getAverageRating() > 0) {
+                totalRating += stat.getAverageRating();
+                studiesWithRatings++;
+            }
+        }
+        
+        // Count artifacts
+        for (Study study : myStudies) {
+            totalArtifacts += studyArtifactRepository.findByStudyIdOrderByDisplayOrderAsc(study.getId()).size();
+        }
+        
+        double averageCompletionRate = !studyStats.isEmpty() 
+                ? Math.round((totalCompletionRate / studyStats.size()) * 10) / 10.0 
+                : 0.0;
+        
+        double averageRating = studiesWithRatings > 0 
+                ? Math.round((totalRating / studiesWithRatings) * 10) / 10.0 
+                : 0.0;
+        
+        return DashboardOverviewDTO.builder()
+                .totalStudies(totalStudies)
+                .activeStudies(activeStudies)
+                .draftStudies(draftStudies)
+                .completedStudies(completedStudies)
+                .totalParticipants(totalParticipants)
+                .totalArtifacts(totalArtifacts)
+                .averageCompletionRate(averageCompletionRate)
+                .averageRating(averageRating)
+                .studyStats(studyStats)
+                .build();
+    }
+    
+    /**
+     * Get detailed statistics for a specific study
+     */
+    public StudyStatisticsDTO getStudyStatistics(Long studyId) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Check if user is the researcher or admin
+        if (!study.getResearcher().getId().equals(currentUser.getId()) 
+                && !currentUser.getRole().equals(User.Role.ADMIN)) {
+            throw new IllegalStateException("Not authorized to view this study's statistics");
+        }
+        
+        List<StudyEnrollment> enrollments = enrollmentRepository.findByStudyId(studyId);
+        
+        int totalEnrolled = enrollments.size();
+        int activeParticipants = (int) enrollments.stream()
+                .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS)
+                .count();
+        int completedParticipants = (int) enrollments.stream()
+                .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                .count();
+        int droppedParticipants = (int) enrollments.stream()
+                .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.DROPPED)
+                .count();
+        
+        double completionRate = totalEnrolled > 0 
+                ? Math.round((completedParticipants * 100.0 / totalEnrolled) * 10) / 10.0 
+                : 0.0;
+        
+        List<ParticipantEvaluationReview> reviews = 
+                evaluationReviewRepository.findByStudyIdOrderByCreatedAtDesc(studyId);
+        
+        int totalEvaluations = reviews.size();
+        int completedEvaluations = (int) reviews.stream()
+                .filter(r -> r.getReviewedAt() != null)
+                .count();
+        int pendingEvaluations = totalEvaluations - completedEvaluations;
+        
+        int acceptedReviews = (int) reviews.stream()
+                .filter(r -> r.getDecision() == ParticipantEvaluationReview.ReviewDecision.ACCEPTED)
+                .count();
+        int rejectedReviews = (int) reviews.stream()
+                .filter(r -> r.getDecision() == ParticipantEvaluationReview.ReviewDecision.REJECTED)
+                .count();
+        int flaggedReviews = (int) reviews.stream()
+                .filter(r -> r.getDecision() == ParticipantEvaluationReview.ReviewDecision.FLAGGED)
+                .count();
+        int pendingReviews = (int) reviews.stream()
+                .filter(r -> r.getDecision() == ParticipantEvaluationReview.ReviewDecision.PENDING)
+                .count();
+        
+        Double avgQuality = reviews.stream()
+                .map(ParticipantEvaluationReview::getQualityRating)
+                .filter(r -> r != null)
+                .mapToDouble(Integer::doubleValue)
+                .average()
+                .orElse(0.0);
+        
+        Double avgConsistency = reviews.stream()
+                .map(ParticipantEvaluationReview::getConsistencyRating)
+                .filter(r -> r != null)
+                .mapToDouble(Integer::doubleValue)
+                .average()
+                .orElse(0.0);
+        
+        Double avgCompleteness = reviews.stream()
+                .map(ParticipantEvaluationReview::getCompletenessRating)
+                .filter(r -> r != null)
+                .mapToDouble(Integer::doubleValue)
+                .average()
+                .orElse(0.0);
+        
+        Double overallAvg = reviews.stream()
+                .map(ParticipantEvaluationReview::getAverageRating)
+                .filter(r -> r != null)
+                .mapToDouble(Double::doubleValue)
+                .average()
+                .orElse(0.0);
+        
+        Integer avgTime = (int) reviews.stream()
+                .map(ParticipantEvaluationReview::getEvaluationTimeMinutes)
+                .filter(t -> t != null)
+                .mapToInt(Integer::intValue)
+                .average()
+                .orElse(0.0);
+        
+        LocalDateTime lastActivity = reviews.stream()
+                .map(ParticipantEvaluationReview::getReviewedAt)
+                .filter(d -> d != null)
+                .max(LocalDateTime::compareTo)
+                .orElse(null);
+        
+        return StudyStatisticsDTO.builder()
+                .studyId(study.getId())
+                .studyTitle(study.getTitle())
+                .status(study.getStatus().name())
+                .totalEnrolled(totalEnrolled)
+                .activeParticipants(activeParticipants)
+                .completedParticipants(completedParticipants)
+                .droppedParticipants(droppedParticipants)
+                .completionRate(completionRate)
+                .totalEvaluations(totalEvaluations)
+                .completedEvaluations(completedEvaluations)
+                .pendingEvaluations(pendingEvaluations)
+                .averageQualityRating(Math.round(avgQuality * 10) / 10.0)
+                .averageConsistencyRating(Math.round(avgConsistency * 10) / 10.0)
+                .averageCompletenessRating(Math.round(avgCompleteness * 10) / 10.0)
+                .overallAverageRating(Math.round(overallAvg * 10) / 10.0)
+                .acceptedReviews(acceptedReviews)
+                .rejectedReviews(rejectedReviews)
+                .flaggedReviews(flaggedReviews)
+                .pendingReviews(pendingReviews)
+                .averageEvaluationTimeMinutes(avgTime)
+                .lastActivityAt(lastActivity)
+                .build();
+    }
 }
+

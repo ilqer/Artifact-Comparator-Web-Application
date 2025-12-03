@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { aiQuestionService } from '../../services/aiQuestionService';
+import { questionnaireService } from '../../services/questionnaireService';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 import AppBar from '@mui/material/AppBar';
@@ -35,6 +37,8 @@ import Chip from '@mui/material/Chip';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import { useColorScheme } from '@mui/material/styles';
@@ -66,7 +70,7 @@ const languageLabels = { java: 'Java', python: 'Python', cpp: 'C++', javascript:
 
 const difficultyColors = { beginner: '#4caf50', intermediate: '#ff9800', advanced: '#ff5722', expert: '#f44336' };
 
-const CreateQuiz = () => {
+const CreateQuiz = ({ embedded = false }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   
@@ -76,6 +80,28 @@ const CreateQuiz = () => {
     domain: '',
     timeLimit: ''
   });
+  
+  const [questionnaires, setQuestionnaires] = useState([]);
+  const [loadingQuestionnaires, setLoadingQuestionnaires] = useState(true);
+  const [generatingQuestions, setGeneratingQuestions] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  useEffect(() => {
+    loadQuestionnaires();
+  }, []);
+
+  const loadQuestionnaires = async () => {
+    try {
+      setLoadingQuestionnaires(true);
+      const response = await questionnaireService.getMyQuestionnaires();
+      setQuestionnaires(response.data || []);
+    } catch (err) {
+      setErrorMessage('Failed to load questionnaires');
+    } finally {
+      setLoadingQuestionnaires(false);
+    }
+  };
   
   const [questions, setQuestions] = useState([{
     text: '',
@@ -129,20 +155,86 @@ const CreateQuiz = () => {
     }]);
   };
 
-  const addSuggestedQuestions = () => {
-    const suggested = aiSuggestedQuestions[selectedTopic] || [];
-    const newQuestions = suggested.map(q => ({
-      text: q.text,
-      type: q.type,
-      options: q.options || (q.type === 'TRUE_FALSE' ? ['True', 'False'] : []),
-      correctAnswer: q.correctAnswer,
-      codeSnippet: '',
-      codeLanguage: 'javascript',
-      difficulty: q.difficulty
-    }));
-    setQuestions([...questions, ...newQuestions]);
-    setAiDialogOpen(false);
-    setSelectedTopic('');
+  const addSuggestedQuestions = async () => {
+    if (!user?.geminiApiKey) {
+      setErrorMessage('Please add your Google Gemini API key in your profile settings first.');
+      return;
+    }
+
+    if (!selectedTopic || !formData.title) {
+      setErrorMessage('Please enter a quiz title and select a topic first.');
+      return;
+    }
+
+    try {
+      setGeneratingQuestions(true);
+      setErrorMessage('');
+      setSuccessMessage('');
+
+      // First, create a temporary questionnaire to generate questions for
+      const questionnaireResponse = await questionnaireService.createQuestionnaire({
+        title: formData.title,
+        description: formData.description || 'AI Generated Quiz',
+        skillDomain: formData.domain || selectedTopic,
+        timeLimit: parseInt(formData.timeLimit) || 30,
+      });
+
+      const questionnaireId = questionnaireResponse.data.id;
+
+      // Generate AI questions
+      await aiQuestionService.generateQuestions({
+        questionnaireId: questionnaireId,
+        topic: selectedTopic,
+        difficulty: 'MEDIUM',
+        numberOfQuestions: 5,
+      });
+
+      // Poll for generated drafts
+      let attempts = 0;
+      const maxAttempts = 30; // 30 seconds max wait
+      
+      const pollDrafts = async () => {
+        try {
+          const draftsResponse = await aiQuestionService.getPendingDrafts(questionnaireId);
+          const drafts = draftsResponse.data || [];
+
+          if (drafts.length > 0) {
+            // Convert drafts to question format
+            const newQuestions = drafts.map(draft => ({
+              text: draft.questionText,
+              type: draft.type,
+              options: draft.options?.map(opt => opt.optionText) || (draft.type === 'TRUE_FALSE' ? ['True', 'False'] : []),
+              correctAnswer: draft.correctAnswer,
+              codeSnippet: '',
+              codeLanguage: 'javascript',
+              difficulty: 'intermediate'
+            }));
+            
+            setQuestions([...questions, ...newQuestions]);
+            setSuccessMessage(`Successfully added ${newQuestions.length} AI-generated questions!`);
+            setAiDialogOpen(false);
+            setSelectedTopic('');
+          } else if (attempts < maxAttempts) {
+            attempts++;
+            setTimeout(pollDrafts, 1000); // Poll every second
+          } else {
+            setErrorMessage('Question generation is taking longer than expected. Please check the AI Question Approval page.');
+            setAiDialogOpen(false);
+          }
+        } catch (err) {
+          setErrorMessage('Failed to fetch generated questions');
+        } finally {
+          setGeneratingQuestions(false);
+        }
+      };
+
+      // Start polling after a short delay
+      setTimeout(pollDrafts, 2000);
+
+    } catch (err) {
+      setGeneratingQuestions(false);
+      setErrorMessage(err?.response?.data?.message || 'Failed to generate questions');
+    }
   };
 
   const removeQuestion = (index) => {
@@ -159,20 +251,37 @@ const CreateQuiz = () => {
     <AppTheme>
       <Box sx={{ display: 'flex' }}>
         <CssBaseline />
-        <AppBar position="fixed" color="default" elevation={0}>
-          <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
-              <ArrowBackIcon />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>Create Quiz</Typography>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
-        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
-          <Toolbar />
+        {!embedded && (
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
+                <ArrowBackIcon />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>Create Quiz</Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+        )}
+        <Box component="main" sx={{ flexGrow: 1, p: embedded ? 0 : 3, minHeight: embedded ? 'auto' : '100vh' }}>
+          {!embedded && <Toolbar />}
           <Container maxWidth="md">
             <Paper sx={{ p: 3 }}>
               <Stack spacing={3}>
+                {errorMessage && (
+                  <Alert severity="error" onClose={() => setErrorMessage('')}>
+                    {errorMessage}
+                  </Alert>
+                )}
+                {successMessage && (
+                  <Alert severity="success" onClose={() => setSuccessMessage('')}>
+                    {successMessage}
+                  </Alert>
+                )}
+                {!user?.geminiApiKey && (
+                  <Alert severity="warning">
+                    Add your Google Gemini API key in your profile to use AI question generation.
+                  </Alert>
+                )}
                 <Typography variant="h5">Quiz Information</Typography>
                 
                 <TextField
@@ -534,14 +643,14 @@ const CreateQuiz = () => {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setAiDialogOpen(false)}>Cancel</Button>
+          <Button onClick={() => setAiDialogOpen(false)} disabled={generatingQuestions}>Cancel</Button>
           <Button 
             onClick={addSuggestedQuestions} 
-            disabled={!selectedTopic}
+            disabled={!selectedTopic || generatingQuestions || !user?.geminiApiKey}
             variant="contained"
-            startIcon={<AddIcon />}
+            startIcon={generatingQuestions ? <CircularProgress size={20} /> : <AddIcon />}
           >
-            Add Questions
+            {generatingQuestions ? 'Generating...' : 'Generate Questions'}
           </Button>
         </DialogActions>
       </Dialog>

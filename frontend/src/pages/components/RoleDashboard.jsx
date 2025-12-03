@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Container, Tabs, Tab } from '@mui/material';
-import { Dashboard, Settings, People, Assessment, Folder, Assignment, Description, History, AutoAwesome, Leaderboard, Science } from '@mui/icons-material';
+import { Dashboard, Settings, People, Assessment, Folder, Assignment, Description, History, AutoAwesome, Leaderboard, Science, CheckCircle, LibraryBooks } from '@mui/icons-material';
 import AdminOverview from '../admin/dashboard/AdminOverview';
 import UserManagement from '../admin/dashboard/UserManagement';
 import ArtifactManagement from '../admin/dashboard/ArtifactManagement';
@@ -18,6 +18,10 @@ import MyStudies from '../researcher/dashboard/MyStudies';
 import AIArtifactGenerator from '../researcher/AIArtifactGenerator';
 import StudyResults from '../researcher/StudyResults';
 import StudyStatistics from '../researcher/StudyStatistics';
+import QuestionnaireList from '../researcher/questionnaires/QuestionnaireList';
+import AIQuestionGeneration from '../researcher/AIQuestionGeneration';
+import AIQuestionApproval from '../researcher/AIQuestionApproval';
+import AIArtifactApproval from '../researcher/AIArtifactApproval';
 
 const ResearcherContent = ({ user }) => {
   const [activeTab, setActiveTab] = useState(0);
@@ -26,10 +30,19 @@ const ResearcherContent = ({ user }) => {
     <Box sx={{ width: '100%' }}>
       <Box sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Container maxWidth="xl">
-          <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)}>
+          <Tabs 
+            value={activeTab} 
+            onChange={(e, v) => setActiveTab(v)}
+            variant="scrollable"
+            scrollButtons="auto"
+          >
             <Tab icon={<Dashboard />} label="Overview" iconPosition="start" />
             <Tab icon={<Science />} label="Studies" iconPosition="start" />
-            <Tab icon={<AutoAwesome />} label="AI Generator" iconPosition="start" />
+            <Tab icon={<LibraryBooks />} label="Questionnaires" iconPosition="start" />
+            <Tab icon={<AutoAwesome />} label="AI Artifacts" iconPosition="start" />
+            <Tab icon={<CheckCircle />} label="Artifact Approval" iconPosition="start" />
+            <Tab icon={<AutoAwesome />} label="AI Questions" iconPosition="start" />
+            <Tab icon={<CheckCircle />} label="Question Approval" iconPosition="start" />
             <Tab icon={<Assessment />} label="Results" iconPosition="start" />
             <Tab icon={<Leaderboard />} label="Statistics" iconPosition="start" />
           </Tabs>
@@ -38,9 +51,13 @@ const ResearcherContent = ({ user }) => {
       <Box sx={{ py: 3 }}>
         {activeTab === 0 && <ResearcherOverview user={user} />}
         {activeTab === 1 && <MyStudies user={user} />}
-        {activeTab === 2 && <AIArtifactGenerator embedded />}
-        {activeTab === 3 && <StudyResults embedded />}
-        {activeTab === 4 && <StudyStatistics embedded />}
+        {activeTab === 2 && <QuestionnaireList embedded />}
+        {activeTab === 3 && <AIArtifactGenerator embedded />}
+        {activeTab === 4 && <AIArtifactApproval embedded />}
+        {activeTab === 5 && <AIQuestionGeneration embedded />}
+        {activeTab === 6 && <AIQuestionApproval embedded />}
+        {activeTab === 7 && <StudyResults embedded />}
+        {activeTab === 8 && <StudyStatistics embedded />}
       </Box>
     </Box>
   );

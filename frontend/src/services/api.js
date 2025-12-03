@@ -92,6 +92,8 @@ export const studyService = {
   getMyInvitations: () => api.get('/api/studies/enrollments/my-invitations'),
   acceptEnrollment: (enrollmentId) => api.post(`/api/studies/enrollments/${enrollmentId}/accept`),
   declineEnrollment: (enrollmentId) => api.post(`/api/studies/enrollments/${enrollmentId}/decline`),
+  getDashboardOverview: () => api.get('/api/studies/dashboard/overview'),
+  getStudyStatistics: (studyId) => api.get(`/api/studies/${studyId}/statistics`),
 };
 
 export const artifactService = {

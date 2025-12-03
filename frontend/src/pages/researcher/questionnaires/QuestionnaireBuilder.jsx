@@ -4,15 +4,18 @@ import {
   Box, Container, Paper, Typography, TextField, Button, IconButton,
   MenuItem, Select, FormControl, InputLabel, Card, CardContent,
   Divider, Stack, Alert, CircularProgress, Chip, Dialog,
-  DialogTitle, DialogContent, DialogActions, Checkbox, Tabs, Tab
+  DialogTitle, DialogContent, DialogActions, Checkbox, Tabs, Tab,
+  AppBar, Toolbar, CssBaseline
 } from '@mui/material';
 import {
   Add as AddIcon, Delete as DeleteIcon, ArrowUpward as ArrowUpIcon,
   ArrowDownward as ArrowDownIcon, Save as SaveIcon, Cancel as CancelIcon,
-  Upload as UploadIcon, Download as DownloadIcon
+  Upload as UploadIcon, Download as DownloadIcon, ArrowBack as ArrowBackIcon
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
 import QuestionnaireConfigForm from '../../../components/QuestionnaireConfigForm';
+import AppTheme from '../../../shared-theme/AppTheme';
+import ColorModeSelect from '../../../shared-theme/ColorModeSelect';
 
 const QuestionnaireBuilder = () => {
   const navigate = useNavigate();
@@ -331,16 +334,33 @@ const QuestionnaireBuilder = () => {
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-        <CircularProgress />
-      </Box>
+      <AppTheme>
+        <CssBaseline />
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+          <CircularProgress />
+        </Box>
+      </AppTheme>
     );
   }
 
   const totalPoints = calculateTotalPoints();
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    <AppTheme>
+      <CssBaseline />
+      <AppBar position="fixed" color="default" elevation={0}>
+        <Toolbar>
+          <IconButton edge="start" color="inherit" onClick={() => navigate('/researcher/questionnaires')} sx={{ mr: 1 }}>
+            <ArrowBackIcon />
+          </IconButton>
+          <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+            {isEditMode ? 'Edit Questionnaire' : 'Create Questionnaire'}
+          </Typography>
+          <ColorModeSelect />
+        </Toolbar>
+      </AppBar>
+      <Box sx={{ mt: 8 }} />
+      <Container maxWidth="lg" sx={{ py: 4 }}>
       <Paper elevation={2} sx={{ p: 4 }}>
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" fontWeight={700} gutterBottom>
@@ -616,6 +636,7 @@ const QuestionnaireBuilder = () => {
         </DialogActions>
       </Dialog>
     </Container>
+    </AppTheme>
   );
 };
 
