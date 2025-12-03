@@ -57,6 +57,9 @@ public class User {
 
     @Column(nullable = false)
     private Boolean reactivationRejected = false;
+
+    @Column(name = "gemini_api_key", columnDefinition = "TEXT")
+    private String geminiApiKey; // Only for researchers
         
     @PrePersist
     protected void onCreate() {

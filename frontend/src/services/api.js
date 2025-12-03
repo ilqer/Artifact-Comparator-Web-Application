@@ -82,6 +82,8 @@ export const studyService = {
   archiveStudy: (studyId) => api.post(`/api/studies/${studyId}/archive`),
   getArchivedStudies: () => api.get('/api/studies/archived'),
   getActiveStudiesExcludingArchived: () => api.get('/api/studies/active-studies'),
+  getDashboardOverview: () => api.get('/api/studies/dashboard/overview'),
+  getStudyStatistics: (studyId) => api.get(`/api/studies/${studyId}/statistics`),
 };
 
 export const artifactService = {

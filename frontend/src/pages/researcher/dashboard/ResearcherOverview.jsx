@@ -26,6 +26,7 @@ const ResearcherOverview = ({ user }) => {
   const [studies, setStudies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [dashboardStats, setDashboardStats] = useState(null);
 
   // Artifact states
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -40,21 +41,35 @@ const ResearcherOverview = ({ user }) => {
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
-    loadStudies();
+    loadDashboardData();
     loadArtifacts();
     loadTags();
   }, []);
 
-  const loadStudies = async () => {
+  const loadDashboardData = async () => {
     try {
       setLoading(true);
+      const [studiesResponse, overviewResponse] = await Promise.all([
+        studyService.getMyStudies(),
+        studyService.getDashboardOverview()
+      ]);
+      setStudies(studiesResponse.data);
+      setDashboardStats(overviewResponse.data);
+    } catch (err) {
+      console.error('Error loading dashboard:', err);
+      setError('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadStudies = async () => {
+    try {
       const response = await studyService.getMyStudies();
       setStudies(response.data);
     } catch (err) {
       console.error('Error loading studies:', err);
       setError('Failed to load studies');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -112,12 +127,22 @@ const ResearcherOverview = ({ user }) => {
   const activeStudies = studies.filter(study => study.status === 'ACTIVE' && study.isActive);
   const draftStudies = studies.filter(study => study.status === 'DRAFT');
 
-  const stats = {
+  const stats = dashboardStats ? {
+    totalStudies: dashboardStats.totalStudies,
+    activeStudies: dashboardStats.activeStudies,
+    draftStudies: dashboardStats.draftStudies,
+    totalParticipants: dashboardStats.totalParticipants,
+    totalArtifacts: dashboardStats.totalArtifacts,
+    averageCompletionRate: dashboardStats.averageCompletionRate,
+    averageRating: dashboardStats.averageRating,
+  } : {
     totalStudies: studies.length,
     activeStudies: activeStudies.length,
     draftStudies: draftStudies.length,
     totalParticipants: 0,
     totalArtifacts: artifacts.length,
+    averageCompletionRate: 0,
+    averageRating: 0,
   };
 
   const calculateProgress = (study) => {
@@ -168,8 +193,8 @@ const ResearcherOverview = ({ user }) => {
             {[
               { label: 'Total Studies', value: stats.totalStudies, icon: FolderIcon, color: 'primary', badge: `${stats.draftStudies} drafts` },
               { label: 'Active Studies', value: stats.activeStudies, icon: AssessmentIcon, color: 'success', badge: <TrendingUpIcon sx={{ fontSize: 20 }} /> },
-              { label: 'Total Participants', value: stats.totalParticipants, icon: PeopleIcon, color: 'info', badge: 'Coming soon' },
-              { label: 'Total Artifacts', value: stats.totalArtifacts, icon: FolderIcon, color: 'warning', badge: <BarChartIcon sx={{ fontSize: 20 }} /> }
+              { label: 'Total Participants', value: stats.totalParticipants, icon: PeopleIcon, color: 'info', badge: `${stats.averageCompletionRate}% avg completion` },
+              { label: 'Avg Rating', value: stats.averageRating.toFixed(1), icon: BarChartIcon, color: 'warning', badge: `out of 5.0` }
             ].map((stat, i) => (
               <Grid item xs={12} sm={6} md={3} key={i}>
                 <Card

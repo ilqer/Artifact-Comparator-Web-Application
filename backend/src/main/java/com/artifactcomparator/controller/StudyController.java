@@ -145,4 +145,26 @@ public class StudyController {
         List<StudyResponseDTO> studies = studyService.getActiveStudiesExcludingArchived();
         return ResponseEntity.ok(studies);
     }
+    
+    @GetMapping("/dashboard/overview")
+    public ResponseEntity<com.artifactcomparator.dto.DashboardOverviewDTO> getDashboardOverview() {
+        try {
+            com.artifactcomparator.dto.DashboardOverviewDTO overview = studyService.getDashboardOverview();
+            return ResponseEntity.ok(overview);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+    
+    @GetMapping("/{studyId}/statistics")
+    public ResponseEntity<com.artifactcomparator.dto.StudyStatisticsDTO> getStudyStatistics(@PathVariable Long studyId) {
+        try {
+            com.artifactcomparator.dto.StudyStatisticsDTO statistics = studyService.getStudyStatistics(studyId);
+            return ResponseEntity.ok(statistics);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
 }
