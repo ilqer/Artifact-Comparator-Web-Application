@@ -3,6 +3,7 @@ package com.artifactcomparator.controller.evaluation;
 import com.artifactcomparator.dto.evaluation.*;
 import com.artifactcomparator.service.evaluation.AnnotationService;
 import com.artifactcomparator.service.evaluation.DraftService;
+import com.artifactcomparator.service.evaluation.ImageStorageService;
 import com.artifactcomparator.service.evaluation.ScoringService;
 import com.artifactcomparator.service.evaluation.SubmissionService;
 import com.artifactcomparator.service.evaluation.TaskAssignmentService;
@@ -12,11 +13,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/participant/evaluations")
@@ -28,6 +34,7 @@ public class ParticipantEvaluationController {
     private final ScoringService scoringService;
     private final DraftService draftService;
     private final SubmissionService submissionService;
+    private final ImageStorageService imageStorageService;
 
     // UC5-1: Get assigned tasks
     @GetMapping("/tasks")
@@ -161,6 +168,23 @@ public class ParticipantEvaluationController {
         Long participantId = getCurrentUserId(authentication);
         SubmissionDTO submission = submissionService.getSubmission(assignmentId, participantId);
         return ResponseEntity.ok(submission);
+    }
+
+    @GetMapping("/images/{imageId}")
+    public ResponseEntity<Resource> getEvaluationImage(@PathVariable String imageId) {
+        try {
+            UUID uuid = UUID.fromString(imageId);
+            Resource resource = imageStorageService.loadImage(uuid);
+            MediaType mediaType = MediaTypeFactory.getMediaType(resource)
+                    .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+            return ResponseEntity.ok()
+                    .contentType(mediaType)
+                    .header(HttpHeaders.CACHE_CONTROL, "max-age=3600")
+                    .body(resource);
+        } catch (Exception e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     // Helper method to get current user ID from authentication

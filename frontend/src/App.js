@@ -158,6 +158,14 @@ function App() {
               }
             />
             <Route
+              path="/researcher/studies/:studyId/create-evaluation-task"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <CreateEvaluationTask />
+                </PrivateRoute>
+              }
+            />
+            <Route
               path="/researcher/evaluation-tasks"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>

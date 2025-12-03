@@ -88,6 +88,8 @@ export const studyService = {
   enrollParticipant: (studyId, participantId) => api.post(`/api/studies/${studyId}/enrollments`, participantId),
   unenrollParticipant: (studyId, enrollmentId) => api.delete(`/api/studies/${studyId}/enrollments/${enrollmentId}`),
   getAvailableParticipants: (studyId) => api.get(`/api/studies/${studyId}/available-participants`),
+  // Study artifacts
+  getStudyArtifacts: (studyId) => api.get(`/api/studies/${studyId}/artifacts`),
 };
 
 export const artifactService = {
@@ -237,6 +239,11 @@ export const evaluationService = {
 
   getSubmission: (assignmentId) =>
     api.get(`/api/participant/evaluations/tasks/${assignmentId}/submission`),
+
+  getEvaluationImage: (imageId) =>
+    api.get(`/api/participant/evaluations/images/${imageId}`, {
+      responseType: 'blob',
+    }),
 };
 
 // Researcher Evaluation Service (Task Creation & Management)
@@ -269,6 +276,19 @@ export const researcherEvaluationService = {
 
   getTaskParticipants: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/participants`),
+
+  // Image Upload for Snapshot Artifacts
+  uploadImage: (formData) =>
+    api.post('/api/researcher/evaluations/images/upload', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    }),
+
+  getImage: (imageId) =>
+    api.get(`/api/researcher/evaluations/images/${imageId}`, {
+      responseType: 'blob',
+    }),
 };
 
 export default api;

@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class EvaluationTaskCreateDTO {
+    private Long studyId;  // Required - evaluation tasks must be created within a study
     private Long taskTypeId;
     private String title;
     private String description;

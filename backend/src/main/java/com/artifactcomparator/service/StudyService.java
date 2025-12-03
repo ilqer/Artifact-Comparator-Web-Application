@@ -97,7 +97,13 @@ public class StudyService {
             StudyArtifactDTO dto = artifactList.get(i);
             Artifact artifact = artifactRepository.findById(dto.getArtifactId())
                     .orElseThrow(() -> new IllegalArgumentException("Artifact not found: " + dto.getArtifactId()));
-            
+
+            // Check if this artifact association already exists
+            if (studyArtifactRepository.existsByStudyIdAndArtifactId(study.getId(), artifact.getId())) {
+                // Skip if already associated - this prevents duplicate key constraint violations
+                continue;
+            }
+
             StudyArtifact studyArtifact = new StudyArtifact();
             studyArtifact.setStudy(study);
             studyArtifact.setArtifact(artifact);
@@ -114,9 +120,11 @@ public class StudyService {
         
         User currentUser = getCurrentUser();
         
-        // Check if user is the owner of the study
-        if (!study.getResearcher().getId().equals(currentUser.getId())) {
-            throw new IllegalStateException("You can only update your own studies");
+        // Check if user is the owner of the study or an admin
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        if (!isOwner && !isAdmin) {
+            throw new IllegalStateException("Only the study owner or an admin can update this study");
         }
         
         // Check if study can be edited based on status
@@ -532,7 +540,35 @@ public class StudyService {
                 .filter(user -> user.getRole() == User.Role.PARTICIPANT && user.getActive())
                 .collect(Collectors.toList());
     }
-    
+
+    @Transactional(readOnly = true)
+    public List<ArtifactResponseDTO> getStudyArtifacts(Long studyId) {
+        // Verify study exists
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+
+        // Get all artifacts assigned to this study
+        List<StudyArtifact> studyArtifacts = studyArtifactRepository.findByStudyIdOrderByDisplayOrderAsc(studyId);
+
+        // Convert to DTOs
+        return studyArtifacts.stream()
+                .map(sa -> {
+                    Artifact artifact = sa.getArtifact();
+                    ArtifactResponseDTO dto = new ArtifactResponseDTO();
+                    dto.setId(artifact.getId());
+                    dto.setOriginalFilename(artifact.getOriginalFilename());
+                    dto.setContentType(artifact.getContentType());
+                    dto.setSizeBytes(artifact.getSizeBytes());
+                    dto.setWidth(artifact.getWidth());
+                    dto.setHeight(artifact.getHeight());
+                    dto.setPageCount(artifact.getPageCount());
+                    dto.setCreatedAt(artifact.getCreatedAt());
+                    dto.setDisplayLabel(sa.getDisplayLabel());
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
+
     private StudyEnrollmentDTO convertToEnrollmentDTO(StudyEnrollment enrollment) {
         StudyEnrollmentDTO dto = new StudyEnrollmentDTO();
         dto.setId(enrollment.getId());

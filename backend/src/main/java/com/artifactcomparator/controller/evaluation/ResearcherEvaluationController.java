@@ -2,13 +2,21 @@ package com.artifactcomparator.controller.evaluation;
 
 import com.artifactcomparator.dto.evaluation.*;
 import com.artifactcomparator.service.evaluation.EvaluationTaskService;
+import com.artifactcomparator.service.evaluation.ImageStorageService;
 import com.artifactcomparator.service.evaluation.TaskTypeService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/researcher/evaluations")
@@ -17,6 +25,7 @@ public class ResearcherEvaluationController {
 
     private final TaskTypeService taskTypeService;
     private final EvaluationTaskService evaluationTaskService;
+    private final ImageStorageService imageStorageService;
 
     // Task Type Management
     @PostMapping("/task-types")
@@ -81,6 +90,39 @@ public class ResearcherEvaluationController {
     public ResponseEntity<List<ParticipantAssignmentDTO>> getTaskParticipants(@PathVariable Long id) {
         List<ParticipantAssignmentDTO> participants = evaluationTaskService.getTaskAssignments(id);
         return ResponseEntity.ok(participants);
+    }
+
+    // Image Upload for Snapshot Artifacts
+    @PostMapping("/images/upload")
+    public ResponseEntity<Map<String, String>> uploadImage(
+            @RequestParam("file") MultipartFile file,
+            Authentication authentication) {
+
+        // Ensure authenticated
+        getCurrentUserId(authentication);
+
+        UUID imageId = imageStorageService.storeImage(file);
+
+        Map<String, String> response = new HashMap<>();
+        response.put("imageId", imageId.toString());
+        response.put("message", "Image uploaded successfully");
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/images/{imageId}")
+    public ResponseEntity<Resource> getImage(@PathVariable String imageId) {
+        try {
+            UUID uuid = UUID.fromString(imageId);
+            Resource resource = imageStorageService.loadImage(uuid);
+
+            return ResponseEntity.ok()
+                    .contentType(MediaType.IMAGE_PNG)
+                    .header(HttpHeaders.CACHE_CONTROL, "max-age=3600")
+                    .body(resource);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     // Helper method

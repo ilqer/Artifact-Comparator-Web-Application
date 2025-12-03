@@ -1,18 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, TextField, Button, FormControl, InputLabel,
-  Select, MenuItem, Stepper, Step, StepLabel, IconButton, Divider, Alert, CircularProgress
+  Select, MenuItem, Stepper, Step, StepLabel, IconButton, Divider, Alert, CircularProgress,
+  List, ListItem, ListItemText
 } from '@mui/material';
 import { ArrowBack, Add, Delete } from '@mui/icons-material';
-import { researcherEvaluationService, userService } from '../../services/api';
+import { researcherEvaluationService, userService, studyService } from '../../services/api';
 
 const CreateEvaluationTask = () => {
   const navigate = useNavigate();
+  const { studyId } = useParams(); // Get studyId from URL
   const [activeStep, setActiveStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [participants, setParticipants] = useState([]);
+  const [studyArtifacts, setStudyArtifacts] = useState([]);
+  const [study, setStudy] = useState(null);
 
   // Task Type Data
   const [taskType, setTaskType] = useState({
@@ -37,8 +41,32 @@ const CreateEvaluationTask = () => {
   const steps = ['Task Type', 'Artifacts', 'Assign Participants'];
 
   useEffect(() => {
+    if (!studyId) {
+      setError('Study ID is required. Please create evaluation tasks from within a study.');
+      return;
+    }
+    loadStudyData();
     loadParticipants();
-  }, []);
+    loadStudyArtifacts();
+  }, [studyId]);
+
+  // Reset selected artifacts when artifact type changes
+  useEffect(() => {
+    setTask(prev => ({
+      ...prev,
+      artifacts: []
+    }));
+  }, [taskType.artifactType]);
+
+  const loadStudyData = async () => {
+    try {
+      const response = await studyService.getStudyById(studyId);
+      setStudy(response.data);
+    } catch (err) {
+      console.error('Error loading study:', err);
+      setError('Failed to load study information');
+    }
+  };
 
   const loadParticipants = async () => {
     try {
@@ -50,11 +78,44 @@ const CreateEvaluationTask = () => {
     }
   };
 
+  const loadStudyArtifacts = async () => {
+    try {
+      const response = await studyService.getStudyArtifacts(studyId);
+      setStudyArtifacts(response.data || []);
+    } catch (err) {
+      console.error('Error loading study artifacts:', err);
+    }
+  };
+
   const handleNext = () => {
+    setError('');
+
+    // Validation for each step
+    if (activeStep === 0) {
+      // Step 1: Task Type Configuration
+      if (!taskType.name.trim()) {
+        setError('Task Type Name is required');
+        return;
+      }
+    } else if (activeStep === 1) {
+      // Step 2: Artifacts
+      if (!task.title.trim()) {
+        setError('Task Title is required');
+        return;
+      }
+      if (!validateArtifacts()) {
+        return; // validateArtifacts() sets the error message
+      }
+    } else if (activeStep === 2) {
+      // Step 3: Assignment - will be validated in handleSubmit
+      // Just proceed to submit
+      handleSubmit();
+      return;
+    }
+
+    // Move to next step
     if (activeStep < steps.length - 1) {
       setActiveStep(activeStep + 1);
-    } else {
-      handleSubmit();
     }
   };
 
@@ -104,16 +165,17 @@ const CreateEvaluationTask = () => {
 
   const getDefaultArtifactData = (type) => {
     switch (type) {
-      case 'BUG_REPORT':
-        return { title: '', description: '', severity: 'HIGH', priority: 'HIGH', status: 'OPEN' };
-      case 'CODE_CLONE':
-        return { codeSnippet1: '', codeSnippet2: '', programmingLanguage: 'Java' };
-      case 'SOLID_VIOLATION':
-        return { codeSnippet: '', programmingLanguage: 'Java', violationType: 'SRP' };
       case 'SNAPSHOT':
-        return { testName: '', testFramework: 'Jest' };
+        return {
+          referenceImageId: '',
+          failureImageId: '',
+          diffImageId: '',
+          testName: ''
+        };
       default:
-        return {};
+        return {
+          studyArtifactId: ''
+        };
     }
   };
 
@@ -128,28 +190,155 @@ const CreateEvaluationTask = () => {
     setTask({ ...task, artifacts: newArtifacts });
   };
 
+  const isJsonLikeArtifact = (artifact) => {
+    if (!artifact) return false;
+    const type = artifact.contentType || '';
+    const filename = artifact.originalFilename || '';
+    return type.includes('json') || type.includes('text') || filename.toLowerCase().endsWith('.json') || filename.toLowerCase().endsWith('.txt');
+  };
+
+  const compatibleArtifacts = useMemo(() => {
+    switch (taskType.artifactType) {
+      case 'BUG_REPORT':
+      case 'SOLID_VIOLATION':
+      case 'CODE_CLONE':
+        return (studyArtifacts || []).filter(isJsonLikeArtifact);
+      case 'SNAPSHOT':
+        return (studyArtifacts || []).filter(artifact => artifact.contentType?.startsWith('image/'));
+      default:
+        return studyArtifacts || [];
+    }
+  }, [studyArtifacts, taskType.artifactType]);
+
+  const formatFileSize = (bytes = 0) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  // Validate artifacts before submission
+  const validateArtifacts = () => {
+    if (task.artifacts.length === 0) {
+      setError('At least one artifact is required');
+      return false;
+    }
+
+    for (let i = 0; i < task.artifacts.length; i++) {
+      const artifact = task.artifacts[i];
+      const type = taskType.artifactType;
+
+      if (type !== 'SNAPSHOT') {
+        if (!artifact.data.studyArtifactId) {
+          setError(`Artifact ${i + 1}: Please select an existing study artifact.`);
+          return false;
+        }
+
+        const exists = compatibleArtifacts.some(a => a.id === artifact.data.studyArtifactId);
+        if (!exists) {
+          setError(`Artifact ${i + 1}: Selected artifact is not compatible with ${type.replace('_', ' ')} tasks.`);
+          return false;
+        }
+      }
+
+      if (type === 'BUG_REPORT') {
+        // All validation handled by backend parsing JSON; ensure selection exists
+      }
+
+      if (type === 'CODE_CLONE') {
+        // Selection already validated above
+      }
+
+      if (type === 'SOLID_VIOLATION') {
+        // Selection already validated above
+      }
+
+      if (type === 'SNAPSHOT') {
+        if (!artifact.data.referenceImageId || !artifact.data.failureImageId || !artifact.data.diffImageId) {
+          setError(`Artifact ${i + 1}: All three images (Reference, Failure, Diff) are required`);
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
   const handleSubmit = async () => {
     try {
       setLoading(true);
       setError('');
 
+      // Validate all fields
+      if (!taskType.name.trim()) {
+        setError('Task type name is required');
+        setLoading(false);
+        return;
+      }
+
+      if (!task.title.trim()) {
+        setError('Task title is required');
+        setLoading(false);
+        return;
+      }
+
+      if (!validateArtifacts()) {
+        setLoading(false);
+        return;
+      }
+
+      if (task.participantIds.length === 0) {
+        setError('At least one participant must be assigned');
+        setLoading(false);
+        return;
+      }
+
+      if (!task.dueDate) {
+        setError('Due date is required');
+        setLoading(false);
+        return;
+      }
+
       // Create task type first
       const taskTypeResponse = await researcherEvaluationService.createTaskType(taskType);
 
-      // Create evaluation task with artifacts
+      // Process artifacts based on type
+      const processedArtifacts = task.artifacts.map(artifact => {
+        if (taskType.artifactType === 'SNAPSHOT') {
+          return {
+            artifactType: artifact.artifactType,
+            data: {
+              referenceImageId: artifact.data.referenceImageId,
+              failureImageId: artifact.data.failureImageId,
+              diffImageId: artifact.data.diffImageId,
+              testName: artifact.data.testName || ''
+            }
+          };
+        }
+
+        return {
+          artifactType: artifact.artifactType,
+          data: {
+            studyArtifactId: artifact.data.studyArtifactId
+          }
+        };
+      });
+
+      // Create evaluation task with processed artifacts
       const taskData = {
+        studyId: parseInt(studyId), // Include studyId - REQUIRED
         taskTypeId: taskTypeResponse.data.id,
         title: task.title,
         description: task.description,
         instructions: task.instructions,
-        artifacts: task.artifacts,
+        artifacts: processedArtifacts,
         participantIds: task.participantIds,
         dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null
       };
 
       await researcherEvaluationService.createTask(taskData);
 
-      navigate('/researcher/evaluation-tasks');
+      // Navigate back to study detail page
+      navigate(`/researcher/study/${studyId}`);
     } catch (err) {
       console.error('Error creating task:', err);
       setError(err.response?.data?.message || 'Failed to create evaluation task. Please try again.');
@@ -259,6 +448,7 @@ const CreateEvaluationTask = () => {
         onChange={(e) => setTask({ ...task, title: e.target.value })}
         margin="normal"
         required
+        helperText="* Required"
       />
       <TextField
         fullWidth
@@ -268,6 +458,7 @@ const CreateEvaluationTask = () => {
         margin="normal"
         multiline
         rows={2}
+        helperText="Optional"
       />
       <TextField
         fullWidth
@@ -277,44 +468,172 @@ const CreateEvaluationTask = () => {
         margin="normal"
         multiline
         rows={3}
+        helperText="Optional - Instructions for participants"
       />
 
       <Divider sx={{ my: 3 }} />
 
-      <Typography variant="h6" gutterBottom>Artifacts</Typography>
+      <Typography variant="h6" gutterBottom>
+        Artifacts ({taskType.artifactType.replace('_', ' ')})
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        {taskType.artifactType === 'BUG_REPORT' && 'Select existing bug report files (JSON/TXT) that were already added to this study.'}
+        {taskType.artifactType === 'CODE_CLONE' && 'Select existing code-clone comparison files (JSON/TXT) from the study.'}
+        {taskType.artifactType === 'SOLID_VIOLATION' && 'Select SOLID violation JSON/TXT artifacts uploaded to the study.'}
+        {taskType.artifactType === 'SNAPSHOT' && 'Select three previously uploaded images from this study: Reference, Failure, and Diff.'}
+      </Typography>
+
+      <Paper sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
+        <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+          Compatible Study Artifacts ({compatibleArtifacts.length})
+        </Typography>
+        {compatibleArtifacts.length === 0 ? (
+          <Typography variant="body2" color="text.secondary">
+            No artifacts of type {taskType.artifactType.replace('_', ' ')} are available in this study. Add artifacts to the study first, then return here.
+          </Typography>
+        ) : (
+          <List dense>
+            {compatibleArtifacts.map((artifact) => (
+              <ListItem key={artifact.id} divider>
+                <ListItemText
+                  primary={artifact.displayLabel || artifact.originalFilename}
+                  secondary={`${artifact.contentType || 'Unknown type'} • ${formatFileSize(artifact.sizeBytes)}`}
+                />
+              </ListItem>
+            ))}
+          </List>
+        )}
+      </Paper>
+
+      {taskType.artifactType === 'SNAPSHOT' && compatibleArtifacts.length === 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          No images found in this study. Please upload images to the study first before creating SNAPSHOT evaluation tasks.
+        </Alert>
+      )}
+
       {task.artifacts.map((artifact, index) => (
-        <Paper key={index} sx={{ p: 2, mb: 2 }}>
+        <Paper key={index} sx={{ p: 3, mb: 2, border: 1, borderColor: 'divider' }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-            <Typography variant="subtitle1">Artifact {index + 1} - {taskType.artifactType}</Typography>
+            <Typography variant="subtitle1" fontWeight={600}>
+              Artifact {index + 1}
+            </Typography>
             <IconButton onClick={() => removeArtifact(index)} color="error" size="small">
               <Delete />
             </IconButton>
           </Box>
 
-          {taskType.artifactType === 'BUG_REPORT' && (
+          {/* EXISTING STUDY ARTIFACT SELECTION */}
+          {taskType.artifactType !== 'SNAPSHOT' && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <TextField label="Title" value={artifact.data.title || ''} onChange={(e) => updateArtifact(index, 'title', e.target.value)} size="small" />
-              <TextField label="Description" value={artifact.data.description || ''} onChange={(e) => updateArtifact(index, 'description', e.target.value)} multiline rows={3} size="small" />
-              <TextField label="Steps to Reproduce" value={artifact.data.stepsToReproduce || ''} onChange={(e) => updateArtifact(index, 'stepsToReproduce', e.target.value)} multiline rows={2} size="small" />
+              <FormControl fullWidth required>
+                <InputLabel>Select Study Artifact</InputLabel>
+                <Select
+                  value={artifact.data.studyArtifactId || ''}
+                  label="Select Study Artifact"
+                  onChange={(e) => updateArtifact(index, 'studyArtifactId', e.target.value)}
+                >
+                  <MenuItem value="">
+                    <em>Select an artifact from this study</em>
+                  </MenuItem>
+                  {compatibleArtifacts.map(sa => (
+                    <MenuItem key={sa.id} value={sa.id}>
+                      {sa.displayLabel || sa.originalFilename}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              {artifact.data.studyArtifactId && (
+                <Alert severity="info">
+                  {(() => {
+                    const selected = compatibleArtifacts.find(a => a.id === artifact.data.studyArtifactId);
+                    return selected
+                      ? `Using ${selected.displayLabel || selected.originalFilename} (${selected.contentType || 'Unknown'})`
+                      : 'Selected artifact is no longer available.';
+                  })()}
+                </Alert>
+              )}
             </Box>
           )}
 
-          {taskType.artifactType === 'CODE_CLONE' && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <TextField label="Code Snippet 1" value={artifact.data.codeSnippet1 || ''} onChange={(e) => updateArtifact(index, 'codeSnippet1', e.target.value)} multiline rows={5} size="small" />
-              <TextField label="Code Snippet 2" value={artifact.data.codeSnippet2 || ''} onChange={(e) => updateArtifact(index, 'codeSnippet2', e.target.value)} multiline rows={5} size="small" />
-            </Box>
-          )}
+          {/* SNAPSHOT ARTIFACT */}
+          {taskType.artifactType === 'SNAPSHOT' && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {/* Reference Image */}
+              <FormControl fullWidth required>
+                <InputLabel>Reference Image</InputLabel>
+                <Select
+                  value={artifact.data.referenceImageId || ''}
+                  onChange={(e) => updateArtifact(index, 'referenceImageId', e.target.value)}
+                  label="Reference Image"
+                >
+                  <MenuItem value="">
+                    <em>Select an image from study</em>
+                  </MenuItem>
+                  {compatibleArtifacts.map(img => (
+                      <MenuItem key={img.id} value={img.id}>
+                        {img.displayLabel || img.originalFilename || `Image ${img.id}`}
+                      </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
 
-          {taskType.artifactType === 'SOLID_VIOLATION' && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <TextField label="Code Snippet" value={artifact.data.codeSnippet || ''} onChange={(e) => updateArtifact(index, 'codeSnippet', e.target.value)} multiline rows={8} size="small" />
-              <TextField label="Violation Type" value={artifact.data.violationType || ''} onChange={(e) => updateArtifact(index, 'violationType', e.target.value)} size="small" />
+              {/* Failure Image */}
+              <FormControl fullWidth required>
+                <InputLabel>Failure Image</InputLabel>
+                <Select
+                  value={artifact.data.failureImageId || ''}
+                  onChange={(e) => updateArtifact(index, 'failureImageId', e.target.value)}
+                  label="Failure Image"
+                >
+                  <MenuItem value="">
+                    <em>Select an image from study</em>
+                  </MenuItem>
+                  {compatibleArtifacts.map(img => (
+                      <MenuItem key={img.id} value={img.id}>
+                        {img.displayLabel || img.originalFilename || `Image ${img.id}`}
+                      </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* Diff Image */}
+              <FormControl fullWidth required>
+                <InputLabel>Diff Image</InputLabel>
+                <Select
+                  value={artifact.data.diffImageId || ''}
+                  onChange={(e) => updateArtifact(index, 'diffImageId', e.target.value)}
+                  label="Diff Image"
+                >
+                  <MenuItem value="">
+                    <em>Select an image from study</em>
+                  </MenuItem>
+                  {compatibleArtifacts.map(img => (
+                      <MenuItem key={img.id} value={img.id}>
+                        {img.displayLabel || img.originalFilename || `Image ${img.id}`}
+                      </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              <TextField
+                fullWidth
+                label="Test Name"
+                value={artifact.data.testName || ''}
+                onChange={(e) => updateArtifact(index, 'testName', e.target.value)}
+                helperText="Optional - Name of the test that produced this snapshot"
+              />
             </Box>
           )}
         </Paper>
       ))}
-      <Button startIcon={<Add />} onClick={addArtifact} variant="outlined">
+
+      <Button
+        startIcon={<Add />}
+        onClick={addArtifact}
+        variant="outlined"
+        fullWidth
+        disabled={compatibleArtifacts.length === 0}
+      >
         Add Artifact
       </Button>
     </Box>
@@ -350,10 +669,17 @@ const CreateEvaluationTask = () => {
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <IconButton onClick={() => navigate('/dashboard')}>
+        <IconButton onClick={() => navigate(`/researcher/study/${studyId}`)}>
           <ArrowBack />
         </IconButton>
-        <Typography variant="h4" fontWeight={700}>Create Evaluation Task</Typography>
+        <Box>
+          <Typography variant="h4" fontWeight={700}>Create Evaluation Task</Typography>
+          {study && (
+            <Typography variant="body2" color="text.secondary">
+              Study: {study.title}
+            </Typography>
+          )}
+        </Box>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}

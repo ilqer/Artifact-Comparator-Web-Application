@@ -208,4 +208,14 @@ public class StudyController {
         List<com.artifactcomparator.model.User> participants = studyService.getAvailableParticipants();
         return ResponseEntity.ok(participants);
     }
+
+    @GetMapping("/{studyId}/artifacts")
+    public ResponseEntity<List<com.artifactcomparator.dto.ArtifactResponseDTO>> getStudyArtifacts(@PathVariable Long studyId) {
+        try {
+            List<com.artifactcomparator.dto.ArtifactResponseDTO> artifacts = studyService.getStudyArtifacts(studyId);
+            return ResponseEntity.ok(artifacts);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
 }

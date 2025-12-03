@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Chip, IconButton, Button, Alert, CircularProgress, Tooltip
@@ -9,20 +9,29 @@ import { researcherEvaluationService } from '../../services/api';
 
 const ResearcherEvaluationTasks = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const studyId = searchParams.get('studyId');
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     loadTasks();
-  }, []);
+  }, [studyId]);
 
   const loadTasks = async () => {
     try {
       setLoading(true);
       setError('');
       const response = await researcherEvaluationService.getMyTasks();
-      setTasks(response.data || []);
+      let allTasks = response.data || [];
+
+      // Filter by studyId if provided
+      if (studyId) {
+        allTasks = allTasks.filter(task => task.studyId === parseInt(studyId));
+      }
+
+      setTasks(allTasks);
     } catch (err) {
       console.error('Error loading evaluation tasks:', err);
       setError('Failed to load evaluation tasks. Please try again.');
@@ -71,16 +80,23 @@ const ResearcherEvaluationTasks = () => {
     <Container maxWidth="xl" sx={{ py: 4 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton onClick={() => navigate('/dashboard')}>
+          <IconButton onClick={() => studyId ? navigate(`/researcher/study/${studyId}`) : navigate('/dashboard')}>
             <ArrowBack />
           </IconButton>
-          <Typography variant="h4" fontWeight={700}>
-            My Evaluation Tasks
-          </Typography>
+          <Box>
+            <Typography variant="h4" fontWeight={700}>
+              {studyId ? 'Study Evaluation Tasks' : 'My Evaluation Tasks'}
+            </Typography>
+            {studyId && (
+              <Typography variant="body2" color="text.secondary">
+                Showing tasks for Study #{studyId}
+              </Typography>
+            )}
+          </Box>
         </Box>
         <Button
           variant="contained"
-          onClick={() => navigate('/researcher/create-evaluation-task')}
+          onClick={() => studyId ? navigate(`/researcher/studies/${studyId}/create-evaluation-task`) : navigate('/researcher/create-evaluation-task')}
         >
           Create New Task
         </Button>

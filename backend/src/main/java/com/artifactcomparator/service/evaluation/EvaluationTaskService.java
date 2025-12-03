@@ -1,17 +1,28 @@
 package com.artifactcomparator.service.evaluation;
 
 import com.artifactcomparator.dto.evaluation.*;
+import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.model.evaluation.*;
 import com.artifactcomparator.model.evaluation.artifact.*;
+import com.artifactcomparator.repository.ArtifactRepository;
 import com.artifactcomparator.repository.UserRepository;
 import com.artifactcomparator.repository.evaluation.*;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -27,19 +38,38 @@ public class EvaluationTaskService {
     private final SnapshotArtifactRepository snapshotRepository;
     private final ParticipantTaskAssignmentRepository assignmentRepository;
     private final UserRepository userRepository;
+    private final ArtifactRepository studyArtifactRepository;
+    private final com.artifactcomparator.repository.StudyRepository studyRepository;
     private final com.artifactcomparator.service.NotificationService notificationService;
+    private final ObjectMapper objectMapper;
+
+    @Value("${app.artifacts.storage-dir}")
+    private String artifactStorageDir;
 
     @Transactional
     public EvaluationTaskDTO createTask(EvaluationTaskCreateDTO dto, Long createdById) {
-        // Get creator and task type
+        // Validate that studyId is provided
+        if (dto.getStudyId() == null) {
+            throw new IllegalArgumentException("Study ID is required - evaluation tasks must be created within a study");
+        }
+
+        // Get creator, task type, and study
         User creator = userRepository.findById(createdById)
             .orElseThrow(() -> new IllegalArgumentException("User not found"));
         TaskType taskType = taskTypeRepository.findById(dto.getTaskTypeId())
             .orElseThrow(() -> new IllegalArgumentException("Task type not found"));
+        com.artifactcomparator.model.Study study = studyRepository.findById(dto.getStudyId())
+            .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+
+        // Verify that the creator owns the study
+        if (!study.getResearcher().getId().equals(createdById)) {
+            throw new IllegalArgumentException("You can only create evaluation tasks in your own studies");
+        }
 
         // Create evaluation task
         EvaluationTask task = new EvaluationTask();
         task.setTaskType(taskType);
+        task.setStudy(study);
         task.setTitle(dto.getTitle());
         task.setDescription(dto.getDescription());
         task.setInstructions(dto.getInstructions());
@@ -71,60 +101,135 @@ public class EvaluationTaskService {
     }
 
     private void createArtifact(EvaluationTask task, ArtifactCreateDTO artifactDto, int displayOrder) {
+        if ("SNAPSHOT".equals(artifactDto.getArtifactType())) {
+            createSnapshotArtifact(task, artifactDto, displayOrder);
+            return;
+        }
+
+        ResolvedArtifactData resolvedData = resolveArtifactData(artifactDto);
+
         // Create specific artifact type (JPA JOINED inheritance handles parent table)
         switch (artifactDto.getArtifactType()) {
             case "BUG_REPORT":
-                createBugReportArtifact(task, artifactDto, displayOrder);
+                createBugReportArtifact(task, resolvedData, displayOrder);
                 break;
             case "CODE_CLONE":
-                createCodeCloneArtifact(task, artifactDto, displayOrder);
+                createCodeCloneArtifact(task, resolvedData, displayOrder);
                 break;
             case "SOLID_VIOLATION":
-                createSolidViolationArtifact(task, artifactDto, displayOrder);
+                createSolidViolationArtifact(task, resolvedData, displayOrder);
                 break;
-            case "SNAPSHOT":
-                createSnapshotArtifact(task, artifactDto, displayOrder);
-                break;
+            default:
+                throw new IllegalArgumentException("Unsupported artifact type: " + artifactDto.getArtifactType());
         }
     }
 
-    private void createBugReportArtifact(EvaluationTask task, ArtifactCreateDTO dto, int displayOrder) {
+    private void createBugReportArtifact(EvaluationTask task, ResolvedArtifactData resolvedData, int displayOrder) {
         BugReportArtifact artifact = new BugReportArtifact();
         // Set parent fields (from EvaluationArtifact)
         artifact.setArtifactType(TaskType.ArtifactType.BUG_REPORT);
         artifact.setEvaluationTask(task);
         artifact.setDisplayOrder(displayOrder);
+
+        JsonNode data = resolvedData.data();
+
         // Set child fields (specific to BugReportArtifact)
-        artifact.setTitle(dto.getData().get("title").asText());
-        artifact.setDescription(dto.getData().get("description").asText());
-        if (dto.getData().has("severity")) artifact.setSeverity(dto.getData().get("severity").asText());
-        if (dto.getData().has("priority")) artifact.setPriority(dto.getData().get("priority").asText());
+        // Required fields with validation
+        if (!data.has("title") || data.get("title").asText().trim().isEmpty()) {
+            throw new IllegalArgumentException("Bug report title is required");
+        }
+        if (!data.has("description") || data.get("description").asText().trim().isEmpty()) {
+            throw new IllegalArgumentException("Bug report description is required");
+        }
+
+        artifact.setTitle(data.get("title").asText());
+        artifact.setDescription(data.get("description").asText());
+
+        // Optional fields
+        if (data.has("severity")) artifact.setSeverity(data.get("severity").asText());
+        if (data.has("priority")) artifact.setPriority(data.get("priority").asText());
+        if (data.has("reporter")) artifact.setReporter(data.get("reporter").asText());
+        if (data.has("stepsToReproduce")) {
+            artifact.setAdditionalData(data);
+        }
+
+        attachSourceMetadata(artifact, resolvedData.sourceArtifactId());
         bugReportRepository.save(artifact);
     }
 
-    private void createCodeCloneArtifact(EvaluationTask task, ArtifactCreateDTO dto, int displayOrder) {
+    private void createCodeCloneArtifact(EvaluationTask task, ResolvedArtifactData resolvedData, int displayOrder) {
         CodeCloneArtifact artifact = new CodeCloneArtifact();
         // Set parent fields (from EvaluationArtifact)
         artifact.setArtifactType(TaskType.ArtifactType.CODE_CLONE);
         artifact.setEvaluationTask(task);
         artifact.setDisplayOrder(displayOrder);
+
+        JsonNode data = resolvedData.data();
+
         // Set child fields (specific to CodeCloneArtifact)
-        artifact.setCodeSnippet1(dto.getData().get("codeSnippet1").asText());
-        artifact.setCodeSnippet2(dto.getData().get("codeSnippet2").asText());
-        if (dto.getData().has("programmingLanguage")) artifact.setLanguage(dto.getData().get("programmingLanguage").asText());
+        // Required fields with validation
+        if (!data.has("codeSnippet1") || data.get("codeSnippet1").asText().trim().isEmpty()) {
+            throw new IllegalArgumentException("Original code (codeSnippet1) is required");
+        }
+        if (!data.has("codeSnippet2") || data.get("codeSnippet2").asText().trim().isEmpty()) {
+            throw new IllegalArgumentException("Clone code (codeSnippet2) is required");
+        }
+
+        artifact.setCodeSnippet1(data.get("codeSnippet1").asText());
+        artifact.setCodeSnippet2(data.get("codeSnippet2").asText());
+
+        // Optional fields
+        if (data.has("programmingLanguage")) {
+            artifact.setLanguage(data.get("programmingLanguage").asText());
+        } else if (data.has("language")) {
+            artifact.setLanguage(data.get("language").asText());
+        }
+
+        if (data.has("similarityScore")) {
+            artifact.setSimilarityScore(data.get("similarityScore").asDouble());
+        }
+
+        attachSourceMetadata(artifact, resolvedData.sourceArtifactId());
         codeCloneRepository.save(artifact);
     }
 
-    private void createSolidViolationArtifact(EvaluationTask task, ArtifactCreateDTO dto, int displayOrder) {
+    private void createSolidViolationArtifact(EvaluationTask task, ResolvedArtifactData resolvedData, int displayOrder) {
         SolidViolationArtifact artifact = new SolidViolationArtifact();
         // Set parent fields (from EvaluationArtifact)
         artifact.setArtifactType(TaskType.ArtifactType.SOLID_VIOLATION);
         artifact.setEvaluationTask(task);
         artifact.setDisplayOrder(displayOrder);
+
+        JsonNode data = resolvedData.data();
+
         // Set child fields (specific to SolidViolationArtifact)
-        artifact.setCodeSnippet(dto.getData().get("codeSnippet").asText());
-        if (dto.getData().has("programmingLanguage")) artifact.setLanguage(dto.getData().get("programmingLanguage").asText());
-        if (dto.getData().has("violationType")) artifact.setCorrectViolationType(dto.getData().get("violationType").asText());
+        // Required fields with validation
+        if (!data.has("codeSnippet") || data.get("codeSnippet").asText().trim().isEmpty()) {
+            throw new IllegalArgumentException("Code snippet is required for SOLID violation");
+        }
+
+        artifact.setCodeSnippet(data.get("codeSnippet").asText());
+
+        // Optional fields
+        if (data.has("programmingLanguage")) {
+            artifact.setLanguage(data.get("programmingLanguage").asText());
+        } else if (data.has("language")) {
+            artifact.setLanguage(data.get("language").asText());
+        }
+
+        if (data.has("violationType")) {
+            artifact.setCorrectViolationType(data.get("violationType").asText());
+        }
+
+        if (data.has("llmAnalysis")) {
+            artifact.setLlmAnalysis(data.get("llmAnalysis").asText());
+        }
+
+        if (data.has("llmSuggestedFix")) {
+            artifact.setLlmSuggestedFix(data.get("llmSuggestedFix").asText());
+        }
+
+        attachSourceMetadata(artifact, resolvedData.sourceArtifactId());
         solidViolationRepository.save(artifact);
     }
 
@@ -134,11 +239,92 @@ public class EvaluationTaskService {
         artifact.setArtifactType(TaskType.ArtifactType.SNAPSHOT);
         artifact.setEvaluationTask(task);
         artifact.setDisplayOrder(displayOrder);
+
         // Set child fields (specific to SnapshotArtifact)
-        if (dto.getData().has("testName")) artifact.setTestName(dto.getData().get("testName").asText());
-        if (dto.getData().has("componentName")) artifact.setComponentName(dto.getData().get("componentName").asText());
+        // Required fields with validation - THREE IMAGES ARE REQUIRED
+        if (!dto.getData().has("referenceImageId") || dto.getData().get("referenceImageId").asText().trim().isEmpty()) {
+            throw new IllegalArgumentException("Reference image is required for snapshot artifact");
+        }
+        if (!dto.getData().has("failureImageId") || dto.getData().get("failureImageId").asText().trim().isEmpty()) {
+            throw new IllegalArgumentException("Failure image is required for snapshot artifact");
+        }
+        if (!dto.getData().has("diffImageId") || dto.getData().get("diffImageId").asText().trim().isEmpty()) {
+            throw new IllegalArgumentException("Diff image is required for snapshot artifact");
+        }
+
+        try {
+            artifact.setReferenceImageId(java.util.UUID.fromString(dto.getData().get("referenceImageId").asText()));
+            artifact.setFailureImageId(java.util.UUID.fromString(dto.getData().get("failureImageId").asText()));
+            artifact.setDiffImageId(java.util.UUID.fromString(dto.getData().get("diffImageId").asText()));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid image ID format for snapshot artifact");
+        }
+
+        // Optional fields
+        if (dto.getData().has("testName")) {
+            artifact.setTestName(dto.getData().get("testName").asText());
+        }
+        if (dto.getData().has("componentName")) {
+            artifact.setComponentName(dto.getData().get("componentName").asText());
+        }
+        if (dto.getData().has("testFramework")) {
+            artifact.setComponentName(dto.getData().get("testFramework").asText());
+        }
+
         snapshotRepository.save(artifact);
     }
+
+    private ResolvedArtifactData resolveArtifactData(ArtifactCreateDTO dto) {
+        JsonNode data = dto.getData();
+        UUID sourceId = null;
+
+        if (data != null && data.hasNonNull("studyArtifactId")) {
+            sourceId = UUID.fromString(data.get("studyArtifactId").asText());
+            data = loadStudyArtifactJson(sourceId);
+        }
+
+        if (data == null) {
+            throw new IllegalArgumentException("Artifact data is required for type " + dto.getArtifactType());
+        }
+
+        return new ResolvedArtifactData(data, sourceId);
+    }
+
+    private JsonNode loadStudyArtifactJson(UUID artifactId) {
+        Artifact artifact = studyArtifactRepository.findById(artifactId)
+            .orElseThrow(() -> new IllegalArgumentException("Study artifact not found: " + artifactId));
+
+        if (artifactStorageDir == null || artifactStorageDir.isBlank()) {
+            throw new IllegalStateException("Artifact storage directory is not configured");
+        }
+
+        Path filePath = Paths.get(artifactStorageDir, artifact.getStoredFilename());
+        if (!Files.exists(filePath)) {
+            throw new IllegalArgumentException("Artifact file not found on disk: " + artifact.getOriginalFilename());
+        }
+
+        try {
+            String content = Files.readString(filePath);
+            if (content == null || content.trim().isEmpty()) {
+                throw new IllegalArgumentException("Artifact file is empty: " + artifact.getOriginalFilename());
+            }
+            return objectMapper.readTree(content);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Failed to read artifact content: " + artifact.getOriginalFilename(), e);
+        }
+    }
+
+    private void attachSourceMetadata(EvaluationArtifact artifact, UUID sourceId) {
+        if (sourceId == null) {
+            return;
+        }
+
+        ObjectNode metadataNode = objectMapper.createObjectNode();
+        metadataNode.put("sourceArtifactId", sourceId.toString());
+        artifact.setMetadata(metadataNode);
+    }
+
+    private record ResolvedArtifactData(JsonNode data, UUID sourceArtifactId) { }
 
     private void createAssignment(EvaluationTask task, Long participantId, Long assignedById, LocalDateTime dueDate) {
         User participant = userRepository.findById(participantId)
@@ -216,6 +402,7 @@ public class EvaluationTaskService {
         return EvaluationTaskDTO.builder()
             .id(task.getId())
             .taskTypeId(task.getTaskType().getId())
+            .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
             .title(task.getTitle())
             .description(task.getDescription())
             .instructions(task.getInstructions())

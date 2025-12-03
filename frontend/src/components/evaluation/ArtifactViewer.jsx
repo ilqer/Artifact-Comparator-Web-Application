@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box, Paper, Typography, Divider, IconButton, Tooltip, Stack, Chip, Button,
-  ToggleButtonGroup, ToggleButton
+  ToggleButtonGroup, ToggleButton, CircularProgress
 } from '@mui/material';
 import {
   ZoomIn, ZoomOut, ZoomOutMap, ViewColumn, ViewDay, ViewModule,
@@ -12,6 +12,93 @@ import 'allotment/dist/style.css';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import PdfArtifactViewer from './PdfArtifactViewer';
+import { evaluationService } from '../../services/api';
+
+const SnapshotImage = ({ imageId, label, accent = 'text.secondary', style = {} }) => {
+  const [imageState, setImageState] = useState({
+    status: imageId ? 'loading' : 'idle',
+    url: ''
+  });
+
+  useEffect(() => {
+    if (!imageId) {
+      setImageState({ status: 'idle', url: '' });
+      return;
+    }
+
+    let isMounted = true;
+    let objectUrl = null;
+
+    setImageState(prev => ({ ...prev, status: 'loading', url: '' }));
+
+    evaluationService.getEvaluationImage(imageId)
+      .then(response => {
+        if (!isMounted) return;
+        objectUrl = URL.createObjectURL(response.data);
+        setImageState({ status: 'loaded', url: objectUrl });
+      })
+      .catch(() => {
+        if (isMounted) {
+          setImageState({ status: 'error', url: '' });
+        }
+      });
+
+    return () => {
+      isMounted = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [imageId]);
+
+  if (!imageId) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        No {label.toLowerCase()}
+      </Typography>
+    );
+  }
+
+  if (imageState.status === 'loading') {
+    return (
+      <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', p: 3, textAlign: 'center' }}>
+        <CircularProgress size={28} />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          Loading {label}...
+        </Typography>
+      </Paper>
+    );
+  }
+
+  if (imageState.status === 'error') {
+    return (
+      <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', p: 2, textAlign: 'center', bgcolor: 'background.paper' }}>
+        <ImageIcon sx={{ fontSize: 48, color: accent }} />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          Image ID: {imageId}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Unable to load image
+        </Typography>
+      </Paper>
+    );
+  }
+
+  return (
+    <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', p: 2, textAlign: 'center', bgcolor: 'background.paper', ...style }}>
+      <img
+        src={imageState.url}
+        alt={label}
+        style={{
+          maxWidth: '100%',
+          height: 'auto',
+          display: 'block',
+          margin: '0 auto'
+        }}
+      />
+    </Paper>
+  );
+};
 
 const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations, readOnly }) => {
   // State for panel management
@@ -32,42 +119,10 @@ const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations
     return initialStates;
   });
 
-  // Refs for scroll position tracking
-  const panelRefs = useRef({});
-
   // Update layout when prop changes
   useEffect(() => {
     setCurrentLayout(layoutMode);
   }, [layoutMode]);
-
-  // Save scroll positions before layout change
-  useEffect(() => {
-    Object.keys(panelRefs.current).forEach(key => {
-      const ref = panelRefs.current[key];
-      if (ref) {
-        setPanelStates(prev => ({
-          ...prev,
-          [key]: {
-            ...prev[key],
-            scrollTop: ref.scrollTop,
-            scrollLeft: ref.scrollLeft
-          }
-        }));
-      }
-    });
-  }, [currentLayout]);
-
-  // Restore scroll positions after layout change
-  useEffect(() => {
-    Object.keys(panelRefs.current).forEach(key => {
-      const ref = panelRefs.current[key];
-      const state = panelStates[key];
-      if (ref && state) {
-        ref.scrollTop = state.scrollTop;
-        ref.scrollLeft = state.scrollLeft;
-      }
-    });
-  });
 
   const handleZoomIn = (panelIndex) => {
     setPanelStates(prev => ({
@@ -304,48 +359,6 @@ const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations
   );
 
   const renderSnapshotArtifact = (artifact, panelNumber) => {
-    const renderImage = (imageId, label, errorColor = 'text.secondary') => {
-      if (!imageId) {
-        return (
-          <Typography variant="body2" color="text.secondary">
-            No {label.toLowerCase()}
-          </Typography>
-        );
-      }
-
-      // TODO: Replace with actual image fetching endpoint
-      const imageUrl = `/api/artifacts/images/${imageId}`;
-
-      return (
-        <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', p: 2, textAlign: 'center', bgcolor: 'background.paper' }}>
-          <img
-            src={imageUrl}
-            alt={label}
-            style={{
-              maxWidth: '100%',
-              height: 'auto',
-              display: 'block',
-              margin: '0 auto'
-            }}
-            onError={(e) => {
-              e.target.style.display = 'none';
-              e.target.parentElement.innerHTML = `
-                <div style="padding: 20px; text-align: center;">
-                  <svg style="width: 64px; height: 64px; color: ${errorColor};" viewBox="0 0 24 24">
-                    <path fill="currentColor" d="M21,17H7V3H21M21,1H7A2,2 0 0,0 5,3V17A2,2 0 0,0 7,19H21A2,2 0 0,0 23,17V3A2,2 0 0,0 21,1M3,5H1V21A2,2 0 0,0 3,23H19V21H3M15.96,10.29L13.21,13.83L11.25,11.47L8.5,15H19.5L15.96,10.29Z" />
-                  </svg>
-                  <p style="margin-top: 8px; font-size: 14px; color: rgba(0,0,0,0.6);">
-                    Image ID: ${imageId}<br/>
-                    <small>Unable to load image</small>
-                  </p>
-                </div>
-              `;
-            }}
-          />
-        </Paper>
-      );
-    };
-
     return (
       <Box>
         <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
@@ -355,28 +368,48 @@ const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations
           )}
         </Stack>
 
-        <Box sx={{ mb: 2 }}>
-          <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-            Reference Image:
-          </Typography>
-          {renderImage(artifact.referenceImageId, 'Reference Image')}
-        </Box>
-
-        <Box sx={{ mb: 2 }}>
-          <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-            Failure Image:
-          </Typography>
-          {renderImage(artifact.failureImageId, 'Failure Image', '#f44336')}
-        </Box>
-
-        {artifact.diffImageId && (
-          <Box sx={{ mb: 2 }}>
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Box sx={{ flex: 1 }}>
             <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-              Diff Image:
+              Reference Image:
             </Typography>
-            {renderImage(artifact.diffImageId, 'Diff Image', '#ff9800')}
+            <SnapshotImage
+              imageId={artifact.referenceImageId}
+              label="Reference Image"
+              style={{ minHeight: 260 }}
+            />
           </Box>
-        )}
+
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
+              Failure Image:
+            </Typography>
+            <SnapshotImage
+              imageId={artifact.failureImageId}
+              label="Failure Image"
+              accent="#f44336"
+              style={{ minHeight: 260 }}
+            />
+          </Box>
+
+          {artifact.diffImageId && (
+            <Box sx={{ flex: 1 }}>
+              <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
+                Diff Image:
+              </Typography>
+              <SnapshotImage
+                imageId={artifact.diffImageId}
+                label="Diff Image"
+                accent="#ff9800"
+                style={{ minHeight: 260 }}
+              />
+            </Box>
+          )}
+        </Stack>
 
         {artifact.metadata && (
           <Box>
@@ -469,7 +502,6 @@ const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations
 
         {/* Panel Content with Zoom */}
         <Box
-          ref={el => panelRefs.current[index] = el}
           sx={{
             flex: 1,
             overflow: 'auto',
