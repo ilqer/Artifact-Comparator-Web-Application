@@ -82,6 +82,16 @@ export const studyService = {
   archiveStudy: (studyId) => api.post(`/api/studies/${studyId}/archive`),
   getArchivedStudies: () => api.get('/api/studies/archived'),
   getActiveStudiesExcludingArchived: () => api.get('/api/studies/active-studies'),
+  // Enrollment endpoints
+  getStudyEnrollments: (studyId) => api.get(`/api/studies/${studyId}/enrollments`),
+  getStudyEnrollmentStats: (studyId) => api.get(`/api/studies/${studyId}/enrollments/stats`),
+  enrollParticipant: (studyId, participantId) => api.post(`/api/studies/${studyId}/enrollments`, { participantId }),
+  unenrollParticipant: (studyId, enrollmentId) => api.delete(`/api/studies/${studyId}/enrollments/${enrollmentId}`),
+  getAvailableParticipants: (studyId) => api.get(`/api/studies/${studyId}/enrollments/available-participants`),
+  // Participant invitation endpoints
+  getMyInvitations: () => api.get('/api/studies/enrollments/my-invitations'),
+  acceptEnrollment: (enrollmentId) => api.post(`/api/studies/enrollments/${enrollmentId}/accept`),
+  declineEnrollment: (enrollmentId) => api.post(`/api/studies/enrollments/${enrollmentId}/decline`),
   getDashboardOverview: () => api.get('/api/studies/dashboard/overview'),
   getStudyStatistics: (studyId) => api.get(`/api/studies/${studyId}/statistics`),
 };

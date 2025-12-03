@@ -1,9 +1,13 @@
 package com.artifactcomparator.controller;
 
+import com.artifactcomparator.dto.EnrollParticipantRequest;
 import com.artifactcomparator.dto.ErrorResponse;
 import com.artifactcomparator.dto.StudyCreateDTO;
+import com.artifactcomparator.dto.StudyEnrollmentDTO;
+import com.artifactcomparator.dto.StudyEnrollmentStatsDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.StudyUpdateDTO;
+import com.artifactcomparator.model.User;
 import com.artifactcomparator.service.StudyService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
