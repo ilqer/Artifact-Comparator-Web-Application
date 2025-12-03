@@ -728,6 +728,50 @@ export default function Dashboard(props) {
                   </CardActions>
                 </Card>
               </Grid>
+
+              <Grid item xs={12} sm={6} md={4} lg={3}>
+                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'info.main' } }}>
+                  <CardContent sx={{ p: 2.5 }}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50', display: 'inline-flex', mb: 2 }}>
+                      <AssessmentIcon sx={{ fontSize: 28, color: 'info.main' }} />
+                    </Box>
+                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
+                      Create Evaluation Task
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
+                      Create evaluation tasks for participants
+                    </Typography>
+                  </CardContent>
+                  <Divider />
+                  <CardActions sx={{ p: 1.5 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/create-evaluation-task')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                      Open
+                    </Button>
+                  </CardActions>
+                </Card>
+              </Grid>
+
+              <Grid item xs={12} sm={6} md={4} lg={3}>
+                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'info.main' } }}>
+                  <CardContent sx={{ p: 2.5 }}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50', display: 'inline-flex', mb: 2 }}>
+                      <AssessmentIcon sx={{ fontSize: 28, color: 'info.main' }} />
+                    </Box>
+                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
+                      My Evaluation Tasks
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
+                      View and manage your evaluation tasks
+                    </Typography>
+                  </CardContent>
+                  <Divider />
+                  <CardActions sx={{ p: 1.5 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/evaluation-tasks')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                      Open
+                    </Button>
+                  </CardActions>
+                </Card>
+              </Grid>
             </Grid>
 
             {/* Participant Section */}

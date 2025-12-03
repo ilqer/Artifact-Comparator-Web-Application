@@ -29,12 +29,18 @@ import AssignQuiz from './pages/researcher/AssignQuiz';
 import GradeSubmissions from './pages/researcher/GradeSubmissions';
 import GradeSubmissionDetail from './pages/researcher/GradeSubmissionDetail';
 import AssignReviewers from './pages/researcher/AssignReviewers';
+import CreateEvaluationTask from './pages/researcher/CreateEvaluationTask';
+import ResearcherEvaluationTasks from './pages/researcher/ResearcherEvaluationTasks';
+import ResearcherEvaluationTaskDetail from './pages/researcher/EvaluationTaskDetail';
+import EvaluationTaskParticipants from './pages/researcher/EvaluationTaskParticipants';
 
 
 // ==================== NEW IMPORTS - Participant Pages ====================
 import AssignedStudyDetail from './pages/participant/AssignedStudyDetail';
 import QuizPage from './pages/participant/QuizPage';
 import ResultsFeedback from './pages/participant/ResultsFeedback';
+import EvaluationTasks from './pages/participant/EvaluationTasks';
+import ParticipantEvaluationTaskDetail from './pages/participant/EvaluationTaskDetail';
 
 // ==================== NEW IMPORTS - Reviewer Pages ====================
 import ReviewerDashboard from './pages/reviewer/ReviewerDashboard';
@@ -143,6 +149,38 @@ function App() {
             />
 
             {/* ==================== RESEARCHER ROUTES ==================== */}
+            <Route
+              path="/researcher/create-evaluation-task"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <CreateEvaluationTask />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/evaluation-tasks"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <ResearcherEvaluationTasks />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/evaluation-tasks/:id"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <ResearcherEvaluationTaskDetail />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/evaluation-tasks/:id/participants"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <EvaluationTaskParticipants />
+                </PrivateRoute>
+              }
+            />
             <Route
               path="/researcher/create-study"
               element={
@@ -316,6 +354,30 @@ function App() {
               element={<AssignReviewers />}
             />
             {/* ==================== PARTICIPANT ROUTES ==================== */}
+            <Route
+              path="/participant/evaluation-tasks"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <EvaluationTasks />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/participant/evaluation/:assignmentId"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <ParticipantEvaluationTaskDetail />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/participant/evaluation-tasks/:studyId"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <AssignedStudyDetail />
+                </PrivateRoute>
+              }
+            />
             <Route
               path="/participant/study/:studyId"
               element={

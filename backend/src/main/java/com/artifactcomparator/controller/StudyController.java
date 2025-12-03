@@ -145,4 +145,67 @@ public class StudyController {
         List<StudyResponseDTO> studies = studyService.getActiveStudiesExcludingArchived();
         return ResponseEntity.ok(studies);
     }
+
+    // Enrollment endpoints
+    @GetMapping("/{studyId}/enrollments")
+    public ResponseEntity<?> getStudyEnrollments(@PathVariable Long studyId) {
+        try {
+            List<com.artifactcomparator.dto.StudyEnrollmentDTO> enrollments = studyService.getStudyEnrollments(studyId);
+            return ResponseEntity.ok(enrollments);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse(e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{studyId}/enrollments/stats")
+    public ResponseEntity<?> getStudyEnrollmentStats(@PathVariable Long studyId) {
+        try {
+            com.artifactcomparator.dto.StudyEnrollmentStatsDTO stats = studyService.getStudyEnrollmentStats(studyId);
+            return ResponseEntity.ok(stats);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse(e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{studyId}/enrollments")
+    public ResponseEntity<?> enrollParticipant(@PathVariable Long studyId, @RequestBody Long participantId) {
+        try {
+            com.artifactcomparator.dto.StudyEnrollmentDTO enrollment = studyService.enrollParticipant(studyId, participantId);
+            return ResponseEntity.status(HttpStatus.CREATED).body(enrollment);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/{studyId}/enrollments/{enrollmentId}")
+    public ResponseEntity<?> unenrollParticipant(@PathVariable Long studyId, @PathVariable Long enrollmentId) {
+        try {
+            studyService.unenrollParticipant(studyId, enrollmentId);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse(e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{studyId}/available-participants")
+    public ResponseEntity<List<com.artifactcomparator.model.User>> getAvailableParticipants(@PathVariable Long studyId) {
+        List<com.artifactcomparator.model.User> participants = studyService.getAvailableParticipants();
+        return ResponseEntity.ok(participants);
+    }
 }

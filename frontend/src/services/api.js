@@ -82,6 +82,12 @@ export const studyService = {
   archiveStudy: (studyId) => api.post(`/api/studies/${studyId}/archive`),
   getArchivedStudies: () => api.get('/api/studies/archived'),
   getActiveStudiesExcludingArchived: () => api.get('/api/studies/active-studies'),
+  // Enrollment endpoints
+  getStudyEnrollments: (studyId) => api.get(`/api/studies/${studyId}/enrollments`),
+  getStudyEnrollmentStats: (studyId) => api.get(`/api/studies/${studyId}/enrollments/stats`),
+  enrollParticipant: (studyId, participantId) => api.post(`/api/studies/${studyId}/enrollments`, participantId),
+  unenrollParticipant: (studyId, enrollmentId) => api.delete(`/api/studies/${studyId}/enrollments/${enrollmentId}`),
+  getAvailableParticipants: (studyId) => api.get(`/api/studies/${studyId}/available-participants`),
 };
 
 export const artifactService = {
@@ -183,8 +189,86 @@ export const evaluationReviewService = {
   submitReviewDecision: (reviewId, payload) =>
     api.post(`/api/evaluation-reviews/${reviewId}/decision`, payload),
 
-  // Reviewer: geçmişte tamamladığı review’lar
+  // Reviewer: geçmişte tamamladığı review'lar
   getReviewHistory: () => api.get('/api/evaluation-reviews/history'),
+};
+
+// Evaluation Task Service (UC5 - New Evaluation System)
+export const evaluationService = {
+  // UC5-1: Get assigned evaluation tasks
+  getMyTasks: (page = 0, size = 20) =>
+    api.get('/api/participant/evaluations/tasks', { params: { page, size } }),
+
+  // UC5-2: Get task details with artifacts and criteria
+  getTaskDetails: (assignmentId) =>
+    api.get(`/api/participant/evaluations/tasks/${assignmentId}`),
+
+  // UC5-6: Start evaluation task
+  startTask: (assignmentId) =>
+    api.post(`/api/participant/evaluations/tasks/${assignmentId}/start`),
+
+  // UC5-3: Annotations - Create/Read/Delete
+  createAnnotation: (assignmentId, annotationData) =>
+    api.post(`/api/participant/evaluations/tasks/${assignmentId}/annotations`, annotationData),
+
+  getAnnotations: (assignmentId) =>
+    api.get(`/api/participant/evaluations/tasks/${assignmentId}/annotations`),
+
+  deleteAnnotation: (annotationId) =>
+    api.delete(`/api/participant/evaluations/annotations/${annotationId}`),
+
+  // UC5-4: Scoring - Save/Get scores
+  saveScore: (assignmentId, scoreData) =>
+    api.post(`/api/participant/evaluations/tasks/${assignmentId}/scores`, scoreData),
+
+  getScores: (assignmentId) =>
+    api.get(`/api/participant/evaluations/tasks/${assignmentId}/scores`),
+
+  // UC5-3b: Draft - Autosave/Restore
+  saveDraft: (assignmentId, draftData) =>
+    api.post(`/api/participant/evaluations/tasks/${assignmentId}/draft`, draftData),
+
+  getDraft: (assignmentId) =>
+    api.get(`/api/participant/evaluations/tasks/${assignmentId}/draft`),
+
+  // UC5-5: Submit evaluation
+  submitEvaluation: (assignmentId, submissionData) =>
+    api.post(`/api/participant/evaluations/tasks/${assignmentId}/submit`, submissionData),
+
+  getSubmission: (assignmentId) =>
+    api.get(`/api/participant/evaluations/tasks/${assignmentId}/submission`),
+};
+
+// Researcher Evaluation Service (Task Creation & Management)
+export const researcherEvaluationService = {
+  // Task Type Management
+  createTaskType: (taskTypeData) =>
+    api.post('/api/researcher/evaluations/task-types', taskTypeData),
+
+  getAllTaskTypes: () =>
+    api.get('/api/researcher/evaluations/task-types'),
+
+  getTaskType: (id) =>
+    api.get(`/api/researcher/evaluations/task-types/${id}`),
+
+  deleteTaskType: (id) =>
+    api.delete(`/api/researcher/evaluations/task-types/${id}`),
+
+  // Evaluation Task Management
+  createTask: (taskData) =>
+    api.post('/api/researcher/evaluations/tasks', taskData),
+
+  getMyTasks: () =>
+    api.get('/api/researcher/evaluations/tasks'),
+
+  getTask: (id) =>
+    api.get(`/api/researcher/evaluations/tasks/${id}`),
+
+  deleteTask: (id) =>
+    api.delete(`/api/researcher/evaluations/tasks/${id}`),
+
+  getTaskParticipants: (taskId) =>
+    api.get(`/api/researcher/evaluations/tasks/${taskId}/participants`),
 };
 
 export default api;

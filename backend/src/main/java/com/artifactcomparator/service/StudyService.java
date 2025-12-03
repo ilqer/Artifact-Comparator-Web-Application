@@ -539,29 +539,30 @@ public class StudyService {
         dto.setStudyId(enrollment.getStudy().getId());
         dto.setStudyTitle(enrollment.getStudy().getTitle());
         dto.setStudyDescription(enrollment.getStudy().getDescription());
+        dto.setComparisonType(enrollment.getStudy().getComparisonType());
         dto.setStatus(enrollment.getStatus().name());
         dto.setEnrolledAt(enrollment.getEnrolledAt());
         dto.setCompletedAt(enrollment.getCompletedAt());
         dto.setStartDate(enrollment.getStudy().getStartDate());
         dto.setEndDate(enrollment.getStudy().getEndDate());
         dto.setStudyStatus(enrollment.getStudy().getStatus().name());
-        
+
         // Add participant information
         dto.setParticipantId(enrollment.getParticipant().getId());
         dto.setParticipantName(enrollment.getParticipant().getFullName());
         dto.setParticipantEmail(enrollment.getParticipant().getEmail());
         dto.setParticipantUsername(enrollment.getParticipant().getUsername());
-        
+
         // Calculate progress (placeholder - can be enhanced with actual task completion)
         dto.setProgress(enrollment.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED ? 100 : 50);
-        
+
         // Calculate days remaining
         LocalDate now = LocalDate.now();
         if (enrollment.getStudy().getEndDate() != null) {
             long daysRemaining = ChronoUnit.DAYS.between(now, enrollment.getStudy().getEndDate());
             dto.setDaysRemaining(daysRemaining);
         }
-        
+
         return dto;
     }
     
