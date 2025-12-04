@@ -1,5 +1,6 @@
 package com.artifactcomparator.model;
 
+import com.artifactcomparator.common.Exportable;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -10,14 +11,16 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Entity
 @Table(name = "studies")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class Study {
-    
+public class Study implements Exportable {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -83,5 +86,24 @@ public class Study {
         COMPLETED,
         CANCELLED,
         ARCHIVED
+    }
+
+    @Override
+    public Map<String, String> toExportMap() {
+        Map<String, String> data = new LinkedHashMap<>();
+        data.put("ID", String.valueOf(this.id));
+        data.put("Title", this.title != null ? this.title : "N/A");
+        data.put("Description", this.description != null ? this.description : "N/A");
+        data.put("Objective", this.objective != null ? this.objective : "N/A");
+        data.put("Start Date", this.startDate != null ? this.startDate.toString() : "N/A");
+        data.put("End Date", this.endDate != null ? this.endDate.toString() : "N/A");
+        data.put("Status", this.status != null ? this.status.toString() : "N/A");
+        data.put("Comparison Type", this.comparisonType != null ? this.comparisonType : "N/A");
+        data.put("Max Participants", this.maxParticipants != null ? String.valueOf(this.maxParticipants) : "N/A");
+        data.put("Blinded Mode", this.blindedMode != null ? String.valueOf(this.blindedMode) : "false");
+        data.put("Researcher", this.researcher != null ? this.researcher.getFullName() : "N/A");
+        data.put("Created At", this.createdAt != null ? this.createdAt.toString() : "N/A");
+        data.put("Updated At", this.updatedAt != null ? this.updatedAt.toString() : "N/A");
+        return data;
     }
 }

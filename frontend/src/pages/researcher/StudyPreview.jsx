@@ -33,7 +33,9 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ArchiveIcon from '@mui/icons-material/Archive';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { Group as GroupIcon } from '@mui/icons-material';
+import ExportModal from '../../components/ExportModal';
 
 const StudyPreview = () => {
   const { studyId } = useParams();
@@ -50,6 +52,7 @@ const StudyPreview = () => {
   const [deleting, setDeleting] = useState(false);
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
 
   useEffect(() => {
     loadStudy();
@@ -596,6 +599,14 @@ const StudyPreview = () => {
                     Archive Study
                   </Button>
                 )}
+                <Button
+                  variant="contained"
+                  color="primary"
+                  startIcon={<FileDownloadIcon />}
+                  onClick={() => setExportModalOpen(true)}
+                >
+                  Export Study Results
+                </Button>
                 {study.status !== 'ARCHIVED' && (
                   <Button
                     variant="outlined"
@@ -666,6 +677,13 @@ const StudyPreview = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Export Modal */}
+      <ExportModal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        studyId={studyId}
+      />
     </AppTheme>
   );
 };
