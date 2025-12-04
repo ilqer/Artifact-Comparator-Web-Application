@@ -72,7 +72,9 @@ public class Notification {
         QUIZ_INVITATION,
         QUIZ_INVITATION_ACCEPTED,
         QUIZ_INVITATION_DECLINED,
-        QUIZ_GRADED
+        QUIZ_GRADED,
+        EVALUATION_TASK_ASSIGNED,
+        EVALUATION_TASK_COMPLETED
     }
 
     public enum RelatedEntityType {
@@ -80,7 +82,8 @@ public class Notification {
         QUESTIONNAIRE,
         ARTIFACT,
         QUIZ_ASSIGNMENT,
-        REVIEW
+        REVIEW,
+        EVALUATION_TASK
     }
 
     public void markAsRead() {

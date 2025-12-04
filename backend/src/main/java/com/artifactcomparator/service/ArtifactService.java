@@ -20,6 +20,8 @@ import com.artifactcomparator.repository.TagRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -332,6 +334,31 @@ public class ArtifactService {
             return new DownloadResult(artifact, resource);
         } catch (Exception e) {
             throw new RuntimeException("Failed to load file", e);
+        }
+    }
+
+    /**
+     * Internal helper: load artifact content as a Resource without user checks.
+     * Used by services that need direct access to study artifacts (e.g., evaluation builder, snapshot viewer).
+     */
+    @Transactional(readOnly = true)
+    public Resource getArtifactContent(UUID id) {
+        Artifact artifact = artifactRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
+
+        Path filePath = Path.of(storageDir).resolve(artifact.getStoredFilename());
+        if (!Files.exists(filePath)) {
+            throw new IllegalArgumentException("File not found on disk");
+        }
+
+        try {
+            Resource resource = new UrlResource(filePath.toUri());
+            if (!resource.exists() || !resource.isReadable()) {
+                throw new IllegalArgumentException("Unable to read artifact content");
+            }
+            return resource;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to load artifact content", e);
         }
     }
 

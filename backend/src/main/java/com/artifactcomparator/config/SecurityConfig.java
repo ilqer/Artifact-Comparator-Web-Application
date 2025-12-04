@@ -47,6 +47,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/artifacts/**").hasAnyRole("RESEARCHER","ADMIN")
                         .requestMatchers("/api/questionnaires/**").hasAnyRole("RESEARCHER","ADMIN")
+                        .requestMatchers("/api/participant/evaluations/**").hasAnyRole("PARTICIPANT","ADMIN")
+                        .requestMatchers("/api/researcher/evaluations/**").hasAnyRole("RESEARCHER","ADMIN")
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

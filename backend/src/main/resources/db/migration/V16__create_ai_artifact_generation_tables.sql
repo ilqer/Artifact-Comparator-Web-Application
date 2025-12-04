@@ -1,4 +1,4 @@
--- V14: Create AI Artifact Generation Tables
+-- V16: Create AI Artifact Generation Tables
 
 CREATE TABLE ai_artifact_generation_jobs (
     id BIGSERIAL PRIMARY KEY,
