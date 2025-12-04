@@ -39,6 +39,19 @@ const ParticipantHistory = () => {
 
   const totalCompleted = completedStudies.length;
 
+  // Calculate statistics from completed studies
+  const totalTasks = completedStudies.reduce((sum, study) => {
+    // Assuming each study represents a task/evaluation
+    return sum + 1;
+  }, 0);
+
+  const totalEvaluations = totalTasks; // Each completed study is an evaluation
+
+  // Calculate average progress (as a proxy for score since we don't have actual scores yet)
+  const averageProgress = completedStudies.length > 0
+    ? Math.round(completedStudies.reduce((sum, study) => sum + (study.progress || 0), 0) / completedStudies.length)
+    : 0;
+
   return (
     <Container maxWidth="xl">
       <Box sx={{ mb: 4 }}>
@@ -49,9 +62,9 @@ const ParticipantHistory = () => {
       <Grid container spacing={3} sx={{ mb: 4 }}>
         {[
           { label: 'Completed Studies', value: totalCompleted, icon: CheckCircle, color: 'success' },
-          { label: 'Tasks Completed', value: 0, icon: Assessment, color: 'info' },
-          { label: 'Total Evaluations', value: 0, icon: CalendarToday, color: 'primary' },
-          { label: 'Average Score', value: '0%', icon: TrendingUp, color: 'warning' }
+          { label: 'Tasks Completed', value: totalTasks, icon: Assessment, color: 'info' },
+          { label: 'Total Evaluations', value: totalEvaluations, icon: CalendarToday, color: 'primary' },
+          { label: 'Average Progress', value: `${averageProgress}%`, icon: TrendingUp, color: 'warning' }
         ].map((stat, i) => (
           <Grid item xs={12} sm={6} md={3} key={i}>
             <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>

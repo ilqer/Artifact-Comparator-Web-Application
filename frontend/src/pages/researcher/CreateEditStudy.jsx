@@ -25,6 +25,7 @@ import IconButton from '@mui/material/IconButton';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SaveIcon from '@mui/icons-material/Save';
 import PreviewIcon from '@mui/icons-material/Visibility';
+import AddIcon from '@mui/icons-material/Add';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Alert from '@mui/material/Alert';
@@ -370,6 +371,18 @@ const CreateEditStudy = () => {
                         isEdit ? 'Update Study' : 'Create Study'
                       )}
                     </Button>
+                    {isEdit && (
+                      <Button
+                        variant="contained"
+                        color="primary"
+                        startIcon={<AddIcon />}
+                        onClick={() => navigate(`/researcher/studies/${studyId}/create-evaluation-task`)}
+                        fullWidth
+                        disabled={loading}
+                      >
+                        Create Evaluation Task
+                      </Button>
+                    )}
                     <Button
                       variant="outlined"
                       onClick={() => navigate(-1)}

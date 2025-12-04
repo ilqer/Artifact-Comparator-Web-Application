@@ -181,7 +181,17 @@ const ParticipantOverview = ({ user }) => {
 
       <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
         <CardContent sx={{ p: 3 }}>
-          <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Active Studies</Typography>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+            <Typography variant="h6" sx={{ fontWeight: 600 }}>Active Studies</Typography>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<Assignment />}
+              onClick={() => navigate('/participant/evaluation-tasks')}
+            >
+              View All Tasks
+            </Button>
+          </Stack>
           <Divider sx={{ mb: 2 }} />
           {loading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>

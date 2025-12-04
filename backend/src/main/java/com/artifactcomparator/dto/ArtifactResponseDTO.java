@@ -22,9 +22,12 @@ public class ArtifactResponseDTO {
     private Integer pageCount;
     private Instant createdAt;
 
-    // Opsiyonel: duplicate bilgisi (hash’e göre hesaplanabilir)
+    // Opsiyonel: duplicate bilgisi (hash'e göre hesaplanabilir)
     private Boolean duplicate;
 
-    // UC2-5: artifact’in tag’leri
+    // UC2-5: artifact'in tag'leri
     private List<TagDTO> tags;
+
+    // Display label when artifact is part of a study
+    private String displayLabel;
 }
