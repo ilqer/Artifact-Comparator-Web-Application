@@ -87,6 +87,7 @@ export const studyService = {
   getStudyEnrollmentStats: (studyId) => api.get(`/api/studies/${studyId}/enrollments/stats`),
   enrollParticipant: (studyId, participantId) => api.post(`/api/studies/${studyId}/enrollments`, { participantId }),
   unenrollParticipant: (studyId, enrollmentId) => api.delete(`/api/studies/${studyId}/enrollments/${enrollmentId}`),
+  updateEnrollmentStatus: (studyId, enrollmentId, status) => api.put(`/api/studies/${studyId}/enrollments/${enrollmentId}/status`, { status }),
   getAvailableParticipants: (studyId) => api.get(`/api/studies/${studyId}/enrollments/available-participants`),
   // Participant invitation endpoints
   getMyInvitations: () => api.get('/api/studies/enrollments/my-invitations'),

@@ -7,6 +7,8 @@ import com.artifactcomparator.dto.StudyEnrollmentDTO;
 import com.artifactcomparator.dto.StudyEnrollmentStatsDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.StudyUpdateDTO;
+import com.artifactcomparator.dto.UpdateEnrollmentStatusRequest;
+import com.artifactcomparator.model.StudyEnrollment;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.service.StudyService;
 import jakarta.validation.Valid;
@@ -232,6 +234,32 @@ public class StudyController {
         try {
             studyService.unenrollParticipant(studyId, enrollmentId);
             return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(new ErrorResponse(e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{studyId}/enrollments/{enrollmentId}/status")
+    public ResponseEntity<?> updateEnrollmentStatus(
+            @PathVariable Long studyId,
+            @PathVariable Long enrollmentId,
+            @Valid @RequestBody UpdateEnrollmentStatusRequest request) {
+        try {
+            // Validate status string and convert to enum
+            StudyEnrollment.EnrollmentStatus newStatus;
+            try {
+                newStatus = StudyEnrollment.EnrollmentStatus.valueOf(request.getStatus());
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest()
+                        .body(new ErrorResponse("Invalid status. Only DROPPED or COMPLETED are allowed."));
+            }
+            
+            StudyEnrollmentDTO enrollment = studyService.updateEnrollmentStatus(studyId, enrollmentId, newStatus);
+            return ResponseEntity.ok(enrollment);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(new ErrorResponse(e.getMessage()));
