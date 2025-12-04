@@ -159,6 +159,8 @@ export const gradingService = {
   getPendingManualGrading: () => api.get('/api/grading/submissions/pending'),
   getSubmissionDetails: (submissionId) => api.get(`/api/grading/submissions/${submissionId}`),
   getGradingHistory: (submissionId) => api.get(`/api/grading/submissions/${submissionId}/history`),
+  exportGradingActionsAsPDF: () => api.get('/api/grading/export/pdf', { responseType: 'blob' }),
+  exportGradingActionsAsExcel: () => api.get('/api/grading/export/excel', { responseType: 'blob' }),
 };
 
 export const reviewerAssignmentService = {
