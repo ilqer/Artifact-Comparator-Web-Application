@@ -1,4 +1,4 @@
--- V13__create_ai_question_generation_tables.sql
+-- V15__create_ai_question_generation_tables.sql
 -- Create tables for AI question generation job queue and drafts
 
 -- AI Question Generation Jobs table
@@ -54,4 +54,3 @@ CREATE INDEX IF NOT EXISTS idx_ai_draft_options_draft ON ai_question_draft_optio
 COMMENT ON TABLE ai_question_generation_jobs IS 'Stores AI question generation job requests and their status';
 COMMENT ON TABLE ai_question_drafts IS 'Stores AI-generated questions as drafts awaiting researcher approval';
 COMMENT ON TABLE ai_question_draft_options IS 'Stores options for AI-generated multiple choice and true/false questions';
-

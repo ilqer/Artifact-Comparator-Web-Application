@@ -5,7 +5,7 @@
 -- ========================================
 -- TASK TYPE CONFIGURATION
 -- ========================================
-CREATE TABLE task_types (
+CREATE TABLE IF NOT EXISTS task_types (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     artifact_type VARCHAR(50) NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE task_types (
 -- ========================================
 -- CRITERIA CONFIGURATION
 -- ========================================
-CREATE TABLE criteria_sets (
+CREATE TABLE IF NOT EXISTS criteria_sets (
     id BIGSERIAL PRIMARY KEY,
     task_type_id BIGINT REFERENCES task_types(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
@@ -31,7 +31,7 @@ CREATE TABLE criteria_sets (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE criteria_items (
+CREATE TABLE IF NOT EXISTS criteria_items (
     id BIGSERIAL PRIMARY KEY,
     criteria_set_id BIGINT REFERENCES criteria_sets(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
@@ -48,7 +48,7 @@ CREATE TABLE criteria_items (
 -- ========================================
 -- EVALUATION TASKS
 -- ========================================
-CREATE TABLE evaluation_tasks (
+CREATE TABLE IF NOT EXISTS evaluation_tasks (
     id BIGSERIAL PRIMARY KEY,
     task_type_id BIGINT REFERENCES task_types(id),
     study_id BIGINT REFERENCES studies(id),
@@ -67,7 +67,7 @@ CREATE TABLE evaluation_tasks (
 -- ========================================
 -- ARTIFACT STORAGE (Polymorphic Base)
 -- ========================================
-CREATE TABLE evaluation_artifacts (
+CREATE TABLE IF NOT EXISTS evaluation_artifacts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     artifact_type VARCHAR(50) NOT NULL,
     evaluation_task_id BIGINT REFERENCES evaluation_tasks(id) ON DELETE CASCADE,
@@ -82,7 +82,7 @@ CREATE TABLE evaluation_artifacts (
 -- ========================================
 -- ARTIFACT TYPE 1: BUG REPORTS
 -- ========================================
-CREATE TABLE bug_report_artifacts (
+CREATE TABLE IF NOT EXISTS bug_report_artifacts (
     id UUID PRIMARY KEY REFERENCES evaluation_artifacts(id) ON DELETE CASCADE,
     title VARCHAR(500) NOT NULL,
     description TEXT NOT NULL,
@@ -98,7 +98,7 @@ CREATE TABLE bug_report_artifacts (
 -- ========================================
 -- ARTIFACT TYPE 2: CODE CLONES
 -- ========================================
-CREATE TABLE code_clone_artifacts (
+CREATE TABLE IF NOT EXISTS code_clone_artifacts (
     id UUID PRIMARY KEY REFERENCES evaluation_artifacts(id) ON DELETE CASCADE,
     code_snippet_1 TEXT NOT NULL,
     code_snippet_2 TEXT NOT NULL,
@@ -111,7 +111,7 @@ CREATE TABLE code_clone_artifacts (
 -- ========================================
 -- ARTIFACT TYPE 3: SOLID VIOLATIONS
 -- ========================================
-CREATE TABLE solid_violation_artifacts (
+CREATE TABLE IF NOT EXISTS solid_violation_artifacts (
     id UUID PRIMARY KEY REFERENCES evaluation_artifacts(id) ON DELETE CASCADE,
     code_snippet TEXT NOT NULL,
     language VARCHAR(50),
@@ -125,7 +125,7 @@ CREATE TABLE solid_violation_artifacts (
 -- ========================================
 -- ARTIFACT TYPE 4: SNAPSHOTS
 -- ========================================
-CREATE TABLE snapshot_artifacts (
+CREATE TABLE IF NOT EXISTS snapshot_artifacts (
     id UUID PRIMARY KEY REFERENCES evaluation_artifacts(id) ON DELETE CASCADE,
     reference_image_id UUID REFERENCES evaluation_artifacts(id),
     failure_image_id UUID REFERENCES evaluation_artifacts(id),
@@ -139,7 +139,7 @@ CREATE TABLE snapshot_artifacts (
 -- ========================================
 -- TASK ASSIGNMENTS
 -- ========================================
-CREATE TABLE participant_task_assignments (
+CREATE TABLE IF NOT EXISTS participant_task_assignments (
     id BIGSERIAL PRIMARY KEY,
     evaluation_task_id BIGINT REFERENCES evaluation_tasks(id) ON DELETE CASCADE,
     participant_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
@@ -157,7 +157,7 @@ CREATE TABLE participant_task_assignments (
 -- ========================================
 -- ANNOTATIONS & HIGHLIGHTS
 -- ========================================
-CREATE TABLE evaluation_annotations (
+CREATE TABLE IF NOT EXISTS evaluation_annotations (
     id BIGSERIAL PRIMARY KEY,
     assignment_id BIGINT REFERENCES participant_task_assignments(id) ON DELETE CASCADE,
     artifact_id UUID REFERENCES evaluation_artifacts(id),
@@ -177,7 +177,7 @@ CREATE TABLE evaluation_annotations (
 -- ========================================
 -- SCORE ENTRIES
 -- ========================================
-CREATE TABLE score_entries (
+CREATE TABLE IF NOT EXISTS score_entries (
     id BIGSERIAL PRIMARY KEY,
     assignment_id BIGINT REFERENCES participant_task_assignments(id) ON DELETE CASCADE,
     criteria_item_id BIGINT REFERENCES criteria_items(id),
@@ -192,7 +192,7 @@ CREATE TABLE score_entries (
 -- ========================================
 -- EVALUATION SUBMISSIONS
 -- ========================================
-CREATE TABLE evaluation_submissions (
+CREATE TABLE IF NOT EXISTS evaluation_submissions (
     id BIGSERIAL PRIMARY KEY,
     assignment_id BIGINT REFERENCES participant_task_assignments(id) ON DELETE CASCADE,
     submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -207,7 +207,7 @@ CREATE TABLE evaluation_submissions (
 -- ========================================
 -- AUTOSAVE DRAFTS
 -- ========================================
-CREATE TABLE evaluation_drafts (
+CREATE TABLE IF NOT EXISTS evaluation_drafts (
     id BIGSERIAL PRIMARY KEY,
     assignment_id BIGINT REFERENCES participant_task_assignments(id) ON DELETE CASCADE,
     draft_data JSONB NOT NULL,
@@ -219,7 +219,7 @@ CREATE TABLE evaluation_drafts (
 -- ========================================
 -- REVIEWER EVALUATIONS
 -- ========================================
-CREATE TABLE reviewer_evaluations_v2 (
+CREATE TABLE IF NOT EXISTS reviewer_evaluations_v2 (
     id BIGSERIAL PRIMARY KEY,
     submission_id BIGINT REFERENCES evaluation_submissions(id),
     reviewer_id BIGINT REFERENCES users(id),
@@ -231,11 +231,11 @@ CREATE TABLE reviewer_evaluations_v2 (
 -- ========================================
 -- PERFORMANCE INDEXES
 -- ========================================
-CREATE INDEX idx_evaluation_tasks_study ON evaluation_tasks(study_id);
-CREATE INDEX idx_evaluation_tasks_status ON evaluation_tasks(status);
-CREATE INDEX idx_evaluation_artifacts_task ON evaluation_artifacts(evaluation_task_id);
-CREATE INDEX idx_evaluation_artifacts_type ON evaluation_artifacts(artifact_type);
-CREATE INDEX idx_participant_assignments_participant ON participant_task_assignments(participant_id);
-CREATE INDEX idx_participant_assignments_status ON participant_task_assignments(status);
-CREATE INDEX idx_evaluation_annotations_assignment ON evaluation_annotations(assignment_id);
-CREATE INDEX idx_score_entries_assignment ON score_entries(assignment_id);
+CREATE INDEX IF NOT EXISTS idx_evaluation_tasks_study ON evaluation_tasks(study_id);
+CREATE INDEX IF NOT EXISTS idx_evaluation_tasks_status ON evaluation_tasks(status);
+CREATE INDEX IF NOT EXISTS idx_evaluation_artifacts_task ON evaluation_artifacts(evaluation_task_id);
+CREATE INDEX IF NOT EXISTS idx_evaluation_artifacts_type ON evaluation_artifacts(artifact_type);
+CREATE INDEX IF NOT EXISTS idx_participant_assignments_participant ON participant_task_assignments(participant_id);
+CREATE INDEX IF NOT EXISTS idx_participant_assignments_status ON participant_task_assignments(status);
+CREATE INDEX IF NOT EXISTS idx_evaluation_annotations_assignment ON evaluation_annotations(assignment_id);
+CREATE INDEX IF NOT EXISTS idx_score_entries_assignment ON score_entries(assignment_id);
