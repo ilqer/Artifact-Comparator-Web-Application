@@ -48,6 +48,7 @@ public class StudyEnrollment {
         ENROLLED,
         IN_PROGRESS,
         COMPLETED,
-        DROPPED
+        DROPPED,
+        DECLINED
     }
 }

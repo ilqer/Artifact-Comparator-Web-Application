@@ -248,6 +248,8 @@ public class StudyService {
     public List<StudyEnrollmentDTO> getMyAssignedStudies() {
         User participant = getCurrentUser();
         return enrollmentRepository.findByParticipantId(participant.getId()).stream()
+                .filter(e -> e.getStatus() != StudyEnrollment.EnrollmentStatus.DECLINED &&
+                             e.getStatus() != StudyEnrollment.EnrollmentStatus.INVITED)
                 .map(this::convertToEnrollmentDTO)
                 .collect(Collectors.toList());
     }
@@ -440,7 +442,11 @@ public class StudyService {
         StudyEnrollmentStatsDTO stats = new StudyEnrollmentStatsDTO();
         stats.setStudyId(studyId);
         stats.setStudyTitle(study.getTitle());
-        stats.setTotalEnrollments(enrollments.size());
+        // Total enrollments excluding DECLINED (only count active enrollments)
+        long activeEnrollments = enrollments.stream()
+                .filter(e -> e.getStatus() != StudyEnrollment.EnrollmentStatus.DECLINED)
+                .count();
+        stats.setTotalEnrollments((int) activeEnrollments);
         stats.setInvited((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.INVITED).count());
         stats.setEnrolled((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED).count());
         stats.setInProgress((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS).count());
@@ -449,7 +455,13 @@ public class StudyService {
         
         if (study.getMaxParticipants() != null) {
             stats.setMaxParticipants(study.getMaxParticipants());
-            stats.setRemainingSlots(study.getMaxParticipants() - enrollments.size());
+            // Calculate remaining slots excluding DECLINED, INVITED, DROPPED (only count active enrollments)
+            long activeCount = enrollments.stream()
+                    .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                    .count();
+            stats.setRemainingSlots((int) (study.getMaxParticipants() - activeCount));
         }
         
         return stats;
@@ -478,7 +490,7 @@ public class StudyService {
             throw new IllegalArgumentException("User must have PARTICIPANT role to be enrolled");
         }
         
-        // Check if participant is already invited or enrolled
+        // Check if participant is already invited or enrolled (DECLINED status allows re-invitation)
         Optional<StudyEnrollment> existingEnrollment = enrollmentRepository.findByStudyIdAndParticipantId(studyId, participantId);
         if (existingEnrollment.isPresent()) {
             StudyEnrollment.EnrollmentStatus existingStatus = existingEnrollment.get().getStatus();
@@ -488,6 +500,14 @@ public class StudyService {
             if (existingStatus == StudyEnrollment.EnrollmentStatus.ENROLLED || 
                 existingStatus == StudyEnrollment.EnrollmentStatus.IN_PROGRESS) {
                 throw new IllegalStateException("Participant is already enrolled in this study");
+            }
+            // If DECLINED, update the existing enrollment to INVITED instead of creating new one
+            if (existingStatus == StudyEnrollment.EnrollmentStatus.DECLINED) {
+                StudyEnrollment enrollment = existingEnrollment.get();
+                enrollment.setStatus(StudyEnrollment.EnrollmentStatus.INVITED);
+                enrollment.setEnrolledAt(null); // Reset enrolled_at
+                StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
+                return convertToEnrollmentDTO(savedEnrollment);
             }
         }
         
@@ -615,8 +635,9 @@ public class StudyService {
             throw new IllegalStateException("Only invited enrollments can be declined");
         }
         
-        // Delete the enrollment when declined
-        enrollmentRepository.delete(enrollment);
+        // Set status to DECLINED instead of deleting
+        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.DECLINED);
+        enrollmentRepository.save(enrollment);
     }
     
     private StudyEnrollmentDTO convertToEnrollmentDTO(StudyEnrollment enrollment) {

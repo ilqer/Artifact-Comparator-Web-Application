@@ -215,6 +215,8 @@ const ParticipantEnrollment = () => {
         return 'warning';
       case 'DROPPED':
         return 'error';
+      case 'DECLINED':
+        return 'error';
       default:
         return 'default';
     }
@@ -231,6 +233,8 @@ const ParticipantEnrollment = () => {
       case 'INVITED':
         return <ScheduleIcon />;
       case 'DROPPED':
+        return <CancelIcon />;
+      case 'DECLINED':
         return <CancelIcon />;
       default:
         return null;
@@ -509,6 +513,7 @@ const ParticipantEnrollment = () => {
                           <MenuItem value="IN_PROGRESS">In Progress</MenuItem>
                           <MenuItem value="COMPLETED">Completed</MenuItem>
                           <MenuItem value="DROPPED">Dropped</MenuItem>
+                          <MenuItem value="DECLINED">Declined</MenuItem>
                         </Select>
                       </FormControl>
                     </Grid>
