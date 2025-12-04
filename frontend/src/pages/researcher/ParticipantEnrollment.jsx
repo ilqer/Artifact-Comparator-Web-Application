@@ -18,14 +18,16 @@ import {
   Alert, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, Stack, Divider, TextField, InputAdornment, MenuItem,
   Select, FormControl, InputLabel, Dialog, DialogTitle, DialogContent,
-  DialogActions, Autocomplete, Switch, FormControlLabel, Tooltip
+  DialogActions, Autocomplete, Switch, FormControlLabel, Tooltip,
+  Menu, ListItemIcon, ListItemText
 } from '@mui/material';
 import {
   People as PeopleIcon, CheckCircle as CheckCircleIcon,
   Schedule as ScheduleIcon, Cancel as CancelIcon,
   Search as SearchIcon, FilterList as FilterListIcon,
   TrendingUp as TrendingUpIcon, Email as EmailIcon, Add as AddIcon,
-  Delete as DeleteIcon, Refresh as RefreshIcon
+  Delete as DeleteIcon, Refresh as RefreshIcon, MoreVert as MoreVertIcon,
+  Flag as FlagIcon
 } from '@mui/icons-material';
 import { studyService } from '../../services/api';
 
@@ -51,6 +53,11 @@ const ParticipantEnrollment = () => {
   const [addError, setAddError] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [lastRefresh, setLastRefresh] = useState(null);
+  const [statusMenuAnchor, setStatusMenuAnchor] = useState(null);
+  const [statusUpdateDialogOpen, setStatusUpdateDialogOpen] = useState(false);
+  const [enrollmentToUpdate, setEnrollmentToUpdate] = useState(null);
+  const [newStatus, setNewStatus] = useState('');
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const loadData = async () => {
     try {
@@ -203,6 +210,99 @@ const ParticipantEnrollment = () => {
     }
   };
 
+  const handleOpenStatusMenu = (event, enrollment) => {
+    event.stopPropagation();
+    console.log('Opening status menu for enrollment:', enrollment);
+    setStatusMenuAnchor(event.currentTarget);
+    setEnrollmentToUpdate(enrollment);
+  };
+
+  const handleCloseStatusMenu = () => {
+    setStatusMenuAnchor(null);
+    // Don't clear enrollmentToUpdate - it's needed for the dialog
+  };
+
+  const handleStatusOptionClick = (status) => {
+    console.log('Status option clicked:', status, 'Current enrollmentToUpdate:', enrollmentToUpdate);
+    if (!enrollmentToUpdate) {
+      console.error('No enrollment selected when trying to update status');
+      setError('No enrollment selected. Please try again.');
+      return;
+    }
+    setNewStatus(status);
+    setStatusMenuAnchor(null); // Close menu without clearing enrollmentToUpdate
+    // Open dialog immediately
+    setStatusUpdateDialogOpen(true);
+  };
+  
+  const handleMenuClose = (event) => {
+    if (event) {
+      event.stopPropagation();
+    }
+    setStatusMenuAnchor(null);
+    // Don't clear enrollmentToUpdate here - we might need it for the dialog
+    // Only clear if dialog is not opening
+    if (!statusUpdateDialogOpen) {
+      setEnrollmentToUpdate(null);
+    }
+  };
+
+  const handleCloseStatusUpdateDialog = () => {
+    setStatusUpdateDialogOpen(false);
+    setEnrollmentToUpdate(null);
+    setNewStatus('');
+    setError(''); // Clear any errors when closing dialog
+  };
+
+  const handleUpdateStatus = async () => {
+    console.log('handleUpdateStatus called', { enrollmentToUpdate, newStatus, studyId });
+    
+    if (!enrollmentToUpdate || !newStatus) {
+      console.error('Missing enrollment or status:', { enrollmentToUpdate, newStatus });
+      setError('Missing enrollment or status information. Please try again.');
+      return;
+    }
+
+    if (!enrollmentToUpdate.id) {
+      console.error('Missing enrollment ID:', enrollmentToUpdate);
+      setError('Missing enrollment ID. Please try again.');
+      return;
+    }
+
+    try {
+      setUpdatingStatus(true);
+      setError('');
+      
+      console.log('Updating enrollment status:', {
+        studyId,
+        enrollmentId: enrollmentToUpdate.id,
+        status: newStatus,
+        enrollment: enrollmentToUpdate
+      });
+      
+      const response = await studyService.updateEnrollmentStatus(studyId, enrollmentToUpdate.id, newStatus);
+      console.log('Update successful:', response);
+      
+      // Refresh enrollments and stats dynamically
+      await refreshEnrollmentsAndStats(false);
+      
+      handleCloseStatusUpdateDialog();
+    } catch (err) {
+      console.error('Error updating enrollment status:', err);
+      console.error('Error details:', {
+        message: err.message,
+        response: err.response,
+        responseData: err.response?.data,
+        status: err.response?.status
+      });
+      const errorMessage = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to update enrollment status';
+      setError(errorMessage);
+      // Don't close dialog on error so user can see the error message
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'COMPLETED':
@@ -214,6 +314,8 @@ const ParticipantEnrollment = () => {
       case 'INVITED':
         return 'warning';
       case 'DROPPED':
+        return 'error';
+      case 'DECLINED':
         return 'error';
       default:
         return 'default';
@@ -231,6 +333,8 @@ const ParticipantEnrollment = () => {
       case 'INVITED':
         return <ScheduleIcon />;
       case 'DROPPED':
+        return <CancelIcon />;
+      case 'DECLINED':
         return <CancelIcon />;
       default:
         return null;
@@ -509,6 +613,7 @@ const ParticipantEnrollment = () => {
                           <MenuItem value="IN_PROGRESS">In Progress</MenuItem>
                           <MenuItem value="COMPLETED">Completed</MenuItem>
                           <MenuItem value="DROPPED">Dropped</MenuItem>
+                          <MenuItem value="DECLINED">Declined</MenuItem>
                         </Select>
                       </FormControl>
                     </Grid>
@@ -612,14 +717,33 @@ const ParticipantEnrollment = () => {
                               </Typography>
                             </TableCell>
                             <TableCell>
-                              <IconButton
-                                size="small"
-                                color="error"
-                                onClick={() => handleOpenDeleteDialog(enrollment)}
-                                disabled={deletingParticipant}
-                              >
-                                <DeleteIcon />
-                              </IconButton>
+                              <Stack direction="row" spacing={1}>
+                                <Tooltip title="Update Status">
+                                  <span>
+                                    <IconButton
+                                      size="small"
+                                      onClick={(e) => handleOpenStatusMenu(e, enrollment)}
+                                      disabled={updatingStatus}
+                                      aria-label="Update status"
+                                    >
+                                      <MoreVertIcon />
+                                    </IconButton>
+                                  </span>
+                                </Tooltip>
+                                <Tooltip title="Remove Participant">
+                                  <span>
+                                    <IconButton
+                                      size="small"
+                                      color="error"
+                                      onClick={() => handleOpenDeleteDialog(enrollment)}
+                                      disabled={deletingParticipant}
+                                      aria-label="Remove participant"
+                                    >
+                                      <DeleteIcon />
+                                    </IconButton>
+                                  </span>
+                                </Tooltip>
+                              </Stack>
                             </TableCell>
                           </TableRow>
                         ))
@@ -766,6 +890,97 @@ const ParticipantEnrollment = () => {
                       color="error"
                     >
                       {deletingParticipant ? 'Removing...' : 'Yes, Remove Participant'}
+                    </Button>
+                  </DialogActions>
+                </Dialog>
+
+                {/* Status Update Menu */}
+                <Menu
+                  anchorEl={statusMenuAnchor}
+                  open={Boolean(statusMenuAnchor)}
+                  onClose={handleMenuClose}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MenuItem 
+                    onClick={() => handleStatusOptionClick('DROPPED')}
+                    disabled={enrollmentToUpdate?.status === 'DROPPED'}
+                  >
+                    <ListItemIcon>
+                      <CancelIcon fontSize="small" color="error" />
+                    </ListItemIcon>
+                    <ListItemText primary="Mark as Dropped" />
+                  </MenuItem>
+                  <MenuItem 
+                    onClick={() => handleStatusOptionClick('COMPLETED')}
+                    disabled={enrollmentToUpdate?.status === 'COMPLETED'}
+                  >
+                    <ListItemIcon>
+                      <CheckCircleIcon fontSize="small" color="success" />
+                    </ListItemIcon>
+                    <ListItemText primary="Mark as Completed" />
+                  </MenuItem>
+                </Menu>
+
+                {/* Update Status Confirmation Dialog */}
+                <Dialog open={statusUpdateDialogOpen} onClose={handleCloseStatusUpdateDialog} maxWidth="sm" fullWidth>
+                  <DialogTitle>Update Enrollment Status</DialogTitle>
+                  <DialogContent>
+                    <Stack spacing={2} sx={{ mt: 1 }}>
+                      {error && (
+                        <Alert severity="error" onClose={() => setError('')}>
+                          {error}
+                        </Alert>
+                      )}
+                      {enrollmentToUpdate ? (
+                        <>
+                          <Alert severity="info">
+                            <Typography variant="body1" sx={{ fontWeight: 600, mb: 1 }}>
+                              Are you sure you want to update this participant's enrollment status?
+                            </Typography>
+                            <Typography variant="body2">
+                              <strong>Participant:</strong> {enrollmentToUpdate.participantName || 'N/A'}
+                            </Typography>
+                            <Typography variant="body2">
+                              <strong>Email:</strong> {enrollmentToUpdate.participantEmail || 'N/A'}
+                            </Typography>
+                            <Typography variant="body2" sx={{ mt: 1 }}>
+                              <strong>Enrollment ID:</strong> {enrollmentToUpdate.id || 'N/A'}
+                            </Typography>
+                            <Typography variant="body2">
+                              <strong>Current Status:</strong> {enrollmentToUpdate.status?.replace(/_/g, ' ') || 'N/A'}
+                            </Typography>
+                            <Typography variant="body2">
+                              <strong>New Status:</strong> {newStatus?.replace(/_/g, ' ') || 'N/A'}
+                            </Typography>
+                          </Alert>
+                        </>
+                      ) : (
+                        <Alert severity="warning">
+                          <Typography variant="body2">
+                            Enrollment information is missing. Please try again.
+                          </Typography>
+                        </Alert>
+                      )}
+                    </Stack>
+                  </DialogContent>
+                  <DialogActions>
+                    <Button onClick={handleCloseStatusUpdateDialog} disabled={updatingStatus}>
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        console.log('Update Status button clicked');
+                        handleUpdateStatus();
+                      }}
+                      variant="contained"
+                      disabled={updatingStatus || !enrollmentToUpdate || !newStatus}
+                      startIcon={updatingStatus ? <CircularProgress size={20} /> : <FlagIcon />}
+                      color="primary"
+                      type="button"
+                    >
+                      {updatingStatus ? 'Updating...' : 'Update Status'}
                     </Button>
                   </DialogActions>
                 </Dialog>

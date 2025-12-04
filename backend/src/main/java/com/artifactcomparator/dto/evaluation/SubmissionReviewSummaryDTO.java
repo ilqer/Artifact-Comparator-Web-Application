@@ -1,0 +1,37 @@
+package com.artifactcomparator.dto.evaluation;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class SubmissionReviewSummaryDTO {
+
+    private Long assignmentId;
+    private Long submissionId;
+    private Long taskId;
+    private String taskTitle;
+    private Long studyId;
+    private String studyTitle;
+    private Long participantId;
+    private String participantName;
+    private String participantEmail;
+    private String participantUsername;
+    private String status;
+    private LocalDateTime assignedAt;
+    private LocalDateTime startedAt;
+    private LocalDateTime dueDate;
+    private LocalDateTime submittedAt;
+    private Integer timeSpentSeconds;
+    private Boolean submitted;
+    private String snapshotDecision;
+    private String snapshotExplanation;
+    private String snapshotConfidence;
+    private Integer annotationCount;
+}

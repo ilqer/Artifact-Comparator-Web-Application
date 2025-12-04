@@ -11,11 +11,12 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class StudyEnrollmentDTO {
-    
+
     private Long id;
     private Long studyId;
     private String studyTitle;
     private String studyDescription;
+    private String comparisonType;
     private String status;
     private LocalDateTime enrolledAt;
     private LocalDateTime completedAt;
@@ -24,7 +25,7 @@ public class StudyEnrollmentDTO {
     private String studyStatus;
     private Integer progress;
     private Long daysRemaining;
-    
+
     // Participant information (for researcher view)
     private Long participantId;
     private String participantName;

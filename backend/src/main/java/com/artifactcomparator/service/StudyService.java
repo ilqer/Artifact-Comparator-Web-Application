@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -99,7 +100,13 @@ public class StudyService {
             StudyArtifactDTO dto = artifactList.get(i);
             Artifact artifact = artifactRepository.findById(dto.getArtifactId())
                     .orElseThrow(() -> new IllegalArgumentException("Artifact not found: " + dto.getArtifactId()));
-            
+
+            // Check if this artifact association already exists
+            if (studyArtifactRepository.existsByStudyIdAndArtifactId(study.getId(), artifact.getId())) {
+                // Skip if already associated - this prevents duplicate key constraint violations
+                continue;
+            }
+
             StudyArtifact studyArtifact = new StudyArtifact();
             studyArtifact.setStudy(study);
             studyArtifact.setArtifact(artifact);
@@ -116,9 +123,11 @@ public class StudyService {
         
         User currentUser = getCurrentUser();
         
-        // Check if user is the owner of the study
-        if (!study.getResearcher().getId().equals(currentUser.getId())) {
-            throw new IllegalStateException("You can only update your own studies");
+        // Check if user is the owner of the study or an admin
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        if (!isOwner && !isAdmin) {
+            throw new IllegalStateException("Only the study owner or an admin can update this study");
         }
         
         // Check if study can be edited based on status
@@ -247,6 +256,8 @@ public class StudyService {
     public List<StudyEnrollmentDTO> getMyAssignedStudies() {
         User participant = getCurrentUser();
         return enrollmentRepository.findByParticipantId(participant.getId()).stream()
+                .filter(e -> e.getStatus() != StudyEnrollment.EnrollmentStatus.DECLINED &&
+                             e.getStatus() != StudyEnrollment.EnrollmentStatus.INVITED)
                 .map(this::convertToEnrollmentDTO)
                 .collect(Collectors.toList());
     }
@@ -439,7 +450,11 @@ public class StudyService {
         StudyEnrollmentStatsDTO stats = new StudyEnrollmentStatsDTO();
         stats.setStudyId(studyId);
         stats.setStudyTitle(study.getTitle());
-        stats.setTotalEnrollments(enrollments.size());
+        // Total enrollments excluding DECLINED (only count active enrollments)
+        long activeEnrollments = enrollments.stream()
+                .filter(e -> e.getStatus() != StudyEnrollment.EnrollmentStatus.DECLINED)
+                .count();
+        stats.setTotalEnrollments((int) activeEnrollments);
         stats.setInvited((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.INVITED).count());
         stats.setEnrolled((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED).count());
         stats.setInProgress((int) enrollments.stream().filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS).count());
@@ -448,7 +463,13 @@ public class StudyService {
         
         if (study.getMaxParticipants() != null) {
             stats.setMaxParticipants(study.getMaxParticipants());
-            stats.setRemainingSlots(study.getMaxParticipants() - enrollments.size());
+            // Calculate remaining slots excluding DECLINED, INVITED, DROPPED (only count active enrollments)
+            long activeCount = enrollments.stream()
+                    .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                    .count();
+            stats.setRemainingSlots((int) (study.getMaxParticipants() - activeCount));
         }
         
         return stats;
@@ -477,24 +498,44 @@ public class StudyService {
             throw new IllegalArgumentException("User must have PARTICIPANT role to be enrolled");
         }
         
-        // Check if participant is already enrolled
-        if (enrollmentRepository.findByStudyIdAndParticipantId(studyId, participantId).isPresent()) {
-            throw new IllegalStateException("Participant is already enrolled in this study");
+        // Check if participant is already invited or enrolled (DECLINED status allows re-invitation)
+        Optional<StudyEnrollment> existingEnrollment = enrollmentRepository.findByStudyIdAndParticipantId(studyId, participantId);
+        if (existingEnrollment.isPresent()) {
+            StudyEnrollment.EnrollmentStatus existingStatus = existingEnrollment.get().getStatus();
+            if (existingStatus == StudyEnrollment.EnrollmentStatus.INVITED) {
+                throw new IllegalStateException("Participant has already been invited to this study");
+            }
+            if (existingStatus == StudyEnrollment.EnrollmentStatus.ENROLLED || 
+                existingStatus == StudyEnrollment.EnrollmentStatus.IN_PROGRESS) {
+                throw new IllegalStateException("Participant is already enrolled in this study");
+            }
+            // If DECLINED, update the existing enrollment to INVITED instead of creating new one
+            if (existingStatus == StudyEnrollment.EnrollmentStatus.DECLINED) {
+                StudyEnrollment enrollment = existingEnrollment.get();
+                enrollment.setStatus(StudyEnrollment.EnrollmentStatus.INVITED);
+                enrollment.setEnrolledAt(null); // Reset enrolled_at
+                StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
+                return convertToEnrollmentDTO(savedEnrollment);
+            }
         }
         
-        // Check max participants limit
+        // Check max participants limit (only count ENROLLED, IN_PROGRESS, COMPLETED)
         if (study.getMaxParticipants() != null) {
-            long currentEnrollments = enrollmentRepository.findByStudyId(studyId).size();
+            long currentEnrollments = enrollmentRepository.findByStudyId(studyId).stream()
+                    .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                    .count();
             if (currentEnrollments >= study.getMaxParticipants()) {
                 throw new IllegalStateException("Study has reached maximum participant limit");
             }
         }
         
-        // Create enrollment with ENROLLED status by default
+        // Create enrollment with INVITED status (participant needs to accept)
         StudyEnrollment enrollment = new StudyEnrollment();
         enrollment.setStudy(study);
         enrollment.setParticipant(participant);
-        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.ENROLLED);
+        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.INVITED);
         
         StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
         return convertToEnrollmentDTO(savedEnrollment);
@@ -527,12 +568,155 @@ public class StudyService {
         enrollmentRepository.delete(enrollment);
     }
     
+    @Transactional
+    public StudyEnrollmentDTO updateEnrollmentStatus(Long studyId, Long enrollmentId, StudyEnrollment.EnrollmentStatus newStatus) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only researcher who owns the study or admin can update enrollment status
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        
+        if (!isAdmin && !isOwner) {
+            throw new IllegalStateException("Only the study owner or admin can update enrollment status");
+        }
+        
+        // Validate that only DROPPED or COMPLETED status can be set manually
+        if (newStatus != StudyEnrollment.EnrollmentStatus.DROPPED && 
+            newStatus != StudyEnrollment.EnrollmentStatus.COMPLETED) {
+            throw new IllegalArgumentException("Only DROPPED or COMPLETED status can be set manually");
+        }
+        
+        // Find enrollment
+        StudyEnrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        
+        // Verify enrollment belongs to the study
+        if (!enrollment.getStudy().getId().equals(studyId)) {
+            throw new IllegalArgumentException("Enrollment does not belong to this study");
+        }
+        
+        // Update status
+        enrollment.setStatus(newStatus);
+        
+        // Set completedAt timestamp if status is COMPLETED
+        if (newStatus == StudyEnrollment.EnrollmentStatus.COMPLETED && enrollment.getCompletedAt() == null) {
+            enrollment.setCompletedAt(LocalDateTime.now());
+        }
+        
+        StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
+        return convertToEnrollmentDTO(savedEnrollment);
+    }
+    
     @Transactional(readOnly = true)
     public List<User> getAvailableParticipants() {
         // Get all users with PARTICIPANT role
         return userRepository.findAll().stream()
                 .filter(user -> user.getRole() == User.Role.PARTICIPANT && user.getActive())
                 .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ArtifactResponseDTO> getStudyArtifacts(Long studyId) {
+        // Verify study exists
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+
+        // Get all artifacts assigned to this study
+        List<StudyArtifact> studyArtifacts = studyArtifactRepository.findByStudyIdOrderByDisplayOrderAsc(studyId);
+
+        // Convert to DTOs
+        return studyArtifacts.stream()
+                .map(sa -> {
+                    Artifact artifact = sa.getArtifact();
+                    ArtifactResponseDTO dto = new ArtifactResponseDTO();
+                    dto.setId(artifact.getId());
+                    dto.setOriginalFilename(artifact.getOriginalFilename());
+                    dto.setContentType(artifact.getContentType());
+                    dto.setSizeBytes(artifact.getSizeBytes());
+                    dto.setWidth(artifact.getWidth());
+                    dto.setHeight(artifact.getHeight());
+                    dto.setPageCount(artifact.getPageCount());
+                    dto.setCreatedAt(artifact.getCreatedAt());
+                    dto.setDisplayLabel(sa.getDisplayLabel());
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
+
+    
+    @Transactional(readOnly = true)
+    public List<StudyEnrollmentDTO> getMyInvitations() {
+        User currentUser = getCurrentUser();
+        if (currentUser.getRole() != User.Role.PARTICIPANT) {
+            throw new IllegalStateException("Only participants can view their invitations");
+        }
+        
+        return enrollmentRepository.findByParticipantIdAndStatus(
+                currentUser.getId(), 
+                StudyEnrollment.EnrollmentStatus.INVITED
+        ).stream()
+                .map(this::convertToEnrollmentDTO)
+                .collect(Collectors.toList());
+    }
+    
+    @Transactional
+    public StudyEnrollmentDTO acceptEnrollment(Long enrollmentId) {
+        StudyEnrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only the participant can accept their own invitation
+        if (!enrollment.getParticipant().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only accept your own invitations");
+        }
+        
+        if (enrollment.getStatus() != StudyEnrollment.EnrollmentStatus.INVITED) {
+            throw new IllegalStateException("Only invited enrollments can be accepted");
+        }
+        
+        // Check max participants limit
+        Study study = enrollment.getStudy();
+        if (study.getMaxParticipants() != null) {
+            long currentEnrollments = enrollmentRepository.findByStudyId(study.getId()).stream()
+                    .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                    .count();
+            if (currentEnrollments >= study.getMaxParticipants()) {
+                throw new IllegalStateException("Study has reached maximum participant limit");
+            }
+        }
+        
+        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.ENROLLED);
+        enrollment.setEnrolledAt(LocalDateTime.now());
+        StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
+        
+        return convertToEnrollmentDTO(savedEnrollment);
+    }
+    
+    @Transactional
+    public void declineEnrollment(Long enrollmentId) {
+        StudyEnrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only the participant can decline their own invitation
+        if (!enrollment.getParticipant().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only decline your own invitations");
+        }
+        
+        if (enrollment.getStatus() != StudyEnrollment.EnrollmentStatus.INVITED) {
+            throw new IllegalStateException("Only invited enrollments can be declined");
+        }
+        
+        // Set status to DECLINED instead of deleting
+        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.DECLINED);
+        enrollmentRepository.save(enrollment);
     }
     
     private StudyEnrollmentDTO convertToEnrollmentDTO(StudyEnrollment enrollment) {
@@ -541,29 +725,30 @@ public class StudyService {
         dto.setStudyId(enrollment.getStudy().getId());
         dto.setStudyTitle(enrollment.getStudy().getTitle());
         dto.setStudyDescription(enrollment.getStudy().getDescription());
+        dto.setComparisonType(enrollment.getStudy().getComparisonType());
         dto.setStatus(enrollment.getStatus().name());
         dto.setEnrolledAt(enrollment.getEnrolledAt());
         dto.setCompletedAt(enrollment.getCompletedAt());
         dto.setStartDate(enrollment.getStudy().getStartDate());
         dto.setEndDate(enrollment.getStudy().getEndDate());
         dto.setStudyStatus(enrollment.getStudy().getStatus().name());
-        
+
         // Add participant information
         dto.setParticipantId(enrollment.getParticipant().getId());
         dto.setParticipantName(enrollment.getParticipant().getFullName());
         dto.setParticipantEmail(enrollment.getParticipant().getEmail());
         dto.setParticipantUsername(enrollment.getParticipant().getUsername());
-        
+
         // Calculate progress (placeholder - can be enhanced with actual task completion)
         dto.setProgress(enrollment.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED ? 100 : 50);
-        
+
         // Calculate days remaining
         LocalDate now = LocalDate.now();
         if (enrollment.getStudy().getEndDate() != null) {
             long daysRemaining = ChronoUnit.DAYS.between(now, enrollment.getStudy().getEndDate());
             dto.setDaysRemaining(daysRemaining);
         }
-        
+
         return dto;
     }
     

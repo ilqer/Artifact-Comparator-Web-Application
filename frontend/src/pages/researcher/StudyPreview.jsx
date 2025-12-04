@@ -34,6 +34,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ArchiveIcon from '@mui/icons-material/Archive';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
+import AddIcon from '@mui/icons-material/Add';
+import AssignmentIcon from '@mui/icons-material/Assignment';
 import { Group as GroupIcon } from '@mui/icons-material';
 import ExportModal from '../../components/ExportModal';
 
@@ -575,20 +577,41 @@ const StudyPreview = () => {
                 </List>
               )}
 
-              <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
+              <Stack direction="row" spacing={2} sx={{ mt: 3 }} flexWrap="wrap">
                 {study.status !== 'ARCHIVED' &&
                   study.status !== 'COMPLETED' &&
                   study.status !== 'CANCELLED' && (
-                    <Button
-                      variant="contained"
-                      startIcon={<EditIcon />}
-                      onClick={() =>
-                        navigate(`/researcher/study/${studyId}/edit`)
-                      }
-                    >
-                      Edit Study
-                    </Button>
+                    <>
+                      <Button
+                        variant="contained"
+                        startIcon={<EditIcon />}
+                        onClick={() =>
+                          navigate(`/researcher/study/${studyId}/edit`)
+                        }
+                      >
+                        Edit Study
+                      </Button>
+                      <Button
+                        variant="contained"
+                        color="primary"
+                        startIcon={<AddIcon />}
+                        onClick={() =>
+                          navigate(`/researcher/studies/${studyId}/create-evaluation-task`)
+                        }
+                      >
+                        Create Evaluation Task
+                      </Button>
+                    </>
                   )}
+                <Button
+                  variant="outlined"
+                  startIcon={<AssignmentIcon />}
+                  onClick={() =>
+                    navigate(`/researcher/evaluation-tasks?studyId=${studyId}`)
+                  }
+                >
+                  View Evaluation Tasks
+                </Button>
                 {study.status === 'COMPLETED' && (
                   <Button
                     variant="contained"
