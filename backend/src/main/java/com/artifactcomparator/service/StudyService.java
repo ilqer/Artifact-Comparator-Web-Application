@@ -11,8 +11,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -25,6 +27,7 @@ public class StudyService {
     private final EvaluationCriterionRepository evaluationCriterionRepository;
     private final StudyArtifactRepository studyArtifactRepository;
     private final ArtifactRepository artifactRepository;
+    private final ParticipantEvaluationReviewRepository evaluationReviewRepository;
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -483,24 +486,36 @@ public class StudyService {
             throw new IllegalArgumentException("User must have PARTICIPANT role to be enrolled");
         }
         
-        // Check if participant is already enrolled
-        if (enrollmentRepository.findByStudyIdAndParticipantId(studyId, participantId).isPresent()) {
-            throw new IllegalStateException("Participant is already enrolled in this study");
+        // Check if participant is already invited or enrolled
+        Optional<StudyEnrollment> existingEnrollment = enrollmentRepository.findByStudyIdAndParticipantId(studyId, participantId);
+        if (existingEnrollment.isPresent()) {
+            StudyEnrollment.EnrollmentStatus existingStatus = existingEnrollment.get().getStatus();
+            if (existingStatus == StudyEnrollment.EnrollmentStatus.INVITED) {
+                throw new IllegalStateException("Participant has already been invited to this study");
+            }
+            if (existingStatus == StudyEnrollment.EnrollmentStatus.ENROLLED || 
+                existingStatus == StudyEnrollment.EnrollmentStatus.IN_PROGRESS) {
+                throw new IllegalStateException("Participant is already enrolled in this study");
+            }
         }
         
-        // Check max participants limit
+        // Check max participants limit (only count ENROLLED, IN_PROGRESS, COMPLETED)
         if (study.getMaxParticipants() != null) {
-            long currentEnrollments = enrollmentRepository.findByStudyId(studyId).size();
+            long currentEnrollments = enrollmentRepository.findByStudyId(studyId).stream()
+                    .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                    .count();
             if (currentEnrollments >= study.getMaxParticipants()) {
                 throw new IllegalStateException("Study has reached maximum participant limit");
             }
         }
         
-        // Create enrollment with ENROLLED status by default
+        // Create enrollment with INVITED status (participant needs to accept)
         StudyEnrollment enrollment = new StudyEnrollment();
         enrollment.setStudy(study);
         enrollment.setParticipant(participant);
-        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.ENROLLED);
+        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.INVITED);
         
         StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
         return convertToEnrollmentDTO(savedEnrollment);
@@ -569,6 +584,78 @@ public class StudyService {
                 .collect(Collectors.toList());
     }
 
+    
+    @Transactional(readOnly = true)
+    public List<StudyEnrollmentDTO> getMyInvitations() {
+        User currentUser = getCurrentUser();
+        if (currentUser.getRole() != User.Role.PARTICIPANT) {
+            throw new IllegalStateException("Only participants can view their invitations");
+        }
+        
+        return enrollmentRepository.findByParticipantIdAndStatus(
+                currentUser.getId(), 
+                StudyEnrollment.EnrollmentStatus.INVITED
+        ).stream()
+                .map(this::convertToEnrollmentDTO)
+                .collect(Collectors.toList());
+    }
+    
+    @Transactional
+    public StudyEnrollmentDTO acceptEnrollment(Long enrollmentId) {
+        StudyEnrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only the participant can accept their own invitation
+        if (!enrollment.getParticipant().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only accept your own invitations");
+        }
+        
+        if (enrollment.getStatus() != StudyEnrollment.EnrollmentStatus.INVITED) {
+            throw new IllegalStateException("Only invited enrollments can be accepted");
+        }
+        
+        // Check max participants limit
+        Study study = enrollment.getStudy();
+        if (study.getMaxParticipants() != null) {
+            long currentEnrollments = enrollmentRepository.findByStudyId(study.getId()).stream()
+                    .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                    .count();
+            if (currentEnrollments >= study.getMaxParticipants()) {
+                throw new IllegalStateException("Study has reached maximum participant limit");
+            }
+        }
+        
+        enrollment.setStatus(StudyEnrollment.EnrollmentStatus.ENROLLED);
+        enrollment.setEnrolledAt(LocalDateTime.now());
+        StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
+        
+        return convertToEnrollmentDTO(savedEnrollment);
+    }
+    
+    @Transactional
+    public void declineEnrollment(Long enrollmentId) {
+        StudyEnrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only the participant can decline their own invitation
+        if (!enrollment.getParticipant().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("You can only decline your own invitations");
+        }
+        
+        if (enrollment.getStatus() != StudyEnrollment.EnrollmentStatus.INVITED) {
+            throw new IllegalStateException("Only invited enrollments can be declined");
+        }
+        
+        // Delete the enrollment when declined
+        enrollmentRepository.delete(enrollment);
+    }
+    
     private StudyEnrollmentDTO convertToEnrollmentDTO(StudyEnrollment enrollment) {
         StudyEnrollmentDTO dto = new StudyEnrollmentDTO();
         dto.setId(enrollment.getId());
@@ -608,4 +695,227 @@ public class StudyService {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalStateException("Current user not found"));
     }
+    
+    /**
+     * Get dashboard overview statistics for the current researcher
+     */
+    public DashboardOverviewDTO getDashboardOverview() {
+        User researcher = getCurrentUser();
+        
+        if (!researcher.getRole().equals(User.Role.RESEARCHER)) {
+            throw new IllegalStateException("Only researchers can access dashboard overview");
+        }
+        
+        List<Study> myStudies = studyRepository.findByResearcherId(researcher.getId());
+        
+        // Calculate overall statistics
+        int totalStudies = myStudies.size();
+        int activeStudies = (int) myStudies.stream()
+                .filter(s -> s.getStatus() == StudyStatus.ACTIVE)
+                .count();
+        int draftStudies = (int) myStudies.stream()
+                .filter(s -> s.getStatus() == StudyStatus.DRAFT)
+                .count();
+        int completedStudies = (int) myStudies.stream()
+                .filter(s -> s.getStatus() == StudyStatus.COMPLETED)
+                .count();
+        
+        // Calculate participant and artifact statistics
+        int totalParticipants = 0;
+        int totalArtifacts = 0;
+        double totalCompletionRate = 0;
+        double totalRating = 0;
+        int studiesWithRatings = 0;
+        
+        List<DashboardOverviewDTO.StudyStatDTO> studyStats = myStudies.stream()
+                .map(study -> {
+                    List<StudyEnrollment> enrollments = enrollmentRepository.findByStudyId(study.getId());
+                    int participantCount = enrollments.size();
+                    int completed = (int) enrollments.stream()
+                            .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                            .count();
+                    
+                    double completionPercentage = participantCount > 0 
+                            ? (completed * 100.0 / participantCount) 
+                            : 0.0;
+                    
+                    List<ParticipantEvaluationReview> reviews = 
+                            evaluationReviewRepository.findByStudyIdOrderByCreatedAtDesc(study.getId());
+                    
+                    Double avgRating = reviews.stream()
+                            .map(ParticipantEvaluationReview::getAverageRating)
+                            .filter(r -> r != null)
+                            .mapToDouble(Double::doubleValue)
+                            .average()
+                            .orElse(0.0);
+                    
+                    return DashboardOverviewDTO.StudyStatDTO.builder()
+                            .studyId(study.getId())
+                            .studyTitle(study.getTitle())
+                            .status(study.getStatus().name())
+                            .participantCount(participantCount)
+                            .completedParticipants(completed)
+                            .completionPercentage(Math.round(completionPercentage * 10) / 10.0)
+                            .averageRating(Math.round(avgRating * 10) / 10.0)
+                            .totalEvaluations(reviews.size())
+                            .build();
+                })
+                .toList();
+        
+        // Aggregate totals
+        for (DashboardOverviewDTO.StudyStatDTO stat : studyStats) {
+            totalParticipants += stat.getParticipantCount();
+            totalCompletionRate += stat.getCompletionPercentage();
+            if (stat.getAverageRating() > 0) {
+                totalRating += stat.getAverageRating();
+                studiesWithRatings++;
+            }
+        }
+        
+        // Count artifacts
+        for (Study study : myStudies) {
+            totalArtifacts += studyArtifactRepository.findByStudyIdOrderByDisplayOrderAsc(study.getId()).size();
+        }
+        
+        double averageCompletionRate = !studyStats.isEmpty() 
+                ? Math.round((totalCompletionRate / studyStats.size()) * 10) / 10.0 
+                : 0.0;
+        
+        double averageRating = studiesWithRatings > 0 
+                ? Math.round((totalRating / studiesWithRatings) * 10) / 10.0 
+                : 0.0;
+        
+        return DashboardOverviewDTO.builder()
+                .totalStudies(totalStudies)
+                .activeStudies(activeStudies)
+                .draftStudies(draftStudies)
+                .completedStudies(completedStudies)
+                .totalParticipants(totalParticipants)
+                .totalArtifacts(totalArtifacts)
+                .averageCompletionRate(averageCompletionRate)
+                .averageRating(averageRating)
+                .studyStats(studyStats)
+                .build();
+    }
+    
+    /**
+     * Get detailed statistics for a specific study
+     */
+    public StudyStatisticsDTO getStudyStatistics(Long studyId) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Check if user is the researcher or admin
+        if (!study.getResearcher().getId().equals(currentUser.getId()) 
+                && !currentUser.getRole().equals(User.Role.ADMIN)) {
+            throw new IllegalStateException("Not authorized to view this study's statistics");
+        }
+        
+        List<StudyEnrollment> enrollments = enrollmentRepository.findByStudyId(studyId);
+        
+        int totalEnrolled = enrollments.size();
+        int activeParticipants = (int) enrollments.stream()
+                .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS)
+                .count();
+        int completedParticipants = (int) enrollments.stream()
+                .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                .count();
+        int droppedParticipants = (int) enrollments.stream()
+                .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.DROPPED)
+                .count();
+        
+        double completionRate = totalEnrolled > 0 
+                ? Math.round((completedParticipants * 100.0 / totalEnrolled) * 10) / 10.0 
+                : 0.0;
+        
+        List<ParticipantEvaluationReview> reviews = 
+                evaluationReviewRepository.findByStudyIdOrderByCreatedAtDesc(studyId);
+        
+        int totalEvaluations = reviews.size();
+        int completedEvaluations = (int) reviews.stream()
+                .filter(r -> r.getReviewedAt() != null)
+                .count();
+        int pendingEvaluations = totalEvaluations - completedEvaluations;
+        
+        int acceptedReviews = (int) reviews.stream()
+                .filter(r -> r.getDecision() == ParticipantEvaluationReview.ReviewDecision.ACCEPTED)
+                .count();
+        int rejectedReviews = (int) reviews.stream()
+                .filter(r -> r.getDecision() == ParticipantEvaluationReview.ReviewDecision.REJECTED)
+                .count();
+        int flaggedReviews = (int) reviews.stream()
+                .filter(r -> r.getDecision() == ParticipantEvaluationReview.ReviewDecision.FLAGGED)
+                .count();
+        int pendingReviews = (int) reviews.stream()
+                .filter(r -> r.getDecision() == ParticipantEvaluationReview.ReviewDecision.PENDING)
+                .count();
+        
+        Double avgQuality = reviews.stream()
+                .map(ParticipantEvaluationReview::getQualityRating)
+                .filter(r -> r != null)
+                .mapToDouble(Integer::doubleValue)
+                .average()
+                .orElse(0.0);
+        
+        Double avgConsistency = reviews.stream()
+                .map(ParticipantEvaluationReview::getConsistencyRating)
+                .filter(r -> r != null)
+                .mapToDouble(Integer::doubleValue)
+                .average()
+                .orElse(0.0);
+        
+        Double avgCompleteness = reviews.stream()
+                .map(ParticipantEvaluationReview::getCompletenessRating)
+                .filter(r -> r != null)
+                .mapToDouble(Integer::doubleValue)
+                .average()
+                .orElse(0.0);
+        
+        Double overallAvg = reviews.stream()
+                .map(ParticipantEvaluationReview::getAverageRating)
+                .filter(r -> r != null)
+                .mapToDouble(Double::doubleValue)
+                .average()
+                .orElse(0.0);
+        
+        Integer avgTime = (int) reviews.stream()
+                .map(ParticipantEvaluationReview::getEvaluationTimeMinutes)
+                .filter(t -> t != null)
+                .mapToInt(Integer::intValue)
+                .average()
+                .orElse(0.0);
+        
+        LocalDateTime lastActivity = reviews.stream()
+                .map(ParticipantEvaluationReview::getReviewedAt)
+                .filter(d -> d != null)
+                .max(LocalDateTime::compareTo)
+                .orElse(null);
+        
+        return StudyStatisticsDTO.builder()
+                .studyId(study.getId())
+                .studyTitle(study.getTitle())
+                .status(study.getStatus().name())
+                .totalEnrolled(totalEnrolled)
+                .activeParticipants(activeParticipants)
+                .completedParticipants(completedParticipants)
+                .droppedParticipants(droppedParticipants)
+                .completionRate(completionRate)
+                .totalEvaluations(totalEvaluations)
+                .completedEvaluations(completedEvaluations)
+                .pendingEvaluations(pendingEvaluations)
+                .averageQualityRating(Math.round(avgQuality * 10) / 10.0)
+                .averageConsistencyRating(Math.round(avgConsistency * 10) / 10.0)
+                .averageCompletenessRating(Math.round(avgCompleteness * 10) / 10.0)
+                .overallAverageRating(Math.round(overallAvg * 10) / 10.0)
+                .acceptedReviews(acceptedReviews)
+                .rejectedReviews(rejectedReviews)
+                .flaggedReviews(flaggedReviews)
+                .pendingReviews(pendingReviews)
+                .averageEvaluationTimeMinutes(avgTime)
+                .lastActivityAt(lastActivity)
+                .build();
+    }
 }
+

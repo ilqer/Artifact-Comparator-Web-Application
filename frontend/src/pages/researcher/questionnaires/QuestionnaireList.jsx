@@ -12,7 +12,7 @@ import {
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
 
-const QuestionnaireList = () => {
+const QuestionnaireList = ({ embedded = false }) => {
   const navigate = useNavigate();
   const [questionnaires, setQuestionnaires] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -91,20 +91,22 @@ const QuestionnaireList = () => {
   }
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
+    <Container maxWidth="xl" sx={{ py: embedded ? 0 : 4 }}>
       <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton
-            onClick={() => navigate('/dashboard')}
-            sx={{
-              bgcolor: 'background.paper',
-              border: 1,
-              borderColor: 'divider',
-              '&:hover': { bgcolor: 'action.hover' }
-            }}
-          >
-            <ArrowBackIcon />
-          </IconButton>
+          {!embedded && (
+            <IconButton
+              onClick={() => navigate('/dashboard')}
+              sx={{
+                bgcolor: 'background.paper',
+                border: 1,
+                borderColor: 'divider',
+                '&:hover': { bgcolor: 'action.hover' }
+              }}
+            >
+              <ArrowBackIcon />
+            </IconButton>
+          )}
           <Box>
             <Typography variant="h4" fontWeight={700} gutterBottom>
               My Questionnaires

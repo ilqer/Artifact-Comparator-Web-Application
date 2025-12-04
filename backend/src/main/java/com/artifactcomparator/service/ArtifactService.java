@@ -1,5 +1,8 @@
 package com.artifactcomparator.service;
 
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipEntry;
+
 import com.artifactcomparator.dto.ArtifactResponseDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.TagDTO;
@@ -59,95 +62,214 @@ public class ArtifactService {
     @Transactional
     public List<ArtifactResponseDTO> upload(User user, List<MultipartFile> files, Study studyOpt) {
         ensureStorage();
-        var allowed = allowed();
+        var allowedMime = allowed();  // application.properties -> app.artifacts.allowed-types
+
+        // Uzantı bazlı whitelist (mock artifact'lere göre geniş)
+        final Set<String> allowedExtensions = Set.of(
+                "json", "md", "zip", "png", "jpg", "jpeg", "webp",
+                "csv", "txt", "diff", "pkl", "java", "pdf"
+        );
 
         List<ArtifactResponseDTO> saved = new ArrayList<>();
+
         for (MultipartFile mf : files) {
-            if (mf.isEmpty()) throw new IllegalArgumentException("Empty file: " + mf.getOriginalFilename());
-            if (mf.getSize() > maxSize) throw new IllegalArgumentException(mf.getOriginalFilename() + " exceeds max size");
+            if (mf.isEmpty()) {
+                throw new IllegalArgumentException("Empty file: " + mf.getOriginalFilename());
+            }
+            if (mf.getSize() > maxSize) {
+                throw new IllegalArgumentException(mf.getOriginalFilename() + " exceeds max size");
+            }
+
+            String originalName = mf.getOriginalFilename();
             String ct = Optional.ofNullable(mf.getContentType()).orElse("application/octet-stream");
-            if (!allowed.contains(ct)) throw new IllegalArgumentException(mf.getOriginalFilename() + " has unsupported content type: " + ct);
 
-            // STEP 1: Save to temporary location first to compute hash
-            String tempName = "temp-" + UUID.randomUUID() + "-" + sanitize(mf.getOriginalFilename());
-            Path tempPath = Path.of(storageDir).resolve(tempName);
-
-            try (InputStream in = mf.getInputStream()) {
-                Files.copy(in, tempPath, StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException e) {
-                throw new RuntimeException("Failed saving " + mf.getOriginalFilename(), e);
+            String ext = "";
+            if (originalName != null && originalName.contains(".")) {
+                ext = originalName.substring(originalName.lastIndexOf('.') + 1).toLowerCase();
             }
 
-            // STEP 2: Compute hash from temp file
-            String sha256;
-            try {
-                sha256 = sha256Hex(tempPath);
-            } catch (Exception e) {
-                // Clean up temp file on error
-                try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
-                throw new RuntimeException("Failed hashing " + mf.getOriginalFilename(), e);
-            }
+            // 🔹 Eğer ZIP ise: içeriğini aç ve her entry'yi ayrı artifact olarak kaydet
+            if ("zip".equals(ext) || "application/zip".equalsIgnoreCase(ct)) {
+                try (ZipInputStream zis = new ZipInputStream(mf.getInputStream())) {
+                    ZipEntry entry;
+                    while ((entry = zis.getNextEntry()) != null) {
+                        if (entry.isDirectory()) {
+                            continue; // klasörleri atla
+                        }
 
-            // STEP 3: Check for duplicates BEFORE saving to database
-            Optional<Artifact> existingArtifact = artifactRepository.findBySha256(sha256);
-            if (existingArtifact.isPresent()) {
-                // Delete the temp file since it's a duplicate
-                try {
-                    Files.deleteIfExists(tempPath);
-                } catch (IOException ignored) {}
+                        // Sadece dosya adını al (path içindeyse bile)
+                        String entryName = Paths.get(entry.getName()).getFileName().toString();
 
-                // Return the existing artifact with duplicate flag
-                ArtifactResponseDTO dto = toDto(existingArtifact.get());
-                dto.setDuplicate(true);
-                saved.add(dto);
-                continue; // Skip to next file
-            }
+                        String entryExt = "";
+                        if (entryName.contains(".")) {
+                            entryExt = entryName.substring(entryName.lastIndexOf('.') + 1).toLowerCase();
+                        }
 
-            // STEP 4: File is unique - rename temp to final name and extract metadata
-            String storedName = UUID.randomUUID() + "-" + sanitize(mf.getOriginalFilename());
-            Path finalPath = Path.of(storageDir).resolve(storedName);
+                        // Uzantı whitelist'inde değilse entry'yi atlıyoruz
+                        if (!allowedExtensions.contains(entryExt)) {
+                            // İstersen burada log atabilirsin
+                            // log.warn("Skipping unsupported file in zip: {}", entryName);
+                            continue;
+                        }
 
-            try {
-                Files.move(tempPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException e) {
-                try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
-                throw new RuntimeException("Failed moving file " + mf.getOriginalFilename(), e);
-            }
+                        // entry.getSize() bazen -1 olabilir, o yüzden hard limit kontrolünü
+                        // burada sıkı yapmak istemiyorsan helper içinde de dosya boyutuna bakabilirsin.
+                        Long entrySize = entry.getSize(); // -1 olabilir
+                        if (entrySize != null && entrySize > maxSize) {
+                            // Çok büyük dosyayı atla
+                            continue;
+                        }
 
-            // STEP 5: Extract metadata
-            Integer width = null, height = null, pages = null;
-            try {
-                if (ct.startsWith("image/")) {
-                    BufferedImage img = ImageIO.read(finalPath.toFile());
-                    if (img != null) { width = img.getWidth(); height = img.getHeight(); }
-                } else if (ct.equals("application/pdf")) {
-                    try (PDDocument doc = PDDocument.load(finalPath.toFile())) {
-                        pages = doc.getNumberOfPages();
+                        // contentType tahmini: uzantıya göre grov bir karar
+                        String entryCt = guessContentTypeFromExtension(entryExt);
+
+                        ArtifactResponseDTO dto = storeSingleFileFromStream(
+                                user,
+                                studyOpt,
+                                entryName,
+                                entryCt,
+                                entrySize != null && entrySize > 0 ? entrySize : 0L,
+                                zis,
+                                allowedMime
+                        );
+                        saved.add(dto);
                     }
+                } catch (IOException e) {
+                    throw new RuntimeException("Failed processing zip file: " + originalName, e);
                 }
-            } catch (Exception ignored) {}
+            } else {
+                // 🔹 Normal tekil dosya (ZIP değil)
+                if (!allowedMime.contains(ct) && !allowedExtensions.contains(ext)) {
+                    throw new IllegalArgumentException(
+                            originalName + " has unsupported type. contentType=" + ct + ", ext=" + ext
+                    );
+                }
 
-            // STEP 6: Save to database
-            Artifact a = Artifact.builder()
-                    .originalFilename(mf.getOriginalFilename())
-                    .storedFilename(storedName)
-                    .contentType(ct)
-                    .sizeBytes(mf.getSize())
-                    .sha256(sha256)   // DB’de kalıyor, DTO’ya gitmiyor
-                    .width(width)
-                    .height(height)
-                    .pageCount(pages)
-                    .uploadedBy(user)
-                    .study(studyOpt)
-                    .build();
-
-            Artifact savedEnt = artifactRepository.save(a);
-            ArtifactResponseDTO dto = toDto(savedEnt);
-            dto.setDuplicate(false);
-            saved.add(dto);
+                try (InputStream in = mf.getInputStream()) {
+                    ArtifactResponseDTO dto = storeSingleFileFromStream(
+                            user,
+                            studyOpt,
+                            originalName,
+                            ct,
+                            mf.getSize(),
+                            in,
+                            allowedMime
+                    );
+                    saved.add(dto);
+                } catch (IOException e) {
+                    throw new RuntimeException("Failed reading file " + originalName, e);
+                }
+            }
         }
+
         return saved;
     }
+
+    private String guessContentTypeFromExtension(String ext) {
+        if (ext == null) return "application/octet-stream";
+        switch (ext) {
+            case "png": return "image/png";
+            case "jpg":
+            case "jpeg": return "image/jpeg";
+            case "webp": return "image/webp";
+            case "pdf": return "application/pdf";
+            case "json": return "application/json";
+            case "csv": return "text/csv";
+            case "md": return "text/markdown";
+            case "txt":
+            case "diff":
+            case "java": return "text/plain";
+            case "zip": return "application/zip";
+            default: return "application/octet-stream";
+        }
+    }
+
+    private ArtifactResponseDTO storeSingleFileFromStream(
+        User user,
+        Study studyOpt,
+        String originalFilename,
+        String contentType,
+        long sizeBytes,
+        InputStream in,
+        Set<String> allowedMime
+    ) {
+        // STEP 1: Temp'e kaydet
+        String safeName = (originalFilename != null) ? originalFilename : "unnamed";
+        String tempName = "temp-" + UUID.randomUUID() + "-" + sanitize(safeName);
+        Path tempPath = Path.of(storageDir).resolve(tempName);
+
+        try {
+            Files.copy(in, tempPath, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed saving " + safeName, e);
+        }
+
+        // STEP 2: SHA-256 hesapla
+        String sha256;
+        try {
+            sha256 = sha256Hex(tempPath);
+        } catch (Exception e) {
+            try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
+            throw new RuntimeException("Failed hashing " + safeName, e);
+        }
+
+        // STEP 3: Duplicate kontrolü
+        Optional<Artifact> existingArtifact = artifactRepository.findBySha256(sha256);
+        if (existingArtifact.isPresent()) {
+            try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
+
+            ArtifactResponseDTO dto = toDto(existingArtifact.get());
+            dto.setDuplicate(true);
+            return dto;
+        }
+
+        // STEP 4: Final isme taşı
+        String storedName = UUID.randomUUID() + "-" + sanitize(safeName);
+        Path finalPath = Path.of(storageDir).resolve(storedName);
+
+        try {
+            Files.move(tempPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
+            throw new RuntimeException("Failed moving file " + safeName, e);
+        }
+
+        // STEP 5: Metadata (görsel boyutu / pdf sayfa sayısı)
+        Integer width = null, height = null, pages = null;
+        try {
+            if (contentType != null && contentType.startsWith("image/")) {
+                BufferedImage img = ImageIO.read(finalPath.toFile());
+                if (img != null) {
+                    width = img.getWidth();
+                    height = img.getHeight();
+                }
+            } else if ("application/pdf".equals(contentType)) {
+                try (PDDocument doc = PDDocument.load(finalPath.toFile())) {
+                    pages = doc.getNumberOfPages();
+                }
+            }
+        } catch (Exception ignored) {}
+
+        // STEP 6: DB'ye kaydet
+        Artifact a = Artifact.builder()
+                .originalFilename(safeName)
+                .storedFilename(storedName)
+                .contentType(contentType != null ? contentType : "application/octet-stream")
+                .sizeBytes(sizeBytes)
+                .sha256(sha256)
+                .width(width)
+                .height(height)
+                .pageCount(pages)
+                .uploadedBy(user)
+                .study(studyOpt)
+                .build();
+
+        Artifact savedEnt = artifactRepository.save(a);
+        ArtifactResponseDTO dto = toDto(savedEnt);
+        dto.setDuplicate(false);
+        return dto;
+    }
+
 
     public List<ArtifactResponseDTO> listMine(User user) {
         return artifactRepository.findByUploadedByOrderByCreatedAtDesc(user)

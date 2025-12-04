@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Container, Grid, Card, CardContent, Button, Chip, Stack, LinearProgress, Divider, CircularProgress, Alert } from '@mui/material';
-import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime } from '@mui/icons-material';
+import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime, Mail } from '@mui/icons-material';
 import { studyService, quizAssignmentService } from '../../../services/api';
 
 const ParticipantOverview = ({ user }) => {
   const navigate = useNavigate();
   const [assignedStudies, setAssignedStudies] = useState([]);
   const [quizAssignments, setQuizAssignments] = useState([]);
+  const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingQuizzes, setLoadingQuizzes] = useState(true);
+  const [loadingInvitations, setLoadingInvitations] = useState(true);
   const [error, setError] = useState(null);
   const [quizError, setQuizError] = useState(null);
+  const [invitationError, setInvitationError] = useState(null);
 
   useEffect(() => {
     const fetchAssignedStudies = async () => {
@@ -42,8 +45,23 @@ const ParticipantOverview = ({ user }) => {
       }
     };
 
+    const fetchInvitations = async () => {
+      try {
+        setLoadingInvitations(true);
+        const response = await studyService.getMyInvitations();
+        setInvitations(response.data);
+        setInvitationError(null);
+      } catch (err) {
+        console.error('Error fetching invitations:', err);
+        setInvitationError('Failed to load study invitations');
+      } finally {
+        setLoadingInvitations(false);
+      }
+    };
+
     fetchAssignedStudies();
     fetchQuizAssignments();
+    fetchInvitations();
   }, []);
 
   const activeStudies = assignedStudies.filter(s => s.status !== 'COMPLETED' && s.status !== 'DROPPED');
@@ -83,6 +101,38 @@ const ParticipantOverview = ({ user }) => {
     } catch (err) {
       console.error('Error declining quiz:', err);
       alert('Failed to decline quiz invitation');
+    }
+  };
+
+  const handleAcceptEnrollment = async (enrollmentId) => {
+    try {
+      await studyService.acceptEnrollment(enrollmentId);
+      // Refresh invitations and assigned studies
+      const [invitationsResponse, studiesResponse] = await Promise.all([
+        studyService.getMyInvitations(),
+        studyService.getMyAssignedStudies()
+      ]);
+      setInvitations(invitationsResponse.data);
+      setAssignedStudies(studiesResponse.data);
+    } catch (err) {
+      console.error('Error accepting enrollment:', err);
+      alert(err.response?.data?.message || 'Failed to accept study invitation');
+    }
+  };
+
+  const handleDeclineEnrollment = async (enrollmentId) => {
+    if (!window.confirm('Are you sure you want to decline this study invitation?')) {
+      return;
+    }
+
+    try {
+      await studyService.declineEnrollment(enrollmentId);
+      // Refresh invitations
+      const response = await studyService.getMyInvitations();
+      setInvitations(response.data);
+    } catch (err) {
+      console.error('Error declining enrollment:', err);
+      alert(err.response?.data?.message || 'Failed to decline study invitation');
     }
   };
 
@@ -204,6 +254,81 @@ const ParticipantOverview = ({ user }) => {
           )}
         </CardContent>
       </Card>
+
+      {invitations.length > 0 && (
+        <Card elevation={0} sx={{ border: 1, borderColor: 'divider', mt: 3, borderColor: 'warning.main' }}>
+          <CardContent sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
+              <Mail sx={{ verticalAlign: 'middle', mr: 1 }} />
+              Study Invitations ({invitations.length})
+            </Typography>
+            <Divider sx={{ mb: 2 }} />
+            {loadingInvitations ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+                <CircularProgress />
+              </Box>
+            ) : invitationError ? (
+              <Alert severity="error">{invitationError}</Alert>
+            ) : (
+              <Stack spacing={2}>
+                {invitations.map(invitation => (
+                  <Box key={invitation.id} sx={{ p: 2, border: 1, borderColor: 'warning.light', borderRadius: 1, bgcolor: 'warning.50' }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+                      <Box sx={{ flex: 1 }}>
+                        <Typography variant="body1" fontWeight={600} gutterBottom>
+                          {invitation.studyTitle}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" paragraph>
+                          {invitation.studyDescription || 'No description'}
+                        </Typography>
+                        <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
+                          <Chip label="Invited" size="small" color="warning" />
+                          {invitation.startDate && (
+                            <Chip
+                              icon={<AccessTime />}
+                              label={`Starts: ${new Date(invitation.startDate).toLocaleDateString()}`}
+                              size="small"
+                              variant="outlined"
+                            />
+                          )}
+                          {invitation.endDate && (
+                            <Chip
+                              icon={<AccessTime />}
+                              label={`Ends: ${new Date(invitation.endDate).toLocaleDateString()}`}
+                              size="small"
+                              variant="outlined"
+                            />
+                          )}
+                        </Stack>
+                      </Box>
+                    </Stack>
+                    <Stack direction="row" spacing={2}>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="success"
+                        startIcon={<ThumbUp />}
+                        onClick={() => handleAcceptEnrollment(invitation.id)}
+                      >
+                        Accept
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        startIcon={<ThumbDown />}
+                        onClick={() => handleDeclineEnrollment(invitation.id)}
+                      >
+                        Decline
+                      </Button>
+                    </Stack>
+                  </Box>
+                ))}
+              </Stack>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card elevation={0} sx={{ border: 1, borderColor: 'divider', mt: 3 }}>
         <CardContent sx={{ p: 3 }}>

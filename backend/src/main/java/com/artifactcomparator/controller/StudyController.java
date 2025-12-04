@@ -1,9 +1,13 @@
 package com.artifactcomparator.controller;
 
+import com.artifactcomparator.dto.EnrollParticipantRequest;
 import com.artifactcomparator.dto.ErrorResponse;
 import com.artifactcomparator.dto.StudyCreateDTO;
+import com.artifactcomparator.dto.StudyEnrollmentDTO;
+import com.artifactcomparator.dto.StudyEnrollmentStatsDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.StudyUpdateDTO;
+import com.artifactcomparator.model.User;
 import com.artifactcomparator.service.StudyService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -216,6 +220,28 @@ public class StudyController {
             return ResponseEntity.ok(artifacts);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
+        }
+    }
+    
+    @GetMapping("/dashboard/overview")
+    public ResponseEntity<com.artifactcomparator.dto.DashboardOverviewDTO> getDashboardOverview() {
+        try {
+            com.artifactcomparator.dto.DashboardOverviewDTO overview = studyService.getDashboardOverview();
+            return ResponseEntity.ok(overview);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+    
+    @GetMapping("/{studyId}/statistics")
+    public ResponseEntity<com.artifactcomparator.dto.StudyStatisticsDTO> getStudyStatistics(@PathVariable Long studyId) {
+        try {
+            com.artifactcomparator.dto.StudyStatisticsDTO statistics = studyService.getStudyStatistics(studyId);
+            return ResponseEntity.ok(statistics);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
     }
 }

@@ -52,6 +52,7 @@ import ErrorIcon from '@mui/icons-material/Error';
 import BlockIcon from '@mui/icons-material/Block';
 import FeedbackIcon from '@mui/icons-material/Feedback';
 import GradingIcon from '@mui/icons-material/Grading';
+import CheckIcon from '@mui/icons-material/Check';
 
 const xThemeComponents = {
   ...chartsCustomizations,
@@ -74,7 +75,9 @@ export default function Dashboard(props) {
     fullName: user?.fullName || '',
     currentPassword: '',
     newPassword: '',
+    geminiApiKey: '', // Don't pre-fill API key for security
   });
+  const [apiKeyChanged, setApiKeyChanged] = React.useState(false);
   
   // Password change state
   const [showPwdSection, setShowPwdSection] = React.useState(false);
@@ -118,6 +121,12 @@ export default function Dashboard(props) {
         email: formData.email,
         fullName: formData.fullName,
       };
+      
+      // Only include API key for researchers if it was changed
+      if (user?.role === 'RESEARCHER' && apiKeyChanged) {
+        // Send the API key (empty string will clear it, non-empty will set it)
+        updateData.geminiApiKey = formData.geminiApiKey || '';
+      }
 
       if (showPwdSection) {
         if (!formData.currentPassword) {
@@ -153,6 +162,7 @@ export default function Dashboard(props) {
       setMessage('Profile updated successfully!');
       setIsEditing(false);
       resetPasswordPart();
+      setApiKeyChanged(false);
     } catch (err) {
       const msg =
         err?.response?.data?.message ||
@@ -259,6 +269,14 @@ export default function Dashboard(props) {
                   {user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}
                 </Typography>
               </Grid>
+              {user?.role === 'RESEARCHER' && (
+                <Grid item xs={12}>
+                  <Typography variant="subtitle2" color="text.secondary">Google Gemini API Key</Typography>
+                  <Typography variant="body1">
+                    {user?.geminiApiKey ? '••••••••••••' : 'Not set'}
+                  </Typography>
+                </Grid>
+              )}
             </Grid>
           ) : (
             <Box component="form" onSubmit={handleUpdate} noValidate>
@@ -289,6 +307,25 @@ export default function Dashboard(props) {
                     sx: { bgcolor: 'background.paper', px: 0.5 }
                   }}
                 />
+                
+                {user?.role === 'RESEARCHER' && (
+                  <TextField
+                    label="Google Gemini API Key"
+                    name="geminiApiKey"
+                    type="password"
+                    value={formData.geminiApiKey}
+                    onChange={(e) => {
+                      setFormData({ ...formData, geminiApiKey: e.target.value });
+                      setApiKeyChanged(true);
+                    }}
+                    fullWidth
+                    helperText={apiKeyChanged ? "Enter your API key or leave empty to clear it." : "Enter your API key. Get it from Google AI Studio."}
+                    InputLabelProps={{ 
+                      shrink: true,
+                      sx: { bgcolor: 'background.paper', px: 0.5 }
+                    }}
+                  />
+                )}
                 
                 <Button
                   variant="outlined"
@@ -371,7 +408,9 @@ export default function Dashboard(props) {
                         fullName: user?.fullName || '',
                         currentPassword: '',
                         newPassword: '',
+                        geminiApiKey: '',
                       });
+                      setApiKeyChanged(false);
                       setError('');
                       resetPasswordPart();
                     }}
@@ -701,6 +740,50 @@ export default function Dashboard(props) {
                   <Divider />
                   <CardActions sx={{ p: 1.5 }}>
                     <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/create-quiz')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                      Open
+                    </Button>
+                  </CardActions>
+                </Card>
+              </Grid>
+
+              <Grid item xs={12} sm={6} md={4} lg={3}>
+                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'purple.main' } }}>
+                  <CardContent sx={{ p: 2.5 }}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'purple.50', display: 'inline-flex', mb: 2 }}>
+                      <AutoAwesomeIcon sx={{ fontSize: 28, color: 'purple.main' }} />
+                    </Box>
+                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
+                      AI Questions
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
+                      Generate questions with AI
+                    </Typography>
+                  </CardContent>
+                  <Divider />
+                  <CardActions sx={{ p: 1.5 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/ai-questions')} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                      Open
+                    </Button>
+                  </CardActions>
+                </Card>
+              </Grid>
+
+              <Grid item xs={12} sm={6} md={4} lg={3}>
+                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'teal.main' } }}>
+                  <CardContent sx={{ p: 2.5 }}>
+                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'teal.50', display: 'inline-flex', mb: 2 }}>
+                      <CheckIcon sx={{ fontSize: 28, color: 'teal.main' }} />
+                    </Box>
+                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
+                      AI Question Approval
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
+                      Review and approve AI questions
+                    </Typography>
+                  </CardContent>
+                  <Divider />
+                  <CardActions sx={{ p: 1.5 }}>
+                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/ai-questions/approval')} sx={{ textTransform: 'none', fontWeight: 600 }}>
                       Open
                     </Button>
                   </CardActions>

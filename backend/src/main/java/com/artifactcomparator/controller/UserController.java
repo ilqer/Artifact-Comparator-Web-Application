@@ -69,7 +69,8 @@ public class UserController {
                     request.getEmail(),
                     request.getFullName(),
                     request.getCurrentPassword(),
-                    request.getNewPassword()
+                    request.getNewPassword(),
+                    request.getGeminiApiKey()
             );
             logger.info("User updated successfully: {}", id);
             return ResponseEntity.ok(updatedUser);
@@ -208,6 +209,7 @@ class UpdateUserRequest {
     private String fullName;
     private String currentPassword;
     private String newPassword;
+    private String geminiApiKey;
 }
 
 @Data
