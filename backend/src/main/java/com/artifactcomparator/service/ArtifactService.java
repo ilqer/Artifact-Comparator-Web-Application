@@ -18,7 +18,8 @@ import com.artifactcomparator.repository.StudyArtifactRepository;
 import com.artifactcomparator.repository.StudyEnrollmentRepository;
 import com.artifactcomparator.repository.TagRepository;
 import lombok.RequiredArgsConstructor;
-import org.apache.pdfbox.pdmodel.PDDocument;
+import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfReader;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -244,8 +245,8 @@ public class ArtifactService {
                     height = img.getHeight();
                 }
             } else if ("application/pdf".equals(contentType)) {
-                try (PDDocument doc = PDDocument.load(finalPath.toFile())) {
-                    pages = doc.getNumberOfPages();
+                try (PdfDocument pdfDoc = new PdfDocument(new PdfReader(finalPath.toFile()))) {
+                    pages = pdfDoc.getNumberOfPages();
                 }
             }
         } catch (Exception ignored) {}
