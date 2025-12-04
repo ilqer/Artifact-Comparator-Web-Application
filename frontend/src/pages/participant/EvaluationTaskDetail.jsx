@@ -3,7 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, Button, IconButton, Alert, CircularProgress,
   Tabs, Tab, Divider, Chip, Stack, Dialog, DialogTitle, DialogContent, DialogActions,
-  Grid, List, ListItem, ListItemIcon, ListItemText
+  Grid, List, ListItem, ListItemIcon, ListItemText, TextField, FormControl,
+  FormLabel, RadioGroup, Radio, FormControlLabel, MenuItem, FormHelperText
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon, Save as SaveIcon, Send as SendIcon,
@@ -33,6 +34,10 @@ const EvaluationTaskDetail = () => {
   const [timeSpent, setTimeSpent] = useState(0);
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [startTime] = useState(Date.now());
+  const [snapshotDecision, setSnapshotDecision] = useState('');
+  const [snapshotExplanation, setSnapshotExplanation] = useState('');
+  const [snapshotConfidence, setSnapshotConfidence] = useState('');
+  const [snapshotError, setSnapshotError] = useState('');
 
   const formatDuration = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -47,6 +52,19 @@ const EvaluationTaskDetail = () => {
     if (!value) return '—';
     return new Date(value).toLocaleString();
   };
+
+  const isSnapshotTask = taskData?.artifacts?.some(
+    (artifact) => artifact.artifactType === 'SNAPSHOT'
+  );
+
+  const snapshotImageCount = isSnapshotTask
+    ? (() => {
+        const artifact = taskData?.artifacts?.[0];
+        if (!artifact) return 0;
+        const ids = [artifact.referenceImageId, artifact.failureImageId, artifact.diffImageId];
+        return ids.filter(Boolean).length || 3;
+      })()
+    : 0;
 
   // Load task details
   useEffect(() => {
@@ -71,6 +89,15 @@ const EvaluationTaskDetail = () => {
 
     return () => clearInterval(autoSaveInterval);
   }, [annotations, scores, taskData]);
+
+  useEffect(() => {
+    if (!isSnapshotTask) {
+      setSnapshotDecision('');
+      setSnapshotExplanation('');
+      setSnapshotConfidence('');
+      setSnapshotError('');
+    }
+  }, [isSnapshotTask]);
 
   const loadTaskData = async () => {
     try {
@@ -181,8 +208,19 @@ const EvaluationTaskDetail = () => {
       setSubmitting(true);
       setError('');
 
+      if (isSnapshotTask && !snapshotDecision) {
+        setSnapshotError('Please select whether this is a real bug or an expected change.');
+        setSubmitting(false);
+        return;
+      }
+
+      setSnapshotError('');
+
       const submissionData = {
-        timeSpentSeconds: timeSpent
+        timeSpentSeconds: timeSpent,
+        snapshotDecision: isSnapshotTask ? snapshotDecision : null,
+        snapshotExplanation: isSnapshotTask ? snapshotExplanation : null,
+        snapshotConfidence: isSnapshotTask ? snapshotConfidence : null
       };
 
       await evaluationService.submitEvaluation(assignmentId, submissionData);
@@ -206,11 +244,92 @@ const EvaluationTaskDetail = () => {
   const dueDate = taskData?.assignment?.dueDate || taskData?.task?.dueDate || taskData?.dueDate || null;
   const layoutMode = taskData?.assignment?.layoutMode || taskData?.layoutMode || 'SINGLE_PANEL';
   const comparisonMode = taskData?.assignment?.comparisonMode || taskData?.comparisonMode || 'TEXTUAL';
-  const artifactsCount = taskData?.artifacts?.length || 0;
-  const totalCriteriaCount = taskData?.criteriaItems?.length || 0;
-  const requiredCriteriaCount = taskData?.criteriaItems?.filter(c => c.isRequired).length || 0;
+  const actualArtifactsCount = taskData?.artifacts?.length || 0;
+  const totalCriteriaCount = isSnapshotTask ? 3 : (taskData?.criteriaItems?.length || 0);
+  const requiredCriteriaCount = isSnapshotTask ? 1 : (taskData?.criteriaItems?.filter(c => c.isRequired).length || 0);
+  const optionalCriteriaCount = isSnapshotTask ? 2 : Math.max(totalCriteriaCount - requiredCriteriaCount, 0);
   const descriptionText = taskData?.taskDescription || taskData?.task?.description || '';
-  const instructionsText = taskData?.task?.instructions || 'Review the artifacts, capture the key differences, and then complete the scoring criteria before submitting.';
+  const defaultInstructions = taskData?.task?.instructions || 'Review the artifacts, capture the key differences, and then complete the scoring criteria before submitting.';
+  const snapshotGuideContent = [
+    'Snapshot Evaluation Task',
+    'Compare the Reference, Failure, and Diff images.',
+    'Your goal is to decide whether the Failure image shows a real UI regression (bug) or an expected UI change.',
+    'Use zoom/fullscreen to examine details, and use annotations if needed. After reviewing the images, fill in the required evaluation criteria.'
+  ];
+const instructionsText = isSnapshotTask ? snapshotGuideContent : [defaultInstructions];
+const artifactSummaryText = isSnapshotTask
+  ? `Snapshot Set (${snapshotImageCount || 3} images)`
+  : `Artifacts: ${actualArtifactsCount}`;
+const criteriaSummaryText = isSnapshotTask
+  ? 'Criteria: 1 required, 2 optional'
+  : `Criteria: ${requiredCriteriaCount} required${optionalCriteriaCount > 0 ? `, ${optionalCriteriaCount} optional` : ''}`;
+const confidenceOptions = ['Very Low', 'Low', 'Medium', 'High', 'Very High'];
+const criteriaTabLabel = isSnapshotTask
+  ? 'Evaluation Criteria (1 required, 2 optional)'
+  : `Evaluation Criteria (${Object.keys(scores).length}/${requiredCriteriaCount || 0})`;
+const dialogCriteriaSummary = isSnapshotTask
+  ? `${snapshotDecision ? 1 : 0} / 1 required answered`
+  : `${Object.keys(scores).length} / ${(taskData?.criteriaItems?.length || 0)}`;
+
+const renderSnapshotCriteria = () => (
+  <Stack spacing={3}>
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <FormControl component="fieldset" error={Boolean(snapshotError)} disabled={isSubmitted}>
+        <FormLabel required>Is this a real bug?</FormLabel>
+        <RadioGroup
+          value={snapshotDecision}
+          onChange={(e) => setSnapshotDecision(e.target.value)}
+        >
+          <FormControlLabel
+            value="BUG"
+            control={<Radio disabled={isSubmitted} />}
+            label="Yes — This is a real bug"
+          />
+          <FormControlLabel
+            value="EXPECTED_CHANGE"
+            control={<Radio disabled={isSubmitted} />}
+            label="No — This is an expected UI change"
+          />
+        </RadioGroup>
+        <FormHelperText>
+          {snapshotError || 'Select one option before submitting'}
+        </FormHelperText>
+      </FormControl>
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <TextField
+        fullWidth
+        label="Explanation (optional): Why did you choose this answer?"
+        multiline
+        minRows={4}
+        value={snapshotExplanation}
+        onChange={(e) => setSnapshotExplanation(e.target.value)}
+        disabled={isSubmitted}
+      />
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <TextField
+        fullWidth
+        select
+        label="Confidence Level (optional)"
+        value={snapshotConfidence}
+        onChange={(e) => setSnapshotConfidence(e.target.value)}
+        disabled={isSubmitted}
+      >
+        <MenuItem value="">
+          <em>Select confidence</em>
+        </MenuItem>
+        {confidenceOptions.map((option) => (
+          <MenuItem key={option} value={option}>
+            {option}
+          </MenuItem>
+        ))}
+      </TextField>
+    </Paper>
+  </Stack>
+);
 
   if (loading) {
     return (
@@ -309,9 +428,16 @@ const EvaluationTaskDetail = () => {
                 {descriptionText}
               </Typography>
             )}
-            <Typography variant="body1" sx={{ mb: 2 }}>
-              {instructionsText}
-            </Typography>
+            {instructionsText.map((text, idx) => (
+              <Typography
+                key={idx}
+                variant={isSnapshotTask && idx === 0 ? 'subtitle1' : 'body1'}
+                fontWeight={isSnapshotTask && idx === 0 ? 700 : undefined}
+                sx={{ mb: idx === instructionsText.length - 1 ? 2 : 1 }}
+              >
+                {text}
+              </Typography>
+            ))}
             <List dense>
               <ListItem>
                 <ListItemIcon>
@@ -381,7 +507,7 @@ const EvaluationTaskDetail = () => {
                     Artifacts
                   </Typography>
                   <Typography variant="body1" fontWeight={600}>
-                    {artifactsCount}
+                    {artifactSummaryText}
                   </Typography>
                 </Box>
                 <Box>
@@ -389,7 +515,7 @@ const EvaluationTaskDetail = () => {
                     Criteria
                   </Typography>
                   <Typography variant="body1" fontWeight={600}>
-                    {Object.keys(scores).length}/{requiredCriteriaCount || totalCriteriaCount}
+                    {criteriaSummaryText}
                   </Typography>
                 </Box>
                 <Box>
@@ -437,7 +563,7 @@ const EvaluationTaskDetail = () => {
           sx={{ borderBottom: 1, borderColor: 'divider', px: 2 }}
         >
           <Tab label="Artifacts" />
-          <Tab label={`Evaluation Criteria (${Object.keys(scores).length}/${requiredCriteriaCount})`} />
+          <Tab label={criteriaTabLabel} />
           <Tab label={`Annotations (${annotations.length})`} />
         </Tabs>
 
@@ -455,12 +581,16 @@ const EvaluationTaskDetail = () => {
 
           {/* Evaluation Criteria Tab */}
           {activeTab === 1 && (
-            <ScoringPanel
-              criteriaItems={taskData.criteriaItems || []}
-              scores={scores}
-              onScoreChange={handleScoreChange}
-              readOnly={isSubmitted}
-            />
+            isSnapshotTask ? (
+              renderSnapshotCriteria()
+            ) : (
+              <ScoringPanel
+                criteriaItems={taskData.criteriaItems || []}
+                scores={scores}
+                onScoreChange={handleScoreChange}
+                readOnly={isSubmitted}
+              />
+            )
           )}
 
           {/* Annotations Tab */}
@@ -490,7 +620,7 @@ const EvaluationTaskDetail = () => {
               <strong>Annotations:</strong> {annotations.length}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              <strong>Criteria filled:</strong> {Object.keys(scores).length} / {taskData.criteriaItems?.length || 0}
+              <strong>Criteria filled:</strong> {dialogCriteriaSummary}
             </Typography>
           </Box>
         </DialogContent>

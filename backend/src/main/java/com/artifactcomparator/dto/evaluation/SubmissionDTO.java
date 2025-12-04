@@ -21,4 +21,7 @@ public class SubmissionDTO {
     private Boolean isLocked;
     private JsonNode submissionData;
     private JsonNode validationErrors;
+    private String snapshotDecision;
+    private String snapshotExplanation;
+    private String snapshotConfidence;
 }

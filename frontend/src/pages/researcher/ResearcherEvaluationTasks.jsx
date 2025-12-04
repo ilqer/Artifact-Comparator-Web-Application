@@ -4,7 +4,7 @@ import {
   Box, Container, Typography, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Chip, IconButton, Button, Alert, CircularProgress, Tooltip
 } from '@mui/material';
-import { ArrowBack, Visibility, Delete, People } from '@mui/icons-material';
+import { ArrowBack, Visibility, Delete, People, Assessment } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
 
 const ResearcherEvaluationTasks = () => {
@@ -180,6 +180,15 @@ const ResearcherEvaluationTasks = () => {
                           onClick={() => navigate(`/researcher/evaluation-tasks/${task.id}`)}
                         >
                           <Visibility />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Review Submissions">
+                        <IconButton
+                          size="small"
+                          color="secondary"
+                          onClick={() => navigate(`/researcher/evaluation-tasks/${task.id}/submissions`)}
+                        >
+                          <Assessment />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="View Participants">

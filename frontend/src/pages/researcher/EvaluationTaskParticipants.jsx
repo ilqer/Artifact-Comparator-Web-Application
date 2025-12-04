@@ -4,7 +4,7 @@ import {
   Box, Container, Typography, Paper, IconButton, Alert, CircularProgress,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, Button
 } from '@mui/material';
-import { ArrowBack } from '@mui/icons-material';
+import { ArrowBack, Visibility } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
 
 const EvaluationTaskParticipants = () => {
@@ -124,15 +124,16 @@ const EvaluationTaskParticipants = () => {
                 <TableCell><strong>Participant</strong></TableCell>
                 <TableCell><strong>Email</strong></TableCell>
                 <TableCell align="center"><strong>Status</strong></TableCell>
-                <TableCell align="center"><strong>Assigned Date</strong></TableCell>
-                <TableCell align="center"><strong>Due Date</strong></TableCell>
-                <TableCell align="center"><strong>Completed Date</strong></TableCell>
-                <TableCell align="center"><strong>Progress</strong></TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {assignments.map((assignment) => (
-                <TableRow key={assignment.id} hover>
+              <TableCell align="center"><strong>Assigned Date</strong></TableCell>
+              <TableCell align="center"><strong>Due Date</strong></TableCell>
+              <TableCell align="center"><strong>Completed Date</strong></TableCell>
+              <TableCell align="center"><strong>Progress</strong></TableCell>
+              <TableCell align="center"><strong>Actions</strong></TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {assignments.map((assignment) => (
+              <TableRow key={assignment.id} hover>
                   <TableCell>
                     <Typography variant="body2" fontWeight={600}>
                       {assignment.participantName}
@@ -165,14 +166,25 @@ const EvaluationTaskParticipants = () => {
                       {formatDate(assignment.completedAt)}
                     </Typography>
                   </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="body2">
-                      {assignment.completedCount || 0} / {assignment.totalCount || 0}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
+                <TableCell align="center">
+                  <Typography variant="body2">
+                    {assignment.completedCount || 0} / {assignment.totalCount || 0}
+                  </Typography>
+                </TableCell>
+                <TableCell align="center">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<Visibility />}
+                    disabled={assignment.status !== 'COMPLETED' && assignment.status !== 'SUBMITTED'}
+                    onClick={() => navigate(`/researcher/evaluation-tasks/${id}/submissions/${assignment.id}`)}
+                  >
+                    Review
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
           </Table>
         </TableContainer>
       )}

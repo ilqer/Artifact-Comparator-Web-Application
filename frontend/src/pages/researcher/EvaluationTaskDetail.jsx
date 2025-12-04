@@ -4,7 +4,7 @@ import {
   Box, Container, Typography, Paper, IconButton, Button, Alert, CircularProgress,
   Chip, Grid, Divider, Card, CardContent
 } from '@mui/material';
-import { ArrowBack, People, Edit, Delete } from '@mui/icons-material';
+import { ArrowBack, People, Edit, Delete, Assessment } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
 
 const EvaluationTaskDetail = () => {
@@ -111,6 +111,13 @@ const EvaluationTaskDetail = () => {
             onClick={() => navigate(`/researcher/evaluation-tasks/${id}/participants`)}
           >
             View Participants
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<Assessment />}
+            onClick={() => navigate(`/researcher/evaluation-tasks/${id}/submissions`)}
+          >
+            Review Submissions
           </Button>
           <Button
             variant="outlined"

@@ -1,8 +1,12 @@
 package com.artifactcomparator.controller.evaluation;
 
 import com.artifactcomparator.dto.evaluation.*;
+import com.artifactcomparator.dto.evaluation.SubmissionExportResult;
+import com.artifactcomparator.dto.evaluation.SubmissionReviewDetailDTO;
+import com.artifactcomparator.dto.evaluation.SubmissionReviewSummaryDTO;
 import com.artifactcomparator.service.evaluation.EvaluationTaskService;
 import com.artifactcomparator.service.evaluation.ImageStorageService;
+import com.artifactcomparator.service.evaluation.SubmissionService;
 import com.artifactcomparator.service.evaluation.TaskTypeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -26,6 +30,7 @@ public class ResearcherEvaluationController {
     private final TaskTypeService taskTypeService;
     private final EvaluationTaskService evaluationTaskService;
     private final ImageStorageService imageStorageService;
+    private final SubmissionService submissionService;
 
     // Task Type Management
     @PostMapping("/task-types")
@@ -90,6 +95,42 @@ public class ResearcherEvaluationController {
     public ResponseEntity<List<ParticipantAssignmentDTO>> getTaskParticipants(@PathVariable Long id) {
         List<ParticipantAssignmentDTO> participants = evaluationTaskService.getTaskAssignments(id);
         return ResponseEntity.ok(participants);
+    }
+
+    @GetMapping("/tasks/{taskId}/submissions")
+    public ResponseEntity<List<SubmissionReviewSummaryDTO>> getTaskSubmissions(
+            @PathVariable Long taskId,
+            Authentication authentication) {
+
+        Long researcherId = getCurrentUserId(authentication);
+        List<SubmissionReviewSummaryDTO> summaries = submissionService.getTaskSubmissionSummaries(taskId, researcherId);
+        return ResponseEntity.ok(summaries);
+    }
+
+    @GetMapping("/tasks/{taskId}/submissions/{assignmentId}")
+    public ResponseEntity<SubmissionReviewDetailDTO> getSubmissionDetail(
+            @PathVariable Long taskId,
+            @PathVariable Long assignmentId,
+            Authentication authentication) {
+
+        Long researcherId = getCurrentUserId(authentication);
+        SubmissionReviewDetailDTO detail = submissionService.getSubmissionDetail(taskId, assignmentId, researcherId);
+        return ResponseEntity.ok(detail);
+    }
+
+    @GetMapping("/tasks/{taskId}/submissions/export")
+    public ResponseEntity<byte[]> exportSubmissions(
+            @PathVariable Long taskId,
+            @RequestParam(defaultValue = "csv") String format,
+            Authentication authentication) {
+
+        Long researcherId = getCurrentUserId(authentication);
+        SubmissionExportResult exportResult = submissionService.exportTaskSubmissions(taskId, researcherId, format);
+
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + exportResult.getFileName())
+            .contentType(MediaType.parseMediaType(exportResult.getContentType()))
+            .body(exportResult.getData());
     }
 
     // Image Upload for Snapshot Artifacts

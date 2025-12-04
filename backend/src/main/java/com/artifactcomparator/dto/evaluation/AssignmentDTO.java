@@ -19,6 +19,8 @@ public class AssignmentDTO {
     private String taskDescription;
     private Long participantId;
     private String participantName;
+    private String participantEmail;
+    private String participantUsername;
     private String status;
     private LocalDateTime assignedAt;
     private LocalDateTime dueDate;

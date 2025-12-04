@@ -10,4 +10,7 @@ import lombok.NoArgsConstructor;
 public class SubmissionRequestDTO {
 
     private Integer timeSpentSeconds;
+    private String snapshotDecision;
+    private String snapshotExplanation;
+    private String snapshotConfidence;
 }

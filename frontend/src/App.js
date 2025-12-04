@@ -33,6 +33,8 @@ import CreateEvaluationTask from './pages/researcher/CreateEvaluationTask';
 import ResearcherEvaluationTasks from './pages/researcher/ResearcherEvaluationTasks';
 import ResearcherEvaluationTaskDetail from './pages/researcher/EvaluationTaskDetail';
 import EvaluationTaskParticipants from './pages/researcher/EvaluationTaskParticipants';
+import EvaluationTaskSubmissions from './pages/researcher/EvaluationTaskSubmissions';
+import SubmissionReviewDetail from './pages/researcher/SubmissionReviewDetail';
 
 
 // ==================== NEW IMPORTS - Participant Pages ====================
@@ -186,6 +188,22 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <EvaluationTaskParticipants />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/evaluation-tasks/:taskId/submissions"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <EvaluationTaskSubmissions />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/evaluation-tasks/:taskId/submissions/:assignmentId"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <SubmissionReviewDetail />
                 </PrivateRoute>
               }
             />

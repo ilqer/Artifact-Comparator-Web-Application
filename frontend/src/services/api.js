@@ -277,6 +277,18 @@ export const researcherEvaluationService = {
   getTaskParticipants: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/participants`),
 
+  getTaskSubmissions: (taskId) =>
+    api.get(`/api/researcher/evaluations/tasks/${taskId}/submissions`),
+
+  getSubmissionDetail: (taskId, assignmentId) =>
+    api.get(`/api/researcher/evaluations/tasks/${taskId}/submissions/${assignmentId}`),
+
+  exportTaskSubmissions: (taskId, format = 'csv') =>
+    api.get(`/api/researcher/evaluations/tasks/${taskId}/submissions/export`, {
+      params: { format },
+      responseType: 'blob',
+    }),
+
   // Image Upload for Snapshot Artifacts
   uploadImage: (formData) =>
     api.post('/api/researcher/evaluations/images/upload', formData, {

@@ -17,4 +17,6 @@ public interface EvaluationAnnotationRepository extends JpaRepository<Evaluation
     List<EvaluationAnnotation> findByAssignmentIdAndPanelNumber(Long assignmentId, Integer panelNumber);
 
     void deleteByAssignmentId(Long assignmentId);
+
+    long countByAssignmentId(Long assignmentId);
 }

@@ -97,6 +97,8 @@ public class TaskAssignmentService {
             .taskDescription(task.getDescription())
             .participantId(assignment.getParticipant().getId())
             .participantName(assignment.getParticipant().getFullName())
+            .participantEmail(assignment.getParticipant().getEmail())
+            .participantUsername(assignment.getParticipant().getUsername())
             .status(assignment.getStatus().name())
             .assignedAt(assignment.getAssignedAt())
             .dueDate(assignment.getDueDate())

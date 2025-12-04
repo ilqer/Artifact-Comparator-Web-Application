@@ -42,6 +42,15 @@ public class EvaluationSubmission {
     @Column(name = "validation_errors", columnDefinition = "jsonb")
     private JsonNode validationErrors;
 
+    @Column(name = "snapshot_decision")
+    private String snapshotDecision;
+
+    @Column(name = "snapshot_explanation", columnDefinition = "TEXT")
+    private String snapshotExplanation;
+
+    @Column(name = "snapshot_confidence")
+    private String snapshotConfidence;
+
     @PrePersist
     protected void onCreate() {
         submittedAt = LocalDateTime.now();

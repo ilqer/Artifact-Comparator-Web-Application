@@ -14,7 +14,7 @@ import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import PdfArtifactViewer from './PdfArtifactViewer';
 import { evaluationService } from '../../services/api';
 
-const SnapshotImage = ({ imageId, label, accent = 'text.secondary', style = {} }) => {
+const SnapshotImage = ({ imageId, label, accent = 'text.secondary', style = {}, fetchImage }) => {
   const [imageState, setImageState] = useState({
     status: imageId ? 'loading' : 'idle',
     url: ''
@@ -31,7 +31,9 @@ const SnapshotImage = ({ imageId, label, accent = 'text.secondary', style = {} }
 
     setImageState(prev => ({ ...prev, status: 'loading', url: '' }));
 
-    evaluationService.getEvaluationImage(imageId)
+    const loader = fetchImage || evaluationService.getEvaluationImage;
+
+    loader(imageId)
       .then(response => {
         if (!isMounted) return;
         objectUrl = URL.createObjectURL(response.data);
@@ -72,7 +74,7 @@ const SnapshotImage = ({ imageId, label, accent = 'text.secondary', style = {} }
 
   if (imageState.status === 'error') {
     return (
-      <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', p: 2, textAlign: 'center', bgcolor: 'background.paper' }}>
+      <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', p: 2, textAlign: 'center', bgcolor: 'background.paper', ...style }}>
         <ImageIcon sx={{ fontSize: 48, color: accent }} />
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           Image ID: {imageId}
@@ -100,7 +102,14 @@ const SnapshotImage = ({ imageId, label, accent = 'text.secondary', style = {} }
   );
 };
 
-const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations, readOnly }) => {
+const ArtifactViewer = ({
+  artifacts,
+  layoutMode,
+  onAnnotationCreate,
+  annotations,
+  readOnly,
+  imageLoader
+}) => {
   // State for panel management
   const [selectedText, setSelectedText] = useState(null);
   const [selectionInfo, setSelectionInfo] = useState(null);
@@ -358,6 +367,8 @@ const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations
     </Box>
   );
 
+  const snapshotImageLoader = imageLoader || evaluationService.getEvaluationImage;
+
   const renderSnapshotArtifact = (artifact, panelNumber) => {
     return (
       <Box>
@@ -375,23 +386,25 @@ const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations
         >
           <Box sx={{ flex: 1 }}>
             <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-              Reference Image:
+              Reference Image (Expected UI)
             </Typography>
             <SnapshotImage
               imageId={artifact.referenceImageId}
               label="Reference Image"
+              fetchImage={snapshotImageLoader}
               style={{ minHeight: 260 }}
             />
           </Box>
 
           <Box sx={{ flex: 1 }}>
             <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-              Failure Image:
+              Failure Image (Captured Output)
             </Typography>
             <SnapshotImage
               imageId={artifact.failureImageId}
               label="Failure Image"
               accent="#f44336"
+              fetchImage={snapshotImageLoader}
               style={{ minHeight: 260 }}
             />
           </Box>
@@ -399,14 +412,15 @@ const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations
           {artifact.diffImageId && (
             <Box sx={{ flex: 1 }}>
               <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-                Diff Image:
+                Diff Image (Pixel Comparison)
               </Typography>
-              <SnapshotImage
-                imageId={artifact.diffImageId}
-                label="Diff Image"
-                accent="#ff9800"
-                style={{ minHeight: 260 }}
-              />
+            <SnapshotImage
+              imageId={artifact.diffImageId}
+              label="Diff Image"
+              accent="#ff9800"
+              fetchImage={snapshotImageLoader}
+              style={{ minHeight: 260 }}
+            />
             </Box>
           )}
         </Stack>
@@ -424,6 +438,30 @@ const ArtifactViewer = ({ artifacts, layoutMode, onAnnotationCreate, annotations
             </Typography>
           </Box>
         )}
+
+        <Box
+          sx={{
+            mt: 3,
+            p: 2,
+            borderRadius: 1,
+            border: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.default'
+          }}
+        >
+          <Typography variant="subtitle2" gutterBottom>
+            Legend
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <strong>Reference:</strong> Expected correct UI
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <strong>Failure:</strong> UI captured in the test run
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <strong>Diff:</strong> Pixel differences between Reference and Failure
+          </Typography>
+        </Box>
       </Box>
     );
   };
