@@ -568,6 +568,48 @@ public class StudyService {
         enrollmentRepository.delete(enrollment);
     }
     
+    @Transactional
+    public StudyEnrollmentDTO updateEnrollmentStatus(Long studyId, Long enrollmentId, StudyEnrollment.EnrollmentStatus newStatus) {
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+        
+        User currentUser = getCurrentUser();
+        
+        // Only researcher who owns the study or admin can update enrollment status
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        
+        if (!isAdmin && !isOwner) {
+            throw new IllegalStateException("Only the study owner or admin can update enrollment status");
+        }
+        
+        // Validate that only DROPPED or COMPLETED status can be set manually
+        if (newStatus != StudyEnrollment.EnrollmentStatus.DROPPED && 
+            newStatus != StudyEnrollment.EnrollmentStatus.COMPLETED) {
+            throw new IllegalArgumentException("Only DROPPED or COMPLETED status can be set manually");
+        }
+        
+        // Find enrollment
+        StudyEnrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        
+        // Verify enrollment belongs to the study
+        if (!enrollment.getStudy().getId().equals(studyId)) {
+            throw new IllegalArgumentException("Enrollment does not belong to this study");
+        }
+        
+        // Update status
+        enrollment.setStatus(newStatus);
+        
+        // Set completedAt timestamp if status is COMPLETED
+        if (newStatus == StudyEnrollment.EnrollmentStatus.COMPLETED && enrollment.getCompletedAt() == null) {
+            enrollment.setCompletedAt(LocalDateTime.now());
+        }
+        
+        StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
+        return convertToEnrollmentDTO(savedEnrollment);
+    }
+    
     @Transactional(readOnly = true)
     public List<User> getAvailableParticipants() {
         // Get all users with PARTICIPANT role
