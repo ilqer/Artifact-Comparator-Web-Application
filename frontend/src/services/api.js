@@ -286,6 +286,10 @@ export const researcherEvaluationService = {
 
   getTaskParticipants: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/participants`),
+  exportTaskParticipantsAsPDF: (taskId) =>
+    api.get(`/api/researcher/evaluations/tasks/${taskId}/participants/export/pdf`, { responseType: 'blob' }),
+  exportTaskParticipantsAsExcel: (taskId) =>
+    api.get(`/api/researcher/evaluations/tasks/${taskId}/participants/export/excel`, { responseType: 'blob' }),
 
   getTaskSubmissions: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/submissions`),
