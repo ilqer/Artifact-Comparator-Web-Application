@@ -172,6 +172,23 @@ const CreateEvaluationTask = () => {
           diffImageId: '',
           testName: ''
         };
+      case 'CODE_CLONE':
+        return {
+          codeSnippet1: '',
+          codeSnippet2: '',
+          codeSnippet1FileName: '',
+          codeSnippet2FileName: ''
+        };
+      case 'BUG_REPORT':
+        return {
+          bugReportJson: '',
+          bugReportJsonFileName: ''
+        };
+      case 'SOLID_VIOLATION':
+        return {
+          solidJson: '',
+          solidJsonFileName: ''
+        };
       default:
         return {
           studyArtifactId: ''
@@ -180,14 +197,56 @@ const CreateEvaluationTask = () => {
   };
 
   const updateArtifact = (index, field, value) => {
-    const newArtifacts = [...task.artifacts];
-    newArtifacts[index].data[field] = value;
-    setTask({ ...task, artifacts: newArtifacts });
+    setTask((prev) => {
+      const newArtifacts = [...prev.artifacts];
+      const target = newArtifacts[index] || { data: {} };
+      newArtifacts[index] = {
+        ...target,
+        data: {
+          ...target.data,
+          [field]: value
+        }
+      };
+      return { ...prev, artifacts: newArtifacts };
+    });
   };
 
   const removeArtifact = (index) => {
     const newArtifacts = task.artifacts.filter((_, i) => i !== index);
     setTask({ ...task, artifacts: newArtifacts });
+  };
+
+  const handleCodeFileUpload = (index, field, file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = typeof event.target?.result === 'string' ? event.target.result : '';
+      updateArtifact(index, field, text);
+      updateArtifact(index, `${field}FileName`, file.name);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleBugFileUpload = (index, file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = typeof event.target?.result === 'string' ? event.target.result : '';
+      updateArtifact(index, 'bugReportJson', text);
+      updateArtifact(index, 'bugReportJsonFileName', file.name);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleSolidFileUpload = (index, file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = typeof event.target?.result === 'string' ? event.target.result : '';
+      updateArtifact(index, 'solidJson', text);
+      updateArtifact(index, 'solidJsonFileName', file.name);
+    };
+    reader.readAsText(file);
   };
 
   const isJsonLikeArtifact = (artifact) => {
@@ -201,8 +260,9 @@ const CreateEvaluationTask = () => {
     switch (taskType.artifactType) {
       case 'BUG_REPORT':
       case 'SOLID_VIOLATION':
-      case 'CODE_CLONE':
         return (studyArtifacts || []).filter(isJsonLikeArtifact);
+      case 'CODE_CLONE':
+        return studyArtifacts || [];
       case 'SNAPSHOT':
         return (studyArtifacts || []).filter(artifact => artifact.contentType?.startsWith('image/'));
       default:
@@ -227,7 +287,7 @@ const CreateEvaluationTask = () => {
       const artifact = task.artifacts[i];
       const type = taskType.artifactType;
 
-      if (type !== 'SNAPSHOT') {
+      if (type !== 'SNAPSHOT' && type !== 'CODE_CLONE' && type !== 'BUG_REPORT') {
         if (!artifact.data.studyArtifactId) {
           setError(`Artifact ${i + 1}: Please select an existing study artifact.`);
           return false;
@@ -240,12 +300,41 @@ const CreateEvaluationTask = () => {
         }
       }
 
-      if (type === 'BUG_REPORT') {
-        // All validation handled by backend parsing JSON; ensure selection exists
+      if (type === 'CODE_CLONE') {
+        if (!artifact.data.codeSnippet1 || !artifact.data.codeSnippet1.trim()) {
+          setError(`Artifact ${i + 1}: Original code is required.`);
+          return false;
+        }
+        if (!artifact.data.codeSnippet2 || !artifact.data.codeSnippet2.trim()) {
+          setError(`Artifact ${i + 1}: Clone code is required.`);
+          return false;
+        }
       }
 
-      if (type === 'CODE_CLONE') {
-        // Selection already validated above
+      if (type === 'BUG_REPORT') {
+        if (!artifact.data.bugReportJson || !artifact.data.bugReportJson.trim()) {
+          setError(`Artifact ${i + 1}: Bug Report JSON is required.`);
+          return false;
+        }
+        try {
+          JSON.parse(artifact.data.bugReportJson);
+        } catch (err) {
+          setError(`Artifact ${i + 1}: Invalid JSON. Please provide valid bug report JSON.`);
+          return false;
+        }
+      }
+
+      if (type === 'SOLID_VIOLATION') {
+        if (!artifact.data.solidJson || !artifact.data.solidJson.trim()) {
+          setError(`Artifact ${i + 1}: SOLID code JSON is required.`);
+          return false;
+        }
+        try {
+          JSON.parse(artifact.data.solidJson);
+        } catch (err) {
+          setError(`Artifact ${i + 1}: Invalid JSON. Please provide valid SOLID code JSON.`);
+          return false;
+        }
       }
 
       if (type === 'SOLID_VIOLATION') {
@@ -311,6 +400,34 @@ const CreateEvaluationTask = () => {
               failureImageId: artifact.data.failureImageId,
               diffImageId: artifact.data.diffImageId,
               testName: artifact.data.testName || ''
+            }
+          };
+        }
+
+        if (taskType.artifactType === 'BUG_REPORT') {
+          return {
+            artifactType: artifact.artifactType,
+            data: {
+              bugReportJson: artifact.data.bugReportJson
+            }
+          };
+        }
+
+        if (taskType.artifactType === 'SOLID_VIOLATION') {
+          return {
+            artifactType: artifact.artifactType,
+            data: {
+              solidJson: artifact.data.solidJson
+            }
+          };
+        }
+
+        if (taskType.artifactType === 'CODE_CLONE') {
+          return {
+            artifactType: artifact.artifactType,
+            data: {
+              codeSnippet1: artifact.data.codeSnippet1,
+              codeSnippet2: artifact.data.codeSnippet2
             }
           };
         }
@@ -477,33 +594,54 @@ const CreateEvaluationTask = () => {
         Artifacts ({taskType.artifactType.replace('_', ' ')})
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {taskType.artifactType === 'BUG_REPORT' && 'Select existing bug report files (JSON/TXT) that were already added to this study.'}
-        {taskType.artifactType === 'CODE_CLONE' && 'Select existing code-clone comparison files (JSON/TXT) from the study.'}
+        {taskType.artifactType === 'BUG_REPORT' && 'Provide the bug report JSON directly via text input or file upload.'}
+        {taskType.artifactType === 'CODE_CLONE' && 'Provide the original and clone code snippets via text input or file upload.'}
+        {taskType.artifactType === 'SOLID_VIOLATION' && 'Provide the SOLID code artifact JSON directly or upload a .json file.'}
         {taskType.artifactType === 'SOLID_VIOLATION' && 'Select SOLID violation JSON/TXT artifacts uploaded to the study.'}
         {taskType.artifactType === 'SNAPSHOT' && 'Select three previously uploaded images from this study: Reference, Failure, and Diff.'}
       </Typography>
 
-      <Paper sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
-        <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-          Compatible Study Artifacts ({compatibleArtifacts.length})
-        </Typography>
-        {compatibleArtifacts.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            No artifacts of type {taskType.artifactType.replace('_', ' ')} are available in this study. Add artifacts to the study first, then return here.
+      {taskType.artifactType !== 'CODE_CLONE' && taskType.artifactType !== 'BUG_REPORT' && (
+        <Paper sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
+          <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+            Compatible Study Artifacts ({compatibleArtifacts.length})
           </Typography>
-        ) : (
-          <List dense>
-            {compatibleArtifacts.map((artifact) => (
-              <ListItem key={artifact.id} divider>
-                <ListItemText
-                  primary={artifact.displayLabel || artifact.originalFilename}
-                  secondary={`${artifact.contentType || 'Unknown type'} • ${formatFileSize(artifact.sizeBytes)}`}
-                />
-              </ListItem>
-            ))}
-          </List>
-        )}
-      </Paper>
+          {compatibleArtifacts.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              No artifacts of type {taskType.artifactType.replace('_', ' ')} are available in this study. Add artifacts to the study first, then return here.
+            </Typography>
+          ) : (
+            <List dense>
+              {compatibleArtifacts.map((artifact) => (
+                <ListItem key={artifact.id} divider>
+                  <ListItemText
+                    primary={artifact.displayLabel || artifact.originalFilename}
+                    secondary={`${artifact.contentType || 'Unknown type'} • ${formatFileSize(artifact.sizeBytes)}`}
+                  />
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </Paper>
+      )}
+
+      {taskType.artifactType === 'CODE_CLONE' && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Provide both the Original and Clone code artifacts directly. You can paste code into the editors
+          or upload supported text/code files (.txt, .java, .js, .py, etc.).
+        </Alert>
+      )}
+
+      {taskType.artifactType === 'BUG_REPORT' && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Paste structured bug report JSON or upload a .json/.txt file. Participants will see this JSON exactly as provided.
+        </Alert>
+      )}
+      {taskType.artifactType === 'SOLID_VIOLATION' && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Paste the SOLID code artifact JSON or upload a .json file. Include the code snippet, context, and notes as needed.
+        </Alert>
+      )}
 
       {taskType.artifactType === 'SNAPSHOT' && compatibleArtifacts.length === 0 && (
         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -523,7 +661,7 @@ const CreateEvaluationTask = () => {
           </Box>
 
           {/* EXISTING STUDY ARTIFACT SELECTION */}
-          {taskType.artifactType !== 'SNAPSHOT' && (
+          {taskType.artifactType !== 'SNAPSHOT' && taskType.artifactType !== 'CODE_CLONE' && taskType.artifactType !== 'BUG_REPORT' && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <FormControl fullWidth required>
                 <InputLabel>Select Study Artifact</InputLabel>
@@ -553,6 +691,142 @@ const CreateEvaluationTask = () => {
                 </Alert>
               )}
             </Box>
+          )}
+
+          {taskType.artifactType === 'CODE_CLONE' && (
+            <Stack spacing={3}>
+              <Box>
+                <Typography variant="subtitle2" fontWeight={600}>
+                  Input A: Original Code Artifact
+                </Typography>
+                <TextField
+                  fullWidth
+                  multiline
+                  minRows={8}
+                  value={artifact.data.codeSnippet1 || ''}
+                  onChange={(e) => updateArtifact(index, 'codeSnippet1', e.target.value)}
+                  placeholder="Paste the original code or upload a file"
+                  helperText="Required"
+                  sx={{ mt: 1 }}
+                />
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 1 }} alignItems="center">
+                  <Button
+                    variant="outlined"
+                    component="label"
+                  >
+                    Upload File
+                    <input
+                      type="file"
+                      accept=".txt,.java,.js,.ts,.py,.rb,.cs,.cpp,.c,.json"
+                      hidden
+                      onChange={(e) => handleCodeFileUpload(index, 'codeSnippet1', e.target.files?.[0] || null)}
+                    />
+                  </Button>
+                  <Typography variant="body2" color="text.secondary">
+                    {artifact.data.codeSnippet1FileName
+                      ? `Loaded from: ${artifact.data.codeSnippet1FileName}`
+                      : 'Supports .txt, .java, .js, .py, and other text/code files.'}
+                  </Typography>
+                </Stack>
+              </Box>
+
+              <Divider flexItem />
+
+              <Box>
+                <Typography variant="subtitle2" fontWeight={600}>
+                  Input B: Clone Code Artifact
+                </Typography>
+                <TextField
+                  fullWidth
+                  multiline
+                  minRows={8}
+                  value={artifact.data.codeSnippet2 || ''}
+                  onChange={(e) => updateArtifact(index, 'codeSnippet2', e.target.value)}
+                  placeholder="Paste the clone code or upload a file"
+                  helperText="Required"
+                  sx={{ mt: 1 }}
+                />
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 1 }} alignItems="center">
+                  <Button
+                    variant="outlined"
+                    component="label"
+                  >
+                    Upload File
+                    <input
+                      type="file"
+                      accept=".txt,.java,.js,.ts,.py,.rb,.cs,.cpp,.c,.json"
+                      hidden
+                      onChange={(e) => handleCodeFileUpload(index, 'codeSnippet2', e.target.files?.[0] || null)}
+                    />
+                  </Button>
+                  <Typography variant="body2" color="text.secondary">
+                    {artifact.data.codeSnippet2FileName
+                      ? `Loaded from: ${artifact.data.codeSnippet2FileName}`
+                      : 'Supports .txt, .java, .js, .py, and other text/code files.'}
+                  </Typography>
+                </Stack>
+              </Box>
+            </Stack>
+          )}
+
+          {taskType.artifactType === 'BUG_REPORT' && (
+            <Stack spacing={2}>
+              <TextField
+                fullWidth
+                multiline
+                minRows={10}
+                label="Bug Report JSON (required)"
+                value={artifact.data.bugReportJson || ''}
+                onChange={(e) => updateArtifact(index, 'bugReportJson', e.target.value)}
+                placeholder='{ "title": "Bug title", "stepsToReproduce": ["Step 1", "Step 2"] }'
+              />
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="center">
+                <Button variant="outlined" component="label">
+                  Upload JSON / TXT
+                  <input
+                    type="file"
+                    accept=".json,.txt"
+                    hidden
+                    onChange={(e) => handleBugFileUpload(index, e.target.files?.[0] || null)}
+                  />
+                </Button>
+                <Typography variant="body2" color="text.secondary">
+                  {artifact.data.bugReportJsonFileName
+                    ? `Loaded from: ${artifact.data.bugReportJsonFileName}`
+                    : 'Accepts .json or .txt files with structured bug report data.'}
+                </Typography>
+              </Stack>
+            </Stack>
+          )}
+
+          {taskType.artifactType === 'SOLID_VIOLATION' && (
+            <Stack spacing={2}>
+              <TextField
+                fullWidth
+                multiline
+                minRows={10}
+                label="SOLID Code Artifact JSON (required)"
+                value={artifact.data.solidJson || ''}
+                onChange={(e) => updateArtifact(index, 'solidJson', e.target.value)}
+                placeholder='{ "codeSnippet": "class Example { ... }", "context": "...", "notes": "..." }'
+              />
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="center">
+                <Button variant="outlined" component="label">
+                  Upload JSON
+                  <input
+                    type="file"
+                    accept=".json"
+                    hidden
+                    onChange={(e) => handleSolidFileUpload(index, e.target.files?.[0] || null)}
+                  />
+                </Button>
+                <Typography variant="body2" color="text.secondary">
+                  {artifact.data.solidJsonFileName
+                    ? `Loaded from: ${artifact.data.solidJsonFileName}`
+                    : 'Upload a .json file that contains the SOLID code example metadata.'}
+                </Typography>
+              </Stack>
+            </Stack>
           )}
 
           {/* SNAPSHOT ARTIFACT */}
@@ -632,7 +906,11 @@ const CreateEvaluationTask = () => {
         onClick={addArtifact}
         variant="outlined"
         fullWidth
-        disabled={compatibleArtifacts.length === 0}
+        disabled={
+          taskType.artifactType !== 'CODE_CLONE' &&
+          taskType.artifactType !== 'BUG_REPORT' &&
+          compatibleArtifacts.length === 0
+        }
       >
         Add Artifact
       </Button>

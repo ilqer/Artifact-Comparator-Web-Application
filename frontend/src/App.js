@@ -64,6 +64,7 @@ import StudyHistory from './pages/shared/StudyHistory';
 import ErrorPage from './pages/shared/ErrorPage';
 import AccessDenied from './pages/shared/AccessDenied';
 import NotFound from './pages/shared/NotFound';
+import ArtifactAnalyticsPage from './pages/shared/ArtifactAnalyticsPage';
 
 import './styles/App.css';
 
@@ -294,6 +295,22 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <ArtifactDetails />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/artifact/:artifactId/analytics"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <ArtifactAnalyticsPage />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/study/:studyId/artifacts/:artifactId/analytics"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <ArtifactAnalyticsPage />
                 </PrivateRoute>
               }
             />

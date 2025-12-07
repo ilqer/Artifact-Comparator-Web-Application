@@ -25,4 +25,8 @@ public class EvaluationTaskDTO {
     private String createdByName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private String cloneOriginalCodeContent;
+    private String cloneCloneCodeContent;
+    private String bugReportJson;
+    private String solidJson;
 }

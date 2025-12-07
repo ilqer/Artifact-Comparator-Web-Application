@@ -124,6 +124,10 @@ public class TaskAssignmentService {
             .createdByName(task.getCreatedBy() != null ? task.getCreatedBy().getFullName() : null)
             .createdAt(task.getCreatedAt())
             .updatedAt(task.getUpdatedAt())
+            .cloneOriginalCodeContent(task.getCloneOriginalCodeContent())
+            .cloneCloneCodeContent(task.getCloneCloneCodeContent())
+            .bugReportJson(task.getBugReportJson())
+            .solidJson(task.getSolidJson())
             .build();
     }
 

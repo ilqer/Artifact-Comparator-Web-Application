@@ -34,6 +34,48 @@ public class SubmissionService {
     private final EvaluationTaskRepository evaluationTaskRepository;
     private final ArtifactMappingService artifactMappingService;
     private final ObjectMapper objectMapper;
+    private static final Set<String> ALLOWED_CLONE_RELATIONSHIPS = Set.of(
+        "EXACT_COPY",
+        "RENAMED_COPY",
+        "RESTRUCTURED_COPY",
+        "DIFFERENT_IMPLEMENTATION",
+        "NO_RELATION"
+    );
+    private static final Set<String> ALLOWED_BUG_SEVERITIES = Set.of(
+        "Critical",
+        "Major",
+        "Moderate",
+        "Minor",
+        "Trivial"
+    );
+    private static final Set<String> ALLOWED_BUG_REPRODUCIBLE = Set.of(
+        "YES",
+        "NO",
+        "UNCLEAR"
+    );
+    private static final Set<String> ALLOWED_BUG_CATEGORIES = Set.of(
+        "UI Bug",
+        "Functional Bug",
+        "Performance Issue",
+        "Security Issue",
+        "Compatibility Issue",
+        "Other"
+    );
+    private static final Set<String> ALLOWED_SOLID_PRINCIPLES = Set.of(
+        "Single Responsibility Principle (SRP)",
+        "Open/Closed Principle (OCP)",
+        "Liskov Substitution Principle (LSP)",
+        "Interface Segregation Principle (ISP)",
+        "Dependency Inversion Principle (DIP)",
+        "None / No Violation"
+    );
+    private static final Set<String> ALLOWED_SOLID_SEVERITY = Set.of(
+        "Critical",
+        "Major",
+        "Moderate",
+        "Minor",
+        "Very Minor"
+    );
 
     @Transactional
     public SubmissionDTO submitEvaluation(Long assignmentId, SubmissionRequestDTO request, Long participantId) {
@@ -60,6 +102,17 @@ public class SubmissionService {
         submission.setSnapshotDecision(request.getSnapshotDecision());
         submission.setSnapshotExplanation(request.getSnapshotExplanation());
         submission.setSnapshotConfidence(request.getSnapshotConfidence());
+        submission.setCloneRelationship(request.getCloneRelationship());
+        submission.setCloneSimilarity(request.getCloneSimilarity());
+        submission.setCloneNotes(request.getCloneNotes());
+        submission.setBugSeverity(request.getBugSeverity());
+        submission.setBugReproducible(request.getBugReproducible());
+        submission.setBugCategory(request.getBugCategory());
+        submission.setBugNotes(request.getBugNotes());
+        submission.setSolidViolatedPrinciple(request.getSolidViolatedPrinciple());
+        submission.setSolidViolationSeverity(request.getSolidViolationSeverity());
+        submission.setSolidExplanation(request.getSolidExplanation());
+        submission.setSolidSuggestedFix(request.getSolidSuggestedFix());
 
         // Snapshot all data
         submission.setSubmissionData(createSubmissionSnapshot(assignment, request));
@@ -144,6 +197,17 @@ public class SubmissionService {
             .snapshotDecision(submissionDTO != null ? submissionDTO.getSnapshotDecision() : null)
             .snapshotExplanation(submissionDTO != null ? submissionDTO.getSnapshotExplanation() : null)
             .snapshotConfidence(submissionDTO != null ? submissionDTO.getSnapshotConfidence() : null)
+            .cloneRelationship(submissionDTO != null ? submissionDTO.getCloneRelationship() : null)
+            .cloneSimilarity(submissionDTO != null ? submissionDTO.getCloneSimilarity() : null)
+            .cloneNotes(submissionDTO != null ? submissionDTO.getCloneNotes() : null)
+            .bugSeverity(submissionDTO != null ? submissionDTO.getBugSeverity() : null)
+            .bugReproducible(submissionDTO != null ? submissionDTO.getBugReproducible() : null)
+            .bugCategory(submissionDTO != null ? submissionDTO.getBugCategory() : null)
+            .bugNotes(submissionDTO != null ? submissionDTO.getBugNotes() : null)
+            .solidViolatedPrinciple(submissionDTO != null ? submissionDTO.getSolidViolatedPrinciple() : null)
+            .solidViolationSeverity(submissionDTO != null ? submissionDTO.getSolidViolationSeverity() : null)
+            .solidExplanation(submissionDTO != null ? submissionDTO.getSolidExplanation() : null)
+            .solidSuggestedFix(submissionDTO != null ? submissionDTO.getSolidSuggestedFix() : null)
             .build();
     }
 
@@ -167,6 +231,7 @@ public class SubmissionService {
             row.put("taskTitle", task.getTitle());
             row.put("studyId", task.getStudy() != null ? task.getStudy().getId() : null);
             row.put("studyTitle", task.getStudy() != null ? task.getStudy().getTitle() : null);
+            row.put("artifactType", task.getTaskType().getArtifactType().name());
             row.put("assignmentId", assignment.getId());
             row.put("participantId", assignment.getParticipant().getId());
             row.put("participantName", assignment.getParticipant().getFullName());
@@ -181,6 +246,17 @@ public class SubmissionService {
             row.put("snapshotDecision", submission != null ? submission.getSnapshotDecision() : null);
             row.put("snapshotExplanation", submission != null ? submission.getSnapshotExplanation() : null);
             row.put("snapshotConfidence", submission != null ? submission.getSnapshotConfidence() : null);
+            row.put("cloneRelationship", submission != null ? submission.getCloneRelationship() : null);
+            row.put("cloneSimilarity", submission != null ? submission.getCloneSimilarity() : null);
+            row.put("cloneNotes", submission != null ? submission.getCloneNotes() : null);
+            row.put("bugSeverity", submission != null ? submission.getBugSeverity() : null);
+            row.put("bugReproducible", submission != null ? submission.getBugReproducible() : null);
+            row.put("bugCategory", submission != null ? submission.getBugCategory() : null);
+            row.put("bugNotes", submission != null ? submission.getBugNotes() : null);
+            row.put("solidViolatedPrinciple", submission != null ? submission.getSolidViolatedPrinciple() : null);
+            row.put("solidViolationSeverity", submission != null ? submission.getSolidViolationSeverity() : null);
+            row.put("solidExplanation", submission != null ? submission.getSolidExplanation() : null);
+            row.put("solidSuggestedFix", submission != null ? submission.getSolidSuggestedFix() : null);
 
             List<Map<String, Object>> annotationSummaries = annotationRepository.findByAssignmentId(assignment.getId()).stream()
                 .map(annotation -> {
@@ -251,6 +327,57 @@ public class SubmissionService {
             }
         }
 
+        if (taskType.getArtifactType() == TaskType.ArtifactType.CODE_CLONE) {
+            String relationship = request.getCloneRelationship();
+            if (relationship == null || relationship.isBlank()) {
+                result.addError("Clone relationship is required");
+            } else if (!ALLOWED_CLONE_RELATIONSHIPS.contains(relationship)) {
+                result.addError("Invalid clone relationship value");
+            }
+
+            Double similarity = request.getCloneSimilarity();
+            if (similarity != null && (similarity < 0 || similarity > 100)) {
+                result.addError("Similarity score must be between 0 and 100");
+            }
+        }
+
+        if (taskType.getArtifactType() == TaskType.ArtifactType.BUG_REPORT) {
+            String severity = request.getBugSeverity();
+            if (severity == null || severity.isBlank()) {
+                result.addError("Bug severity is required");
+            } else if (!ALLOWED_BUG_SEVERITIES.contains(severity)) {
+                result.addError("Invalid bug severity value");
+            }
+
+            String reproducible = request.getBugReproducible();
+            if (reproducible == null || reproducible.isBlank()) {
+                result.addError("Reproducibility selection is required");
+            } else if (!ALLOWED_BUG_REPRODUCIBLE.contains(reproducible)) {
+                result.addError("Invalid reproducibility value");
+            }
+
+            if (request.getBugCategory() != null && !request.getBugCategory().isBlank()) {
+                if (!ALLOWED_BUG_CATEGORIES.contains(request.getBugCategory())) {
+                    result.addError("Invalid bug category value");
+                }
+            }
+        }
+
+        if (taskType.getArtifactType() == TaskType.ArtifactType.SOLID_VIOLATION) {
+            String principle = request.getSolidViolatedPrinciple();
+            if (principle == null || principle.isBlank()) {
+                result.addError("SOLID principle selection is required");
+            } else if (!ALLOWED_SOLID_PRINCIPLES.contains(principle)) {
+                result.addError("Invalid SOLID principle value");
+            }
+
+            if (request.getSolidViolationSeverity() != null && !request.getSolidViolationSeverity().isBlank()) {
+                if (!ALLOWED_SOLID_SEVERITY.contains(request.getSolidViolationSeverity())) {
+                    result.addError("Invalid SOLID violation severity");
+                }
+            }
+        }
+
         return result;
     }
 
@@ -300,6 +427,39 @@ public class SubmissionService {
         if (request.getSnapshotConfidence() != null) {
             snapshot.put("snapshotConfidence", request.getSnapshotConfidence());
         }
+        if (request.getCloneRelationship() != null) {
+            snapshot.put("cloneRelationship", request.getCloneRelationship());
+        }
+        if (request.getCloneSimilarity() != null) {
+            snapshot.put("cloneSimilarity", request.getCloneSimilarity());
+        }
+        if (request.getCloneNotes() != null) {
+            snapshot.put("cloneNotes", request.getCloneNotes());
+        }
+        if (request.getBugSeverity() != null) {
+            snapshot.put("bugSeverity", request.getBugSeverity());
+        }
+        if (request.getBugReproducible() != null) {
+            snapshot.put("bugReproducible", request.getBugReproducible());
+        }
+        if (request.getBugCategory() != null) {
+            snapshot.put("bugCategory", request.getBugCategory());
+        }
+        if (request.getBugNotes() != null) {
+            snapshot.put("bugNotes", request.getBugNotes());
+        }
+        if (request.getSolidViolatedPrinciple() != null) {
+            snapshot.put("solidViolatedPrinciple", request.getSolidViolatedPrinciple());
+        }
+        if (request.getSolidViolationSeverity() != null) {
+            snapshot.put("solidViolationSeverity", request.getSolidViolationSeverity());
+        }
+        if (request.getSolidExplanation() != null) {
+            snapshot.put("solidExplanation", request.getSolidExplanation());
+        }
+        if (request.getSolidSuggestedFix() != null) {
+            snapshot.put("solidSuggestedFix", request.getSolidSuggestedFix());
+        }
 
         return snapshot;
     }
@@ -316,6 +476,17 @@ public class SubmissionService {
             .snapshotDecision(submission.getSnapshotDecision())
             .snapshotExplanation(submission.getSnapshotExplanation())
             .snapshotConfidence(submission.getSnapshotConfidence())
+            .cloneRelationship(submission.getCloneRelationship())
+            .cloneSimilarity(submission.getCloneSimilarity())
+            .cloneNotes(submission.getCloneNotes())
+            .bugSeverity(submission.getBugSeverity())
+            .bugReproducible(submission.getBugReproducible())
+            .bugCategory(submission.getBugCategory())
+            .bugNotes(submission.getBugNotes())
+            .solidViolatedPrinciple(submission.getSolidViolatedPrinciple())
+            .solidViolationSeverity(submission.getSolidViolationSeverity())
+            .solidExplanation(submission.getSolidExplanation())
+            .solidSuggestedFix(submission.getSolidSuggestedFix())
             .build();
     }
 
@@ -331,6 +502,7 @@ public class SubmissionService {
             .taskTitle(task.getTitle())
             .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
             .studyTitle(task.getStudy() != null ? task.getStudy().getTitle() : null)
+            .artifactType(task.getTaskType().getArtifactType().name())
             .participantId(assignment.getParticipant().getId())
             .participantName(assignment.getParticipant().getFullName())
             .participantEmail(assignment.getParticipant().getEmail())
@@ -345,6 +517,17 @@ public class SubmissionService {
             .snapshotDecision(submission != null ? submission.getSnapshotDecision() : null)
             .snapshotExplanation(submission != null ? submission.getSnapshotExplanation() : null)
             .snapshotConfidence(submission != null ? submission.getSnapshotConfidence() : null)
+            .cloneRelationship(submission != null ? submission.getCloneRelationship() : null)
+            .cloneSimilarity(submission != null ? submission.getCloneSimilarity() : null)
+            .cloneNotes(submission != null ? submission.getCloneNotes() : null)
+            .bugSeverity(submission != null ? submission.getBugSeverity() : null)
+            .bugReproducible(submission != null ? submission.getBugReproducible() : null)
+            .bugCategory(submission != null ? submission.getBugCategory() : null)
+            .bugNotes(submission != null ? submission.getBugNotes() : null)
+            .solidViolatedPrinciple(submission != null ? submission.getSolidViolatedPrinciple() : null)
+            .solidViolationSeverity(submission != null ? submission.getSolidViolationSeverity() : null)
+            .solidExplanation(submission != null ? submission.getSolidExplanation() : null)
+            .solidSuggestedFix(submission != null ? submission.getSolidSuggestedFix() : null)
             .annotationCount((int) annotationRepository.countByAssignmentId(assignment.getId()))
             .build();
     }
@@ -396,6 +579,9 @@ public class SubmissionService {
             .createdByName(task.getCreatedBy() != null ? task.getCreatedBy().getFullName() : null)
             .createdAt(task.getCreatedAt())
             .updatedAt(task.getUpdatedAt())
+            .cloneOriginalCodeContent(task.getCloneOriginalCodeContent())
+            .cloneCloneCodeContent(task.getCloneCloneCodeContent())
+            .bugReportJson(task.getBugReportJson())
             .build();
     }
 
@@ -470,12 +656,15 @@ public class SubmissionService {
 
     private String convertRowsToCsv(List<Map<String, Object>> rows) throws Exception {
         String[] headers = {
-            "taskId", "taskTitle", "studyId", "studyTitle",
+            "taskId", "taskTitle", "studyId", "studyTitle", "artifactType",
             "assignmentId", "participantId", "participantName", "participantEmail",
             "participantUsername", "status", "submitted",
             "assignedAt", "startedAt", "submittedAt",
             "timeSpentSeconds", "snapshotDecision", "snapshotExplanation",
-            "snapshotConfidence", "annotationCount", "annotations"
+            "snapshotConfidence", "cloneRelationship", "cloneSimilarity", "cloneNotes",
+            "bugSeverity", "bugReproducible", "bugCategory", "bugNotes",
+            "solidViolatedPrinciple", "solidViolationSeverity", "solidExplanation", "solidSuggestedFix",
+            "annotationCount", "annotations"
         };
 
         StringBuilder builder = new StringBuilder();

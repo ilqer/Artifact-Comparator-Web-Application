@@ -51,6 +51,39 @@ public class EvaluationSubmission {
     @Column(name = "snapshot_confidence")
     private String snapshotConfidence;
 
+    @Column(name = "clone_relationship")
+    private String cloneRelationship;
+
+    @Column(name = "clone_similarity")
+    private Double cloneSimilarity;
+
+    @Column(name = "clone_notes", columnDefinition = "TEXT")
+    private String cloneNotes;
+
+    @Column(name = "bug_severity")
+    private String bugSeverity;
+
+    @Column(name = "bug_reproducible")
+    private String bugReproducible;
+
+    @Column(name = "bug_category")
+    private String bugCategory;
+
+    @Column(name = "bug_notes", columnDefinition = "TEXT")
+    private String bugNotes;
+
+    @Column(name = "solid_violated_principle")
+    private String solidViolatedPrinciple;
+
+    @Column(name = "solid_violation_severity")
+    private String solidViolationSeverity;
+
+    @Column(name = "solid_explanation", columnDefinition = "TEXT")
+    private String solidExplanation;
+
+    @Column(name = "solid_suggested_fix", columnDefinition = "TEXT")
+    private String solidSuggestedFix;
+
     @PrePersist
     protected void onCreate() {
         submittedAt = LocalDateTime.now();

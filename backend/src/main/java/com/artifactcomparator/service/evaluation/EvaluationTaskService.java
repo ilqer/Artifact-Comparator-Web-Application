@@ -77,6 +77,35 @@ public class EvaluationTaskService {
         task.setDueDate(dto.getDueDate());
         task.setCreatedBy(creator);
 
+        if (dto.getArtifacts() != null) {
+            if (taskType.getArtifactType() == TaskType.ArtifactType.CODE_CLONE) {
+                for (ArtifactCreateDTO artifactCreateDTO : dto.getArtifacts()) {
+                    JsonNode data = artifactCreateDTO.getData();
+                    if (data != null && data.hasNonNull("codeSnippet1") && data.hasNonNull("codeSnippet2")) {
+                        task.setCloneOriginalCodeContent(data.get("codeSnippet1").asText());
+                        task.setCloneCloneCodeContent(data.get("codeSnippet2").asText());
+                        break;
+                    }
+                }
+            } else if (taskType.getArtifactType() == TaskType.ArtifactType.BUG_REPORT) {
+                for (ArtifactCreateDTO artifactCreateDTO : dto.getArtifacts()) {
+                    JsonNode data = artifactCreateDTO.getData();
+                    if (data != null && data.hasNonNull("bugReportJson")) {
+                        task.setBugReportJson(data.get("bugReportJson").asText());
+                        break;
+                    }
+                }
+            } else if (taskType.getArtifactType() == TaskType.ArtifactType.SOLID_VIOLATION) {
+                for (ArtifactCreateDTO artifactCreateDTO : dto.getArtifacts()) {
+                    JsonNode data = artifactCreateDTO.getData();
+                    if (data != null && data.hasNonNull("solidJson")) {
+                        task.setSolidJson(data.get("solidJson").asText());
+                        break;
+                    }
+                }
+            }
+        }
+
         task = taskRepository.save(task);
         System.out.println("Created task with ID: " + task.getId() + ", DueDate: " + dto.getDueDate());
 
@@ -133,25 +162,35 @@ public class EvaluationTaskService {
 
         JsonNode data = resolvedData.data();
 
-        // Set child fields (specific to BugReportArtifact)
-        // Required fields with validation
-        if (!data.has("title") || data.get("title").asText().trim().isEmpty()) {
-            throw new IllegalArgumentException("Bug report title is required");
-        }
-        if (!data.has("description") || data.get("description").asText().trim().isEmpty()) {
-            throw new IllegalArgumentException("Bug report description is required");
+        JsonNode bugContentNode = data;
+        if (data.hasNonNull("bugReportJson")) {
+            String bugJson = data.get("bugReportJson").asText();
+            if (bugJson == null || bugJson.trim().isEmpty()) {
+                throw new IllegalArgumentException("Bug report JSON is required");
+            }
+            try {
+                bugContentNode = objectMapper.readTree(bugJson);
+            } catch (IOException e) {
+                throw new IllegalArgumentException("Invalid bug report JSON payload", e);
+            }
         }
 
-        artifact.setTitle(data.get("title").asText());
-        artifact.setDescription(data.get("description").asText());
-
-        // Optional fields
-        if (data.has("severity")) artifact.setSeverity(data.get("severity").asText());
-        if (data.has("priority")) artifact.setPriority(data.get("priority").asText());
-        if (data.has("reporter")) artifact.setReporter(data.get("reporter").asText());
-        if (data.has("stepsToReproduce")) {
-            artifact.setAdditionalData(data);
+        String title = extractFirstNonEmpty(bugContentNode, "title", "bugTitle", "summary", "name");
+        if (title == null || title.isBlank()) {
+            title = "Bug Report";
         }
+        String description = extractFirstNonEmpty(bugContentNode, "description", "details", "actualBehavior", "expectedBehavior");
+        if (description == null || description.isBlank()) {
+            description = bugContentNode.isNull() ? "Bug report details" : bugContentNode.toString();
+        }
+
+        artifact.setTitle(title);
+        artifact.setDescription(description);
+
+        if (bugContentNode.has("severity")) artifact.setSeverity(bugContentNode.get("severity").asText());
+        if (bugContentNode.has("priority")) artifact.setPriority(bugContentNode.get("priority").asText());
+        if (bugContentNode.has("reporter")) artifact.setReporter(bugContentNode.get("reporter").asText());
+        artifact.setAdditionalData(bugContentNode);
 
         attachSourceMetadata(artifact, resolvedData.sourceArtifactId());
         bugReportRepository.save(artifact);
@@ -201,35 +240,58 @@ public class EvaluationTaskService {
         artifact.setDisplayOrder(displayOrder);
 
         JsonNode data = resolvedData.data();
+        JsonNode solidContent = data;
 
-        // Set child fields (specific to SolidViolationArtifact)
-        // Required fields with validation
-        if (!data.has("codeSnippet") || data.get("codeSnippet").asText().trim().isEmpty()) {
+        if (data.hasNonNull("solidJson")) {
+            String solidJson = data.get("solidJson").asText();
+            if (solidJson == null || solidJson.trim().isEmpty()) {
+                throw new IllegalArgumentException("SOLID code JSON is required");
+            }
+            solidContent = parseJsonString(solidJson, "SOLID code artifact JSON");
+        }
+
+        if (solidContent == null || solidContent.isNull()) {
+            throw new IllegalArgumentException("SOLID code artifact data is required");
+        }
+
+        String codeSnippet = extractFirstNonEmpty(solidContent, "codeSnippet", "code", "codeExample", "snippet");
+        if ((codeSnippet == null || codeSnippet.isBlank()) && data.hasNonNull("codeSnippet")) {
+            codeSnippet = data.get("codeSnippet").asText();
+        }
+        if (codeSnippet == null || codeSnippet.trim().isEmpty()) {
             throw new IllegalArgumentException("Code snippet is required for SOLID violation");
         }
+        artifact.setCodeSnippet(codeSnippet);
 
-        artifact.setCodeSnippet(data.get("codeSnippet").asText());
-
-        // Optional fields
-        if (data.has("programmingLanguage")) {
-            artifact.setLanguage(data.get("programmingLanguage").asText());
-        } else if (data.has("language")) {
-            artifact.setLanguage(data.get("language").asText());
+        String language = extractFirstNonEmpty(solidContent, "language", "programmingLanguage", "lang");
+        if (language == null && data.hasNonNull("language")) {
+            language = data.get("language").asText();
         }
+        if (language == null && data.hasNonNull("programmingLanguage")) {
+            language = data.get("programmingLanguage").asText();
+        }
+        artifact.setLanguage(language);
 
-        if (data.has("violationType")) {
+        if (solidContent.has("violationType")) {
+            artifact.setCorrectViolationType(solidContent.get("violationType").asText());
+        } else if (data.has("violationType")) {
             artifact.setCorrectViolationType(data.get("violationType").asText());
         }
 
-        if (data.has("llmAnalysis")) {
+        if (solidContent.has("llmAnalysis")) {
+            artifact.setLlmAnalysis(solidContent.get("llmAnalysis").asText());
+        } else if (data.has("llmAnalysis")) {
             artifact.setLlmAnalysis(data.get("llmAnalysis").asText());
         }
 
-        if (data.has("llmSuggestedFix")) {
+        if (solidContent.has("llmSuggestedFix")) {
+            artifact.setLlmSuggestedFix(solidContent.get("llmSuggestedFix").asText());
+        } else if (data.has("llmSuggestedFix")) {
             artifact.setLlmSuggestedFix(data.get("llmSuggestedFix").asText());
         }
 
         attachSourceMetadata(artifact, resolvedData.sourceArtifactId());
+        artifact.setAdditionalData(solidContent);
         solidViolationRepository.save(artifact);
     }
 
@@ -326,6 +388,29 @@ public class EvaluationTaskService {
 
     private record ResolvedArtifactData(JsonNode data, UUID sourceArtifactId) { }
 
+    private String extractFirstNonEmpty(JsonNode node, String... keys) {
+        if (node == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            if (node.hasNonNull(key)) {
+                String value = node.get(key).asText();
+                if (value != null && !value.trim().isEmpty()) {
+                    return value;
+                }
+            }
+        }
+        return null;
+    }
+
+    private JsonNode parseJsonString(String json, String label) {
+        try {
+            return objectMapper.readTree(json);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid JSON format for " + label, e);
+        }
+    }
+
     private void createAssignment(EvaluationTask task, Long participantId, Long assignedById, LocalDateTime dueDate) {
         User participant = userRepository.findById(participantId)
             .orElseThrow(() -> new IllegalArgumentException("Participant not found"));
@@ -412,6 +497,10 @@ public class EvaluationTaskService {
             .createdByName(task.getCreatedBy().getFullName())
             .createdAt(task.getCreatedAt())
             .updatedAt(task.getUpdatedAt())
+            .cloneOriginalCodeContent(task.getCloneOriginalCodeContent())
+            .cloneCloneCodeContent(task.getCloneCloneCodeContent())
+            .bugReportJson(task.getBugReportJson())
+            .solidJson(task.getSolidJson())
             .build();
     }
 

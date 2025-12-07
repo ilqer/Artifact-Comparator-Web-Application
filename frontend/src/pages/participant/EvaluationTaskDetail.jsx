@@ -4,7 +4,7 @@ import {
   Box, Container, Typography, Paper, Button, IconButton, Alert, CircularProgress,
   Tabs, Tab, Divider, Chip, Stack, Dialog, DialogTitle, DialogContent, DialogActions,
   Grid, List, ListItem, ListItemIcon, ListItemText, TextField, FormControl,
-  FormLabel, RadioGroup, Radio, FormControlLabel, MenuItem, FormHelperText
+  FormLabel, RadioGroup, Radio, FormControlLabel, MenuItem, FormHelperText, Slider
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon, Save as SaveIcon, Send as SendIcon,
@@ -38,6 +38,21 @@ const EvaluationTaskDetail = () => {
   const [snapshotExplanation, setSnapshotExplanation] = useState('');
   const [snapshotConfidence, setSnapshotConfidence] = useState('');
   const [snapshotError, setSnapshotError] = useState('');
+  const [cloneRelationship, setCloneRelationship] = useState('');
+  const [cloneSimilarity, setCloneSimilarity] = useState(null);
+  const [cloneNotes, setCloneNotes] = useState('');
+  const [cloneError, setCloneError] = useState('');
+  const [bugSeverity, setBugSeverity] = useState('');
+  const [bugReproducible, setBugReproducible] = useState('');
+  const [bugCategory, setBugCategory] = useState('');
+  const [bugNotes, setBugNotes] = useState('');
+  const [bugSeverityError, setBugSeverityError] = useState('');
+  const [bugReproError, setBugReproError] = useState('');
+  const [solidPrinciple, setSolidPrinciple] = useState('');
+  const [solidSeverity, setSolidSeverity] = useState('');
+  const [solidExplanation, setSolidExplanation] = useState('');
+  const [solidSuggestedFix, setSolidSuggestedFix] = useState('');
+  const [solidPrincipleError, setSolidPrincipleError] = useState('');
 
   const formatDuration = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -56,6 +71,10 @@ const EvaluationTaskDetail = () => {
   const isSnapshotTask = taskData?.artifacts?.some(
     (artifact) => artifact.artifactType === 'SNAPSHOT'
   );
+  const isCloneTask = taskData?.taskType?.artifactType === 'CODE_CLONE';
+  const isBugTask = taskData?.taskType?.artifactType === 'BUG_REPORT';
+  const isSolidTask = taskData?.taskType?.artifactType === 'SOLID_VIOLATION';
+  const isBugTask = taskData?.taskType?.artifactType === 'BUG_REPORT';
 
   const snapshotImageCount = isSnapshotTask
     ? (() => {
@@ -99,6 +118,36 @@ const EvaluationTaskDetail = () => {
     }
   }, [isSnapshotTask]);
 
+  useEffect(() => {
+    if (!isCloneTask) {
+      setCloneRelationship('');
+      setCloneSimilarity(null);
+      setCloneNotes('');
+      setCloneError('');
+    }
+  }, [isCloneTask]);
+
+  useEffect(() => {
+    if (!isBugTask) {
+      setBugSeverity('');
+      setBugReproducible('');
+      setBugCategory('');
+      setBugNotes('');
+      setBugSeverityError('');
+      setBugReproError('');
+    }
+  }, [isBugTask]);
+
+  useEffect(() => {
+    if (!isSolidTask) {
+      setSolidPrinciple('');
+      setSolidSeverity('');
+      setSolidExplanation('');
+      setSolidSuggestedFix('');
+      setSolidPrincipleError('');
+    }
+  }, [isSolidTask]);
+
   const loadTaskData = async () => {
     try {
       setLoading(true);
@@ -136,12 +185,40 @@ const EvaluationTaskDetail = () => {
         // Draft might not exist yet, that's okay
         console.log('No draft found, starting fresh');
       }
+      await loadSubmissionData();
 
     } catch (err) {
       console.error('Error loading task data:', err);
       setError('Failed to load task data. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadSubmissionData = async () => {
+    try {
+      const submissionResponse = await evaluationService.getSubmission(assignmentId);
+      if (submissionResponse.data) {
+        const submission = submissionResponse.data;
+        if (submission.snapshotDecision) setSnapshotDecision(submission.snapshotDecision);
+        if (submission.snapshotExplanation) setSnapshotExplanation(submission.snapshotExplanation);
+        if (submission.snapshotConfidence) setSnapshotConfidence(submission.snapshotConfidence);
+        if (submission.cloneRelationship) setCloneRelationship(submission.cloneRelationship);
+        if (submission.cloneSimilarity !== null && submission.cloneSimilarity !== undefined) {
+          setCloneSimilarity(submission.cloneSimilarity);
+        }
+        if (submission.cloneNotes) setCloneNotes(submission.cloneNotes);
+        if (submission.bugSeverity) setBugSeverity(submission.bugSeverity);
+        if (submission.bugReproducible) setBugReproducible(submission.bugReproducible);
+        if (submission.bugCategory) setBugCategory(submission.bugCategory);
+        if (submission.bugNotes) setBugNotes(submission.bugNotes);
+        if (submission.solidViolatedPrinciple) setSolidPrinciple(submission.solidViolatedPrinciple);
+        if (submission.solidViolationSeverity) setSolidSeverity(submission.solidViolationSeverity);
+        if (submission.solidExplanation) setSolidExplanation(submission.solidExplanation);
+        if (submission.solidSuggestedFix) setSolidSuggestedFix(submission.solidSuggestedFix);
+      }
+    } catch (err) {
+      // No submission yet; ignore
     }
   };
 
@@ -215,12 +292,50 @@ const EvaluationTaskDetail = () => {
       }
 
       setSnapshotError('');
+      if (isCloneTask && !cloneRelationship) {
+        setCloneError('Select a relationship between the two code fragments.');
+        setSubmitting(false);
+        return;
+      }
+      setCloneError('');
+
+      if (isBugTask && !bugSeverity) {
+        setBugSeverityError('Select a severity option.');
+        setSubmitting(false);
+        return;
+      }
+      setBugSeverityError('');
+
+      if (isBugTask && !bugReproducible) {
+        setBugReproError('Select whether the bug is reproducible.');
+        setSubmitting(false);
+        return;
+      }
+      setBugReproError('');
+
+      if (isSolidTask && !solidPrinciple) {
+        setSolidPrincipleError('Select a SOLID principle.');
+        setSubmitting(false);
+        return;
+      }
+      setSolidPrincipleError('');
 
       const submissionData = {
         timeSpentSeconds: timeSpent,
         snapshotDecision: isSnapshotTask ? snapshotDecision : null,
         snapshotExplanation: isSnapshotTask ? snapshotExplanation : null,
-        snapshotConfidence: isSnapshotTask ? snapshotConfidence : null
+        snapshotConfidence: isSnapshotTask ? snapshotConfidence : null,
+        cloneRelationship: isCloneTask ? cloneRelationship : null,
+        cloneSimilarity: isCloneTask && typeof cloneSimilarity === 'number' ? cloneSimilarity : null,
+        cloneNotes: isCloneTask ? cloneNotes : null,
+        bugSeverity: isBugTask ? bugSeverity : null,
+        bugReproducible: isBugTask ? bugReproducible : null,
+        bugCategory: isBugTask ? bugCategory : null,
+        bugNotes: isBugTask ? bugNotes : null,
+        solidViolatedPrinciple: isSolidTask ? solidPrinciple : null,
+        solidViolationSeverity: isSolidTask ? solidSeverity : null,
+        solidExplanation: isSolidTask ? solidExplanation : null,
+        solidSuggestedFix: isSolidTask ? solidSuggestedFix : null
       };
 
       await evaluationService.submitEvaluation(assignmentId, submissionData);
@@ -245,9 +360,27 @@ const EvaluationTaskDetail = () => {
   const layoutMode = taskData?.assignment?.layoutMode || taskData?.layoutMode || 'SINGLE_PANEL';
   const comparisonMode = taskData?.assignment?.comparisonMode || taskData?.comparisonMode || 'TEXTUAL';
   const actualArtifactsCount = taskData?.artifacts?.length || 0;
-  const totalCriteriaCount = isSnapshotTask ? 3 : (taskData?.criteriaItems?.length || 0);
-  const requiredCriteriaCount = isSnapshotTask ? 1 : (taskData?.criteriaItems?.filter(c => c.isRequired).length || 0);
-  const optionalCriteriaCount = isSnapshotTask ? 2 : Math.max(totalCriteriaCount - requiredCriteriaCount, 0);
+  const totalCriteriaCount = isSnapshotTask
+    ? 3
+    : isCloneTask
+      ? 3
+      : isBugTask
+        ? 4
+        : (taskData?.criteriaItems?.length || 0);
+  const requiredCriteriaCount = isSnapshotTask
+    ? 1
+    : isCloneTask
+      ? 1
+      : isBugTask
+        ? 2
+        : (taskData?.criteriaItems?.filter(c => c.isRequired).length || 0);
+  const optionalCriteriaCount = isSnapshotTask
+    ? 2
+    : isCloneTask
+      ? 2
+      : isBugTask
+        ? 2
+        : Math.max(totalCriteriaCount - requiredCriteriaCount, 0);
   const descriptionText = taskData?.taskDescription || taskData?.task?.description || '';
   const defaultInstructions = taskData?.task?.instructions || 'Review the artifacts, capture the key differences, and then complete the scoring criteria before submitting.';
   const snapshotGuideContent = [
@@ -256,20 +389,97 @@ const EvaluationTaskDetail = () => {
     'Your goal is to decide whether the Failure image shows a real UI regression (bug) or an expected UI change.',
     'Use zoom/fullscreen to examine details, and use annotations if needed. After reviewing the images, fill in the required evaluation criteria.'
   ];
-const instructionsText = isSnapshotTask ? snapshotGuideContent : [defaultInstructions];
-const artifactSummaryText = isSnapshotTask
-  ? `Snapshot Set (${snapshotImageCount || 3} images)`
-  : `Artifacts: ${actualArtifactsCount}`;
-const criteriaSummaryText = isSnapshotTask
-  ? 'Criteria: 1 required, 2 optional'
-  : `Criteria: ${requiredCriteriaCount} required${optionalCriteriaCount > 0 ? `, ${optionalCriteriaCount} optional` : ''}`;
-const confidenceOptions = ['Very Low', 'Low', 'Medium', 'High', 'Very High'];
-const criteriaTabLabel = isSnapshotTask
-  ? 'Evaluation Criteria (1 required, 2 optional)'
-  : `Evaluation Criteria (${Object.keys(scores).length}/${requiredCriteriaCount || 0})`;
-const dialogCriteriaSummary = isSnapshotTask
-  ? `${snapshotDecision ? 1 : 0} / 1 required answered`
-  : `${Object.keys(scores).length} / ${(taskData?.criteriaItems?.length || 0)}`;
+  const cloneGuideContent = [
+    'Clone Type Evaluation Task',
+    'Use the two code panels to compare syntax, structure, and behavior.',
+    'Determine the relationship between the pair, then optionally score similarity and leave notes.'
+  ];
+  const bugGuideContent = [
+    'Bug Report Evaluation Task',
+    'Review the provided bug report JSON, focusing on severity, steps, environment, and reproducibility clues.',
+    'Assess the severity and determine if the bug is reproducible, then add optional category and notes.'
+  ];
+  const solidGuideContent = [
+    'SOLID Code Evaluation Task',
+    'Review the code snippet and accompanying metadata describing its context.',
+    'Identify which SOLID principle is violated, rate the severity, and optionally explain your reasoning and fix.'
+  ];
+const cloneRelationshipOptions = [
+  { value: 'EXACT_COPY', label: 'Exact Copy' },
+  { value: 'RENAMED_COPY', label: 'Renamed Copy' },
+  { value: 'RESTRUCTURED_COPY', label: 'Restructured Copy' },
+  { value: 'DIFFERENT_IMPLEMENTATION', label: 'Different Implementation' },
+  { value: 'NO_RELATION', label: 'No Relation' }
+];
+const bugSeverityOptions = ['Critical', 'Major', 'Moderate', 'Minor', 'Trivial'];
+const bugReproducibleOptions = [
+  { value: 'YES', label: 'Yes' },
+  { value: 'NO', label: 'No' },
+  { value: 'UNCLEAR', label: 'Unclear' }
+];
+const bugCategoryOptions = [
+  'UI Bug',
+  'Functional Bug',
+  'Performance Issue',
+  'Security Issue',
+  'Compatibility Issue',
+  'Other'
+];
+const solidPrincipleOptions = [
+  'Single Responsibility Principle (SRP)',
+  'Open/Closed Principle (OCP)',
+  'Liskov Substitution Principle (LSP)',
+  'Interface Segregation Principle (ISP)',
+  'Dependency Inversion Principle (DIP)',
+  'None / No Violation'
+];
+const solidSeverityOptions = ['Critical', 'Major', 'Moderate', 'Minor', 'Very Minor'];
+  const instructionsText = isSnapshotTask
+    ? snapshotGuideContent
+    : isCloneTask
+      ? cloneGuideContent
+      : isBugTask
+        ? bugGuideContent
+        : isSolidTask
+          ? solidGuideContent
+          : [defaultInstructions];
+  const artifactSummaryText = isSnapshotTask
+    ? `Snapshot Set (${snapshotImageCount || 3} images)`
+    : isCloneTask
+      ? 'Clone Pair (Original vs Clone)'
+      : isBugTask
+        ? 'Bug Report JSON'
+        : isSolidTask
+          ? 'SOLID Code Artifact'
+          : `Artifacts: ${actualArtifactsCount}`;
+  const criteriaSummaryText = isSnapshotTask || isCloneTask
+    ? 'Criteria: 1 required, 2 optional'
+    : isBugTask
+      ? 'Criteria: 2 required, 2 optional'
+      : isSolidTask
+        ? 'Criteria: 1 required, 3 optional'
+        : `Criteria: ${requiredCriteriaCount} required${optionalCriteriaCount > 0 ? `, ${optionalCriteriaCount} optional` : ''}`;
+  const confidenceOptions = ['Very Low', 'Low', 'Medium', 'High', 'Very High'];
+  const criteriaTabLabel = isSnapshotTask
+    ? 'Evaluation Criteria (1 required, 2 optional)'
+    : isCloneTask
+      ? 'Clone Evaluation (1 required, 2 optional)'
+      : isBugTask
+        ? 'Bug Report Evaluation (2 required, 2 optional)'
+        : isSolidTask
+          ? 'SOLID Evaluation (1 required, 3 optional)'
+          : `Evaluation Criteria (${Object.keys(scores).length}/${requiredCriteriaCount || 0})`;
+  const bugRequiredAnswered = (bugSeverity ? 1 : 0) + (bugReproducible ? 1 : 0);
+  const solidRequiredAnswered = solidPrinciple ? 1 : 0;
+  const dialogCriteriaSummary = isSnapshotTask
+    ? `${snapshotDecision ? 1 : 0} / 1 required answered`
+    : isCloneTask
+      ? `${cloneRelationship ? 1 : 0} / 1 required answered`
+      : isBugTask
+        ? `${bugRequiredAnswered} / 2 required answered`
+        : isSolidTask
+          ? `${solidRequiredAnswered} / 1 required answered`
+          : `${Object.keys(scores).length} / ${(taskData?.criteriaItems?.length || 0)}`;
 
 const renderSnapshotCriteria = () => (
   <Stack spacing={3}>
@@ -327,6 +537,218 @@ const renderSnapshotCriteria = () => (
           </MenuItem>
         ))}
       </TextField>
+    </Paper>
+  </Stack>
+);
+
+const renderBugCriteria = () => (
+  <Stack spacing={3}>
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <FormControl component="fieldset" error={Boolean(bugSeverityError)} disabled={isSubmitted}>
+        <FormLabel required>How severe is this bug?</FormLabel>
+        <RadioGroup
+          value={bugSeverity}
+          onChange={(e) => setBugSeverity(e.target.value)}
+        >
+          {bugSeverityOptions.map((option) => (
+            <FormControlLabel
+              key={option}
+              value={option}
+              control={<Radio disabled={isSubmitted} />}
+              label={option}
+            />
+          ))}
+        </RadioGroup>
+        <FormHelperText>{bugSeverityError || 'Select one option'}</FormHelperText>
+      </FormControl>
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <FormControl component="fieldset" error={Boolean(bugReproError)} disabled={isSubmitted}>
+        <FormLabel required>Is this bug reproducible based on the report?</FormLabel>
+        <RadioGroup
+          value={bugReproducible}
+          onChange={(e) => setBugReproducible(e.target.value)}
+        >
+          {bugReproducibleOptions.map((option) => (
+            <FormControlLabel
+              key={option.value}
+              value={option.value}
+              control={<Radio disabled={isSubmitted} />}
+              label={option.label}
+            />
+          ))}
+        </RadioGroup>
+        <FormHelperText>{bugReproError || 'Select one option'}</FormHelperText>
+      </FormControl>
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <TextField
+        fullWidth
+        select
+        label="Bug Category (optional)"
+        value={bugCategory}
+        onChange={(e) => setBugCategory(e.target.value)}
+        disabled={isSubmitted}
+      >
+        <MenuItem value="">
+          <em>Not specified</em>
+        </MenuItem>
+        {bugCategoryOptions.map((option) => (
+          <MenuItem key={option} value={option}>
+            {option}
+          </MenuItem>
+        ))}
+      </TextField>
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <TextField
+        fullWidth
+        multiline
+        minRows={4}
+        label="Notes / additional analysis (optional)"
+        value={bugNotes}
+        onChange={(e) => setBugNotes(e.target.value)}
+        disabled={isSubmitted}
+      />
+    </Paper>
+  </Stack>
+);
+const renderCloneCriteria = () => (
+  <Stack spacing={3}>
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <FormControl component="fieldset" error={Boolean(cloneError)} disabled={isSubmitted}>
+        <FormLabel required>What kind of relationship do these two code fragments have?</FormLabel>
+        <RadioGroup
+          value={cloneRelationship}
+          onChange={(e) => setCloneRelationship(e.target.value)}
+        >
+          {cloneRelationshipOptions.map((option) => (
+            <FormControlLabel
+              key={option.value}
+              value={option.value}
+              control={<Radio disabled={isSubmitted} />}
+              label={option.label}
+            />
+          ))}
+        </RadioGroup>
+        <FormHelperText>
+          {cloneError || 'Select one option before submitting'}
+        </FormHelperText>
+      </FormControl>
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <Stack spacing={2}>
+        <Typography variant="subtitle2" fontWeight={600}>
+          How similar are the two code fragments? (optional)
+        </Typography>
+        <Slider
+          value={typeof cloneSimilarity === 'number' ? cloneSimilarity : 0}
+          min={0}
+          max={100}
+          step={1}
+          valueLabelDisplay="auto"
+          color="primary"
+          onChange={(_, value) => {
+            const nextValue = Array.isArray(value) ? value[0] : value;
+            setCloneSimilarity(nextValue);
+          }}
+          disabled={isSubmitted}
+        />
+        <Stack direction="row" justifyContent="space-between" alignItems="center">
+          <Typography variant="body2" color="text.secondary">
+            {cloneSimilarity === null ? 'Not provided' : `${cloneSimilarity}% similarity`}
+          </Typography>
+          {cloneSimilarity !== null && (
+            <Button size="small" onClick={() => setCloneSimilarity(null)} disabled={isSubmitted}>
+              Clear
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <TextField
+        fullWidth
+        label="Additional notes (optional)"
+        multiline
+        minRows={4}
+        value={cloneNotes}
+        onChange={(e) => setCloneNotes(e.target.value)}
+        disabled={isSubmitted}
+      />
+    </Paper>
+  </Stack>
+);
+
+const renderSolidCriteria = () => (
+  <Stack spacing={3}>
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <FormControl component="fieldset" error={Boolean(solidPrincipleError)} disabled={isSubmitted}>
+        <FormLabel required>Which SOLID principle does this code violate?</FormLabel>
+        <RadioGroup
+          value={solidPrinciple}
+          onChange={(e) => setSolidPrinciple(e.target.value)}
+        >
+          {solidPrincipleOptions.map((option) => (
+            <FormControlLabel
+              key={option}
+              value={option}
+              control={<Radio disabled={isSubmitted} />}
+              label={option}
+            />
+          ))}
+        </RadioGroup>
+        <FormHelperText>{solidPrincipleError || 'Select one option'}</FormHelperText>
+      </FormControl>
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <TextField
+        fullWidth
+        select
+        label="How severe is the violation? (optional)"
+        value={solidSeverity}
+        onChange={(e) => setSolidSeverity(e.target.value)}
+        disabled={isSubmitted}
+      >
+        <MenuItem value="">
+          <em>Not specified</em>
+        </MenuItem>
+        {solidSeverityOptions.map((option) => (
+          <MenuItem key={option} value={option}>
+            {option}
+          </MenuItem>
+        ))}
+      </TextField>
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <TextField
+        fullWidth
+        multiline
+        minRows={4}
+        label="Explain your reasoning (optional)"
+        value={solidExplanation}
+        onChange={(e) => setSolidExplanation(e.target.value)}
+        disabled={isSubmitted}
+      />
+    </Paper>
+
+    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3 }}>
+      <TextField
+        fullWidth
+        multiline
+        minRows={3}
+        label="How would you fix this issue? (optional)"
+        value={solidSuggestedFix}
+        onChange={(e) => setSolidSuggestedFix(e.target.value)}
+        disabled={isSubmitted}
+      />
     </Paper>
   </Stack>
 );
@@ -546,8 +968,14 @@ const renderSnapshotCriteria = () => (
               )}
             </Stack>
           </Paper>
-        </Grid>
       </Grid>
+    </Grid>
+
+      {isSubmitted && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          This evaluation has been submitted and is locked. You may review your answers but cannot edit them.
+        </Alert>
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
@@ -581,16 +1009,22 @@ const renderSnapshotCriteria = () => (
 
           {/* Evaluation Criteria Tab */}
           {activeTab === 1 && (
-            isSnapshotTask ? (
-              renderSnapshotCriteria()
-            ) : (
-              <ScoringPanel
-                criteriaItems={taskData.criteriaItems || []}
-                scores={scores}
-                onScoreChange={handleScoreChange}
-                readOnly={isSubmitted}
-              />
-            )
+            isSnapshotTask
+              ? renderSnapshotCriteria()
+              : isCloneTask
+                ? renderCloneCriteria()
+                : isBugTask
+                  ? renderBugCriteria()
+                  : isSolidTask
+                    ? renderSolidCriteria()
+                    : (
+                      <ScoringPanel
+                        criteriaItems={taskData.criteriaItems || []}
+                        scores={scores}
+                        onScoreChange={handleScoreChange}
+                        readOnly={isSubmitted}
+                      />
+                    )
           )}
 
           {/* Annotations Tab */}

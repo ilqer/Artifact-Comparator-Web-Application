@@ -54,6 +54,18 @@ public class EvaluationTask {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "clone_original_code_content", columnDefinition = "TEXT")
+    private String cloneOriginalCodeContent;
+
+    @Column(name = "clone_clone_code_content", columnDefinition = "TEXT")
+    private String cloneCloneCodeContent;
+
+    @Column(name = "bug_report_json", columnDefinition = "TEXT")
+    private String bugReportJson;
+
+    @Column(name = "solid_json", columnDefinition = "TEXT")
+    private String solidJson;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
