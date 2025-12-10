@@ -964,18 +964,35 @@ const CreateEvaluationTask = () => {
 
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <IconButton onClick={() => navigate(`/researcher/study/${studyId}`)}>
-          <ArrowBack />
-        </IconButton>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>Create Evaluation Task</Typography>
-          {study && (
-            <Typography variant="body2" color="text.secondary">
-              Study: {study.title}
-            </Typography>
-          )}
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', md: 'row' },
+          alignItems: { xs: 'flex-start', md: 'center' },
+          justifyContent: 'space-between',
+          gap: 2,
+          mb: 3
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <IconButton onClick={() => navigate(`/researcher/study/${studyId}`)}>
+            <ArrowBack />
+          </IconButton>
+          <Box>
+            <Typography variant="h4" fontWeight={700}>Create Evaluation Task</Typography>
+            {study && (
+              <Typography variant="body2" color="text.secondary">
+                Study: {study.title}
+              </Typography>
+            )}
+          </Box>
         </Box>
+        <Button
+          variant="outlined"
+          onClick={() => studyId && navigate(`/studies/${studyId}/tasks/create-custom`)}
+        >
+          Switch to Custom Builder
+        </Button>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}

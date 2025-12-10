@@ -10,9 +10,11 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
+  FormControl,
   FormControlLabel,
   Grid,
   IconButton,
+  InputLabel,
   MenuItem,
   Paper,
   Select,
@@ -61,6 +63,7 @@ const CreateCustomEvaluationTask = () => {
   const [error, setError] = useState('');
   const [templates, setTemplates] = useState([]);
   const [templateDialog, setTemplateDialog] = useState(false);
+  const [participants, setParticipants] = useState([]);
 
   const [task, setTask] = useState({
     title: '',
@@ -72,20 +75,29 @@ const CreateCustomEvaluationTask = () => {
     allowAnnotation: true,
     allowTagging: false,
     layoutMode: 'SINGLE',
-    blindedMode: false
+    blindedMode: false,
+    participantIds: [],
+    dueDate: ''
   });
 
   useEffect(() => {
     const init = async () => {
       try {
-        const [studyResp, artifactsResp, templatesResp] = await Promise.all([
+        const [studyResp, artifactsResp, templatesResp, availableResp] = await Promise.all([
           studyService.getStudyById(studyId),
           studyService.getStudyArtifacts(studyId),
-          researcherEvaluationService.getEvaluationTemplates()
+          researcherEvaluationService.getEvaluationTemplates(),
+          studyService.getAvailableParticipants(studyId)
         ]);
         setStudy(studyResp.data);
         setArtifacts(artifactsResp.data || []);
         setTemplates(templatesResp.data || []);
+        const participantUsers = (availableResp.data || []).map((participant) => ({
+          id: participant.participantId || participant.id,
+          fullName: participant.participantName || participant.fullName,
+          email: participant.participantEmail || participant.email
+        }));
+        setParticipants(participantUsers);
       } catch (err) {
         console.error(err);
         setError('Unable to load study resources.');
@@ -102,6 +114,14 @@ const CreateCustomEvaluationTask = () => {
       display: artifact.displayLabel || artifact.originalFilename || artifact.id
     }));
   }, [artifacts]);
+
+  const participantOptions = useMemo(() => {
+    return participants.map((participant) => ({
+      id: participant.id,
+      label: participant.fullName || participant.username || participant.email,
+      email: participant.email
+    }));
+  }, [participants]);
 
   const updateTask = (updates) => {
     setTask((prev) => ({ ...prev, ...updates }));
@@ -226,6 +246,12 @@ const CreateCustomEvaluationTask = () => {
         return false;
       }
     }
+    if (activeStep === 2) {
+      if (!task.participantIds || task.participantIds.length === 0) {
+        setError('Select at least one participant to assign this task.');
+        return false;
+      }
+    }
     return true;
   };
 
@@ -242,7 +268,11 @@ const CreateCustomEvaluationTask = () => {
   const submitTask = async () => {
     try {
       setSaving(true);
-      await researcherEvaluationService.createCustomTask(studyId, task);
+      const payload = {
+        ...task,
+        dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null
+      };
+      await researcherEvaluationService.createCustomTask(studyId, payload);
       navigate(`/researcher/evaluation-tasks`);
     } catch (err) {
       console.error('Failed to create task', err);
@@ -564,6 +594,46 @@ const CreateCustomEvaluationTask = () => {
                 </MenuItem>
               ))}
             </TextField>
+
+            <Box>
+              <Typography variant="subtitle1" fontWeight={600}>
+                Assign Participants
+              </Typography>
+              {participantOptions.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  No participants are available. Invite participants to your study first.
+                </Typography>
+              ) : (
+                <FormControl fullWidth sx={{ mt: 1 }}>
+                  <InputLabel>Participants</InputLabel>
+                  <Select
+                    multiple
+                    label="Participants"
+                    value={task.participantIds}
+                    onChange={(e) => updateTask({ participantIds: e.target.value })}
+                    renderValue={(selected) =>
+                      selected
+                        .map((value) => participantOptions.find((p) => p.id === value)?.label || value)
+                        .join(', ')
+                    }
+                  >
+                    {participantOptions.map((participant) => (
+                      <MenuItem key={participant.id} value={participant.id}>
+                        {participant.label} ({participant.email})
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
+            </Box>
+
+            <TextField
+              label="Due Date"
+              type="datetime-local"
+              value={task.dueDate}
+              onChange={(e) => updateTask({ dueDate: e.target.value })}
+              InputLabelProps={{ shrink: true }}
+            />
           </Stack>
         </Paper>
       )}
@@ -618,6 +688,24 @@ const CreateCustomEvaluationTask = () => {
                 <Chip label={`Layout: ${task.layoutMode}`} />
                 {task.blindedMode && <Chip label="Blinded" />}
               </Stack>
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2" fontWeight={600}>
+                Participants
+              </Typography>
+              {task.participantIds.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  No participants selected.
+                </Typography>
+              ) : (
+                <Chip label={`${task.participantIds.length} participant(s)`} />
+              )}
+              {task.dueDate && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  Due: {new Date(task.dueDate).toLocaleString()}
+                </Typography>
+              )}
             </Box>
           </Stack>
         </Paper>

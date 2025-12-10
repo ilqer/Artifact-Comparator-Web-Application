@@ -4,6 +4,7 @@ import com.artifactcomparator.model.evaluation.ArtifactReference;
 import com.artifactcomparator.model.evaluation.EvaluationCriterionDefinition;
 import lombok.Data;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -20,4 +21,5 @@ public class CustomEvaluationTaskRequest {
     private Boolean blindedMode;
     private List<Long> participantIds;
     private String templateId;
+    private LocalDateTime dueDate;
 }

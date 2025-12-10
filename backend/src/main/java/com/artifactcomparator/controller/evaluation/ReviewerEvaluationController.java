@@ -12,6 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/reviewer")
@@ -33,6 +34,19 @@ public class ReviewerEvaluationController {
         return ResponseEntity.ok(detail);
     }
 
+    @GetMapping("/evaluations/assignments/{assignmentId}")
+    public ResponseEntity<SubmissionReviewDetailDTO> getEvaluationDetailByAssignment(
+        @PathVariable Long assignmentId,
+        Authentication authentication
+    ) {
+        Long reviewerId = getCurrentUserId(authentication);
+        SubmissionReviewDetailDTO detail = reviewerEvaluationService.getReviewerViewByAssignment(
+            assignmentId,
+            reviewerId
+        );
+        return ResponseEntity.ok(detail);
+    }
+
     @PostMapping("/studies/{studyId}/evaluations/{assignmentId}/decision")
     public ResponseEntity<ReviewerEvaluationDecisionResponse> saveReviewerDecision(
         @PathVariable Long studyId,
@@ -43,6 +57,21 @@ public class ReviewerEvaluationController {
         Long reviewerId = getCurrentUserId(authentication);
         ReviewerEvaluationDecisionResponse response = reviewerEvaluationService.saveReviewerDecision(
             studyId,
+            assignmentId,
+            request,
+            reviewerId
+        );
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/evaluations/assignments/{assignmentId}/decision")
+    public ResponseEntity<ReviewerEvaluationDecisionResponse> saveReviewerDecisionByAssignment(
+        @PathVariable Long assignmentId,
+        @Valid @RequestBody ReviewerEvaluationDecisionRequest request,
+        Authentication authentication
+    ) {
+        Long reviewerId = getCurrentUserId(authentication);
+        ReviewerEvaluationDecisionResponse response = reviewerEvaluationService.saveReviewerDecisionByAssignment(
             assignmentId,
             request,
             reviewerId
@@ -100,6 +129,13 @@ public class ReviewerEvaluationController {
         Long reviewerId = getCurrentUserId(authentication);
         ReviewerComparisonDTO comparison = reviewerEvaluationService.getComparison(studyId, taskId, reviewerId);
         return ResponseEntity.ok(comparison);
+    }
+
+    @GetMapping("/evaluations/history")
+    public ResponseEntity<List<ReviewerReviewHistoryDTO>> getReviewHistory(Authentication authentication) {
+        Long reviewerId = getCurrentUserId(authentication);
+        List<ReviewerReviewHistoryDTO> history = reviewerEvaluationService.getReviewHistory(reviewerId);
+        return ResponseEntity.ok(history);
     }
 
     private Long getCurrentUserId(Authentication authentication) {

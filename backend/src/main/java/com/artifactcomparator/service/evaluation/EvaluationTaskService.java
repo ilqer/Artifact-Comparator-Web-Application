@@ -513,6 +513,29 @@ public class EvaluationTaskService {
         taskRepository.deleteById(id);
     }
 
+    @Transactional
+    public void addParticipants(Long taskId, List<Long> participantIds, LocalDateTime dueDate, Long researcherId) {
+        if (participantIds == null || participantIds.isEmpty()) {
+            throw new IllegalArgumentException("participantIds cannot be empty");
+        }
+
+        EvaluationTask task = taskRepository.findById(taskId)
+            .orElseThrow(() -> new IllegalArgumentException("Evaluation task not found"));
+
+        if (task.getCreatedBy() == null || !task.getCreatedBy().getId().equals(researcherId)) {
+            throw new IllegalStateException("You are not authorized to modify this evaluation task");
+        }
+
+        LocalDateTime effectiveDueDate = dueDate != null ? dueDate : task.getDueDate();
+
+        for (Long participantId : participantIds) {
+            if (assignmentRepository.existsByEvaluationTaskIdAndParticipantId(taskId, participantId)) {
+                continue;
+            }
+            createAssignment(task, participantId, researcherId, effectiveDueDate);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<ParticipantAssignmentDTO> getTaskAssignments(Long taskId) {
         return assignmentRepository.findByEvaluationTaskId(taskId).stream()

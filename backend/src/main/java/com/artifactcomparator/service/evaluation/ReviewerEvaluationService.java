@@ -5,6 +5,7 @@ import com.artifactcomparator.dto.reviewer.*;
 import com.artifactcomparator.model.ReviewerAssignment;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.model.evaluation.EvaluationSubmission;
+import com.artifactcomparator.model.evaluation.EvaluationTask;
 import com.artifactcomparator.model.evaluation.ParticipantTaskAssignment;
 import com.artifactcomparator.repository.ReviewerAssignmentRepository;
 import com.artifactcomparator.repository.UserRepository;
@@ -52,6 +53,12 @@ public class ReviewerEvaluationService {
             throw new IllegalStateException("This assignment has not been submitted yet");
         }
 
+        return submissionService.buildSubmissionDetailForReviewer(assignment);
+    }
+
+    @Transactional(readOnly = true)
+    public SubmissionReviewDetailDTO getReviewerViewByAssignment(Long assignmentId, Long reviewerId) {
+        ParticipantTaskAssignment assignment = resolveAccessibleAssignment(assignmentId, reviewerId);
         return submissionService.buildSubmissionDetailForReviewer(assignment);
     }
 
@@ -107,6 +114,22 @@ public class ReviewerEvaluationService {
             .reviewedById(reviewer.getId())
             .reviewedByName(reviewer.getFullName())
             .build();
+    }
+
+    @Transactional
+    public ReviewerEvaluationDecisionResponse saveReviewerDecisionByAssignment(
+        Long assignmentId,
+        ReviewerEvaluationDecisionRequest request,
+        Long reviewerId
+    ) {
+        ParticipantTaskAssignment assignment = resolveAccessibleAssignment(assignmentId, reviewerId);
+        Long studyId = assignment.getEvaluationTask().getStudy() != null
+            ? assignment.getEvaluationTask().getStudy().getId()
+            : null;
+        if (studyId == null) {
+            throw new IllegalArgumentException("Assignment does not belong to a study");
+        }
+        return saveReviewerDecision(studyId, assignmentId, request, reviewerId);
     }
 
     @Transactional(readOnly = true)
@@ -202,6 +225,16 @@ public class ReviewerEvaluationService {
             .build();
     }
 
+    @Transactional(readOnly = true)
+    public List<ReviewerReviewHistoryDTO> getReviewHistory(Long reviewerId) {
+        List<EvaluationSubmission> submissions = submissionRepository
+            .findByReviewedByIdOrderByReviewedAtDesc(reviewerId);
+
+        return submissions.stream()
+            .map(this::mapToHistoryItem)
+            .toList();
+    }
+
     private ReviewerEvaluationSummaryDTO mapToSummary(EvaluationSubmission submission) {
         ParticipantTaskAssignment assignment = submission.getAssignment();
         var task = assignment.getEvaluationTask();
@@ -225,6 +258,68 @@ public class ReviewerEvaluationService {
             .bugSeverity(submission.getBugSeverity())
             .cloneRelationship(submission.getCloneRelationship())
             .build();
+    }
+
+    private ParticipantTaskAssignment resolveAccessibleAssignment(Long assignmentId, Long reviewerId) {
+        ParticipantTaskAssignment assignment = assignmentRepository.findById(assignmentId)
+            .orElseThrow(() -> new IllegalArgumentException("Assignment not found"));
+
+        Long studyId = assignment.getEvaluationTask().getStudy() != null
+            ? assignment.getEvaluationTask().getStudy().getId()
+            : null;
+
+        if (studyId == null) {
+            throw new IllegalArgumentException("Assignment is not associated with a study");
+        }
+
+        ensureReviewerAssignment(studyId, reviewerId);
+        if (!submissionRepository.existsByAssignmentId(assignmentId)) {
+            throw new IllegalStateException("This assignment has not been submitted yet");
+        }
+        return assignment;
+    }
+
+    private ReviewerReviewHistoryDTO mapToHistoryItem(EvaluationSubmission submission) {
+        ParticipantTaskAssignment assignment = submission.getAssignment();
+        EvaluationTask task = assignment.getEvaluationTask();
+        User participant = assignment.getParticipant();
+
+        String decision = null;
+        if (submission.getReviewerStatus() != null) {
+            decision = switch (submission.getReviewerStatus()) {
+                case VALID -> "approved";
+                case SUSPICIOUS -> "flagged";
+                case INCOMPLETE -> "incomplete";
+            };
+        }
+
+        int issues = (int) annotationRepository.countByAssignmentId(assignment.getId());
+
+        return ReviewerReviewHistoryDTO.builder()
+            .id(submission.getId())
+            .assignmentId(assignment.getId())
+            .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
+            .studyName(task.getStudy() != null ? task.getStudy().getTitle() : null)
+            .participantId(participant != null ? participant.getId() : null)
+            .participantName(participant != null ? participant.getFullName() : null)
+            .reviewDate(submission.getReviewedAt())
+            .decision(decision)
+            .qualityScore(submission.getReviewerQualityScore())
+            .issuesFound(issues)
+            .timeSpent(formatTimeSpent(submission.getTimeSpentSeconds()))
+            .build();
+    }
+
+    private String formatTimeSpent(Integer seconds) {
+        if (seconds == null || seconds <= 0) {
+            return "—";
+        }
+        int mins = seconds / 60;
+        int remaining = seconds % 60;
+        if (mins <= 0) {
+            return seconds + "s";
+        }
+        return mins + "m " + String.format("%02ds", remaining);
     }
 
     private List<ReviewerEvaluationSummaryDTO> applyFilters(

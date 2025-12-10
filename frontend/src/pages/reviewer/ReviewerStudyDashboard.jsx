@@ -32,7 +32,10 @@ import {
 import { BarChart } from '@mui/x-charts';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { reviewerEvaluationService } from '../../services/api';
-import { formatDistanceToNow } from 'date-fns';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+
+dayjs.extend(relativeTime);
 
 const initialFilters = {
   participantId: '',
@@ -488,7 +491,7 @@ const ReviewerStudyDashboard = () => {
                     <TableCell>
                       {formatDateTime(item.submittedAt)}
                       <Typography variant="caption" color="text.secondary" display="block">
-                        {item.submittedAt ? formatDistanceToNow(new Date(item.submittedAt), { addSuffix: true }) : '—'}
+                        {item.submittedAt ? dayjs(item.submittedAt).fromNow() : '—'}
                       </Typography>
                     </TableCell>
                     <TableCell>{formatDuration(item.timeSpentSeconds)}</TableCell>

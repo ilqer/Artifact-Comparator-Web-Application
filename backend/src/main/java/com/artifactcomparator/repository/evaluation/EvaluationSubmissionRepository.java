@@ -20,5 +20,7 @@ public interface EvaluationSubmissionRepository extends JpaRepository<Evaluation
 
     List<EvaluationSubmission> findByAssignmentEvaluationTaskStudyIdAndAssignmentEvaluationTaskId(Long studyId, Long taskId);
 
+    List<EvaluationSubmission> findByReviewedByIdOrderByReviewedAtDesc(Long reviewerId);
+
     boolean existsByAssignmentId(Long assignmentId);
 }

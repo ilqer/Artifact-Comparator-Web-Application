@@ -190,17 +190,18 @@ export const reviewerAssignmentService = {
 // Participant evaluation reviews (for reviewers)
 export const evaluationReviewService = {
   // Reviewer: kendisine atanmış participant değerlendirmeleri listesi
-  getAssignedReviews: () => api.get('/api/evaluation-reviews'),
+  getAssignedReviews: () => api.get('/api/reviewer/evaluations/history'),
 
   // Reviewer: tek bir evaluation review detay
-  getReviewDetail: (reviewId) => api.get(`/api/evaluation-reviews/${reviewId}`),
+  getReviewDetail: (reviewId) =>
+    api.get(`/api/reviewer/evaluations/assignments/${reviewId}`),
 
   // Reviewer: evaluation için karar (approve / reject / flag) gönderme
   submitReviewDecision: (reviewId, payload) =>
-    api.post(`/api/evaluation-reviews/${reviewId}/decision`, payload),
+    api.post(`/api/reviewer/evaluations/assignments/${reviewId}/decision`, payload),
 
   // Reviewer: geçmişte tamamladığı review'lar
-  getReviewHistory: () => api.get('/api/evaluation-reviews/history'),
+  getReviewHistory: () => api.get('/api/reviewer/evaluations/history'),
 };
 
 // Evaluation Task Service (UC5 - New Evaluation System)
@@ -314,6 +315,8 @@ export const researcherEvaluationService = {
     }),
   createCustomTask: (studyId, payload) =>
     api.post(`/api/studies/${studyId}/evaluation-tasks/custom`, payload),
+  addTaskParticipants: (taskId, payload) =>
+    api.post(`/api/evaluation-tasks/${taskId}/participants`, payload),
   getEvaluationTaskDetail: (taskId) =>
     api.get(`/api/evaluation-tasks/${taskId}`),
   getEvaluationTemplates: () =>

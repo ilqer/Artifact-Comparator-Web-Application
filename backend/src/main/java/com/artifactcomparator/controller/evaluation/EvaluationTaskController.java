@@ -4,6 +4,7 @@ import com.artifactcomparator.dto.evaluation.CustomEvaluationTaskRequest;
 import com.artifactcomparator.dto.evaluation.EvaluationTaskCreateDTO;
 import com.artifactcomparator.dto.evaluation.EvaluationTaskDTO;
 import com.artifactcomparator.dto.evaluation.EvaluationTaskDetailResponseDTO;
+import com.artifactcomparator.dto.evaluation.TaskParticipantUpdateRequest;
 import com.artifactcomparator.dto.evaluation.template.EvaluationTaskTemplateDTO;
 import com.artifactcomparator.dto.evaluation.template.TemplateApplyRequest;
 import com.artifactcomparator.service.evaluation.EvaluationTaskService;
@@ -44,9 +45,21 @@ public class EvaluationTaskController {
             .layoutMode(request.getLayoutMode())
             .blindedMode(request.getBlindedMode())
             .participantIds(request.getParticipantIds())
+            .dueDate(request.getDueDate())
             .build();
         EvaluationTaskDTO created = evaluationTaskService.createTask(dto, researcherId);
         return ResponseEntity.ok(created);
+    }
+
+    @PostMapping("/evaluation-tasks/{taskId}/participants")
+    public ResponseEntity<Void> addParticipants(
+        @PathVariable Long taskId,
+        @RequestBody TaskParticipantUpdateRequest request,
+        Authentication authentication
+    ) {
+        Long researcherId = getCurrentUserId(authentication);
+        evaluationTaskService.addParticipants(taskId, request.getParticipantIds(), request.getDueDate(), researcherId);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/evaluation-tasks/{taskId}")
