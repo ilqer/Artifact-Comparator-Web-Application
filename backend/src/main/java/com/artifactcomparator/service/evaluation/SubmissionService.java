@@ -2,7 +2,9 @@ package com.artifactcomparator.service.evaluation;
 
 import com.artifactcomparator.dto.evaluation.*;
 import com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO;
+import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.evaluation.*;
+import com.artifactcomparator.repository.ArtifactRepository;
 import com.artifactcomparator.repository.evaluation.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,12 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -33,6 +39,7 @@ public class SubmissionService {
     private final CriteriaItemRepository criteriaRepository;
     private final EvaluationTaskRepository evaluationTaskRepository;
     private final ArtifactMappingService artifactMappingService;
+    private final ArtifactRepository storedArtifactRepository;
     private final ObjectMapper objectMapper;
     private static final Set<String> ALLOWED_CLONE_RELATIONSHIPS = Set.of(
         "EXACT_COPY",
@@ -116,6 +123,12 @@ public class SubmissionService {
 
         // Snapshot all data
         submission.setSubmissionData(createSubmissionSnapshot(assignment, request));
+        if (request.getAnswers() != null) {
+            submission.setAnswers(objectMapper.valueToTree(request.getAnswers()));
+        }
+        if (request.getAnnotations() != null) {
+            submission.setAnnotationsSnapshot(request.getAnnotations());
+        }
         submission.setValidationErrors(null); // No errors since validation passed
 
         submission = submissionRepository.save(submission);
@@ -168,47 +181,14 @@ public class SubmissionService {
             throw new IllegalArgumentException("Assignment does not belong to this evaluation task");
         }
 
-        SubmissionDTO submissionDTO = submissionRepository.findByAssignmentId(assignmentId)
-            .map(this::convertToDTO)
-            .orElse(null);
+        return buildSubmissionDetailResponse(assignment, false);
+    }
 
-        List<ArtifactDTO> artifacts = artifactMappingService.getArtifactsForTask(taskId);
-        List<CriteriaItemDTO> criteria = getCriteriaForTaskType(task.getTaskType().getId());
-        List<ScoreEntryDTO> scores = scoreEntryRepository.findByAssignmentId(assignmentId).stream()
-            .map(this::convertScoreToDTO)
-            .toList();
-        List<AnnotationDTO> annotations = annotationRepository.findByAssignmentId(assignmentId).stream()
-            .map(this::convertAnnotationToDTO)
-            .toList();
-
-        return SubmissionReviewDetailDTO.builder()
-            .assignment(convertAssignmentToDTO(assignment))
-            .task(convertTaskToDTO(task))
-            .taskType(convertTaskTypeToDTO(task.getTaskType()))
-            .artifacts(artifacts)
-            .criteria(criteria)
-            .scores(scores)
-            .annotations(annotations)
-            .submission(submissionDTO)
-            .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
-            .studyTitle(task.getStudy() != null ? task.getStudy().getTitle() : null)
-            .participantEmail(assignment.getParticipant().getEmail())
-            .participantUsername(assignment.getParticipant().getUsername())
-            .snapshotDecision(submissionDTO != null ? submissionDTO.getSnapshotDecision() : null)
-            .snapshotExplanation(submissionDTO != null ? submissionDTO.getSnapshotExplanation() : null)
-            .snapshotConfidence(submissionDTO != null ? submissionDTO.getSnapshotConfidence() : null)
-            .cloneRelationship(submissionDTO != null ? submissionDTO.getCloneRelationship() : null)
-            .cloneSimilarity(submissionDTO != null ? submissionDTO.getCloneSimilarity() : null)
-            .cloneNotes(submissionDTO != null ? submissionDTO.getCloneNotes() : null)
-            .bugSeverity(submissionDTO != null ? submissionDTO.getBugSeverity() : null)
-            .bugReproducible(submissionDTO != null ? submissionDTO.getBugReproducible() : null)
-            .bugCategory(submissionDTO != null ? submissionDTO.getBugCategory() : null)
-            .bugNotes(submissionDTO != null ? submissionDTO.getBugNotes() : null)
-            .solidViolatedPrinciple(submissionDTO != null ? submissionDTO.getSolidViolatedPrinciple() : null)
-            .solidViolationSeverity(submissionDTO != null ? submissionDTO.getSolidViolationSeverity() : null)
-            .solidExplanation(submissionDTO != null ? submissionDTO.getSolidExplanation() : null)
-            .solidSuggestedFix(submissionDTO != null ? submissionDTO.getSolidSuggestedFix() : null)
-            .build();
+    @Transactional(readOnly = true)
+    public SubmissionReviewDetailDTO buildSubmissionDetailForReviewer(ParticipantTaskAssignment assignment) {
+        boolean anonymizeParticipant = assignment.getEvaluationTask() != null
+            && Boolean.TRUE.equals(assignment.getEvaluationTask().getBlindedMode());
+        return buildSubmissionDetailResponse(assignment, anonymizeParticipant);
     }
 
     @Transactional(readOnly = true)
@@ -231,7 +211,7 @@ public class SubmissionService {
             row.put("taskTitle", task.getTitle());
             row.put("studyId", task.getStudy() != null ? task.getStudy().getId() : null);
             row.put("studyTitle", task.getStudy() != null ? task.getStudy().getTitle() : null);
-            row.put("artifactType", task.getTaskType().getArtifactType().name());
+            row.put("artifactType", task.getTaskType() != null ? task.getTaskType().getArtifactType().name() : null);
             row.put("assignmentId", assignment.getId());
             row.put("participantId", assignment.getParticipant().getId());
             row.put("participantName", assignment.getParticipant().getFullName());
@@ -258,15 +238,18 @@ public class SubmissionService {
             row.put("solidExplanation", submission != null ? submission.getSolidExplanation() : null);
             row.put("solidSuggestedFix", submission != null ? submission.getSolidSuggestedFix() : null);
 
-            List<Map<String, Object>> annotationSummaries = annotationRepository.findByAssignmentId(assignment.getId()).stream()
-                .map(annotation -> {
-                    Map<String, Object> annotationMap = new LinkedHashMap<>();
-                    annotationMap.put("type", annotation.getAnnotationType().name());
-                    annotationMap.put("panelNumber", annotation.getPanelNumber());
-                    annotationMap.put("content", annotation.getContent());
-                    return annotationMap;
-                })
-                .toList();
+            List<Map<String, Object>> annotationSummaries = new ArrayList<>();
+            annotationRepository.findByAssignmentId(assignment.getId()).forEach(annotation -> {
+                Map<String, Object> annotationMap = new LinkedHashMap<>();
+                annotationMap.put("type", annotation.getAnnotationType().name());
+                annotationMap.put("panelNumber", annotation.getPanelNumber());
+                annotationMap.put("content", annotation.getContent());
+                annotationSummaries.add(annotationMap);
+            });
+
+            if (submission != null) {
+                annotationSummaries.addAll(buildSnapshotAnnotationSummaries(submission.getAnnotationsSnapshot()));
+            }
 
             row.put("annotations", annotationSummaries);
             row.put("annotationCount", annotationSummaries.size());
@@ -300,6 +283,14 @@ public class SubmissionService {
 
         EvaluationTask task = assignment.getEvaluationTask();
         TaskType taskType = task.getTaskType();
+
+        if (task.getCriteria() != null && !task.getCriteria().isEmpty()) {
+            validateDynamicCriteria(task, request, result);
+        }
+
+        if (taskType == null) {
+            return result;
+        }
 
         // Get required criteria
         List<CriteriaItem> requiredCriteria = criteriaRepository
@@ -398,20 +389,24 @@ public class SubmissionService {
         snapshot.set("scores", scoresArray);
 
         // Annotations
-        List<EvaluationAnnotation> annotations = annotationRepository.findByAssignmentId(assignment.getId());
-        ArrayNode annotationsArray = objectMapper.createArrayNode();
-        for (EvaluationAnnotation annotation : annotations) {
-            ObjectNode annotationNode = objectMapper.createObjectNode();
-            annotationNode.put("artifactId", annotation.getArtifactId().toString());
-            annotationNode.put("panelNumber", annotation.getPanelNumber());
-            annotationNode.put("type", annotation.getAnnotationType().name());
-            annotationNode.put("content", annotation.getContent());
-            annotationNode.put("startLine", annotation.getStartLine());
-            annotationNode.put("endLine", annotation.getEndLine());
-            annotationNode.put("color", annotation.getColor());
-            annotationsArray.add(annotationNode);
+        if (request.getAnnotations() != null) {
+            snapshot.set("annotations", request.getAnnotations());
+        } else {
+            List<EvaluationAnnotation> annotations = annotationRepository.findByAssignmentId(assignment.getId());
+            ArrayNode annotationsArray = objectMapper.createArrayNode();
+            for (EvaluationAnnotation annotation : annotations) {
+                ObjectNode annotationNode = objectMapper.createObjectNode();
+                annotationNode.put("artifactId", annotation.getArtifactId().toString());
+                annotationNode.put("panelNumber", annotation.getPanelNumber());
+                annotationNode.put("type", annotation.getAnnotationType().name());
+                annotationNode.put("content", annotation.getContent());
+                annotationNode.put("startLine", annotation.getStartLine());
+                annotationNode.put("endLine", annotation.getEndLine());
+                annotationNode.put("color", annotation.getColor());
+                annotationsArray.add(annotationNode);
+            }
+            snapshot.set("annotations", annotationsArray);
         }
-        snapshot.set("annotations", annotationsArray);
 
         // Metadata
         snapshot.put("assignmentId", assignment.getId());
@@ -464,7 +459,7 @@ public class SubmissionService {
         return snapshot;
     }
 
-    private SubmissionDTO convertToDTO(EvaluationSubmission submission) {
+    public SubmissionDTO convertToDTO(EvaluationSubmission submission) {
         return SubmissionDTO.builder()
             .id(submission.getId())
             .assignmentId(submission.getAssignment().getId())
@@ -472,6 +467,8 @@ public class SubmissionService {
             .timeSpentSeconds(submission.getTimeSpentSeconds())
             .isLocked(submission.getIsLocked())
             .submissionData(submission.getSubmissionData())
+            .answers(submission.getAnswers())
+            .annotationsSnapshot(submission.getAnnotationsSnapshot())
             .validationErrors(submission.getValidationErrors())
             .snapshotDecision(submission.getSnapshotDecision())
             .snapshotExplanation(submission.getSnapshotExplanation())
@@ -487,6 +484,12 @@ public class SubmissionService {
             .solidViolationSeverity(submission.getSolidViolationSeverity())
             .solidExplanation(submission.getSolidExplanation())
             .solidSuggestedFix(submission.getSolidSuggestedFix())
+            .reviewerStatus(submission.getReviewerStatus() != null ? submission.getReviewerStatus().name() : null)
+            .reviewerNotes(submission.getReviewerNotes())
+            .reviewerQualityScore(submission.getReviewerQualityScore())
+            .reviewedAt(submission.getReviewedAt())
+            .reviewedById(submission.getReviewedBy() != null ? submission.getReviewedBy().getId() : null)
+            .reviewedByName(submission.getReviewedBy() != null ? submission.getReviewedBy().getFullName() : null)
             .build();
     }
 
@@ -502,7 +505,7 @@ public class SubmissionService {
             .taskTitle(task.getTitle())
             .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
             .studyTitle(task.getStudy() != null ? task.getStudy().getTitle() : null)
-            .artifactType(task.getTaskType().getArtifactType().name())
+            .artifactType(task.getTaskType() != null ? task.getTaskType().getArtifactType().name() : null)
             .participantId(assignment.getParticipant().getId())
             .participantName(assignment.getParticipant().getFullName())
             .participantEmail(assignment.getParticipant().getEmail())
@@ -528,8 +531,92 @@ public class SubmissionService {
             .solidViolationSeverity(submission != null ? submission.getSolidViolationSeverity() : null)
             .solidExplanation(submission != null ? submission.getSolidExplanation() : null)
             .solidSuggestedFix(submission != null ? submission.getSolidSuggestedFix() : null)
-            .annotationCount((int) annotationRepository.countByAssignmentId(assignment.getId()))
+            .annotationCount(resolveAnnotationCount(assignment, submission))
+            .reviewerStatus(submission != null && submission.getReviewerStatus() != null ? submission.getReviewerStatus().name() : null)
+            .reviewerQualityScore(submission != null ? submission.getReviewerQualityScore() : null)
+            .reviewerNotes(submission != null ? submission.getReviewerNotes() : null)
+            .reviewedById(submission != null && submission.getReviewedBy() != null ? submission.getReviewedBy().getId() : null)
+            .reviewedByName(submission != null && submission.getReviewedBy() != null ? submission.getReviewedBy().getFullName() : null)
+            .reviewedAt(submission != null ? submission.getReviewedAt() : null)
             .build();
+    }
+
+    private SubmissionReviewDetailDTO buildSubmissionDetailResponse(
+        ParticipantTaskAssignment assignment,
+        boolean anonymizeParticipant
+    ) {
+        EvaluationTask task = assignment.getEvaluationTask();
+        SubmissionDTO submissionDTO = submissionRepository.findByAssignmentId(assignment.getId())
+            .map(this::convertToDTO)
+            .orElse(null);
+
+        List<ArtifactDTO> artifacts = artifactMappingService.getArtifactsForTask(task.getId());
+        List<CriteriaItemDTO> criteria = task.getTaskType() != null
+            ? getCriteriaForTaskType(task.getTaskType().getId())
+            : Collections.emptyList();
+        List<ScoreEntryDTO> scores = scoreEntryRepository.findByAssignmentId(assignment.getId()).stream()
+            .map(this::convertScoreToDTO)
+            .toList();
+        List<AnnotationDTO> annotations = annotationRepository.findByAssignmentId(assignment.getId()).stream()
+            .map(this::convertAnnotationToDTO)
+            .toList();
+
+        AssignmentDTO assignmentDTO = convertAssignmentToDTO(assignment);
+        String participantEmail = assignment.getParticipant().getEmail();
+        String participantUsername = assignment.getParticipant().getUsername();
+
+        if (anonymizeParticipant) {
+            String alias = buildReviewerParticipantAlias(assignment.getParticipant().getId());
+            assignmentDTO.setParticipantName(alias);
+            assignmentDTO.setParticipantEmail(null);
+            assignmentDTO.setParticipantUsername(null);
+            participantEmail = null;
+            participantUsername = null;
+        }
+
+        List<ViewerArtifactDTO> viewerArtifacts = buildViewerArtifacts(task, artifacts);
+
+        return SubmissionReviewDetailDTO.builder()
+            .assignment(assignmentDTO)
+            .task(convertTaskToDTO(task))
+            .taskType(task.getTaskType() != null ? convertTaskTypeToDTO(task.getTaskType()) : null)
+            .artifacts(artifacts)
+            .criteria(criteria)
+            .artifactReferences(task.getArtifacts())
+            .dynamicCriteria(task.getCriteria())
+            .viewerArtifacts(viewerArtifacts)
+            .scores(scores)
+            .annotations(annotations)
+            .submission(submissionDTO)
+            .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
+            .studyTitle(task.getStudy() != null ? task.getStudy().getTitle() : null)
+            .participantEmail(participantEmail)
+            .participantUsername(participantUsername)
+            .snapshotDecision(submissionDTO != null ? submissionDTO.getSnapshotDecision() : null)
+            .snapshotExplanation(submissionDTO != null ? submissionDTO.getSnapshotExplanation() : null)
+            .snapshotConfidence(submissionDTO != null ? submissionDTO.getSnapshotConfidence() : null)
+            .cloneRelationship(submissionDTO != null ? submissionDTO.getCloneRelationship() : null)
+            .cloneSimilarity(submissionDTO != null ? submissionDTO.getCloneSimilarity() : null)
+            .cloneNotes(submissionDTO != null ? submissionDTO.getCloneNotes() : null)
+            .bugSeverity(submissionDTO != null ? submissionDTO.getBugSeverity() : null)
+            .bugReproducible(submissionDTO != null ? submissionDTO.getBugReproducible() : null)
+            .bugCategory(submissionDTO != null ? submissionDTO.getBugCategory() : null)
+            .bugNotes(submissionDTO != null ? submissionDTO.getBugNotes() : null)
+            .solidViolatedPrinciple(submissionDTO != null ? submissionDTO.getSolidViolatedPrinciple() : null)
+            .solidViolationSeverity(submissionDTO != null ? submissionDTO.getSolidViolationSeverity() : null)
+            .solidExplanation(submissionDTO != null ? submissionDTO.getSolidExplanation() : null)
+            .solidSuggestedFix(submissionDTO != null ? submissionDTO.getSolidSuggestedFix() : null)
+            .reviewerStatus(submissionDTO != null ? submissionDTO.getReviewerStatus() : null)
+            .reviewerNotes(submissionDTO != null ? submissionDTO.getReviewerNotes() : null)
+            .reviewerQualityScore(submissionDTO != null ? submissionDTO.getReviewerQualityScore() : null)
+            .reviewedById(submissionDTO != null ? submissionDTO.getReviewedById() : null)
+            .reviewedByName(submissionDTO != null ? submissionDTO.getReviewedByName() : null)
+            .reviewedAt(submissionDTO != null ? submissionDTO.getReviewedAt() : null)
+            .build();
+    }
+
+    private String buildReviewerParticipantAlias(Long participantId) {
+        return "ReviewerParticipant #" + participantId;
     }
 
     private EvaluationTask getOwnedTask(Long taskId, Long researcherId) {
@@ -559,16 +646,16 @@ public class SubmissionService {
             .dueDate(assignment.getDueDate())
             .startedAt(assignment.getStartedAt())
             .submittedAt(assignment.getSubmittedAt())
-            .taskTypeName(task.getTaskType().getName())
-            .layoutMode(task.getTaskType().getLayoutMode().name())
-            .comparisonMode(task.getTaskType().getComparisonMode().name())
+            .taskTypeName(task.getTaskType() != null ? task.getTaskType().getName() : null)
+            .layoutMode(task.getTaskType() != null ? task.getTaskType().getLayoutMode().name() : null)
+            .comparisonMode(task.getTaskType() != null ? task.getTaskType().getComparisonMode().name() : null)
             .build();
     }
 
     private EvaluationTaskDTO convertTaskToDTO(EvaluationTask task) {
         return EvaluationTaskDTO.builder()
             .id(task.getId())
-            .taskTypeId(task.getTaskType().getId())
+            .taskTypeId(task.getTaskType() != null ? task.getTaskType().getId() : null)
             .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
             .title(task.getTitle())
             .description(task.getDescription())
@@ -579,13 +666,25 @@ public class SubmissionService {
             .createdByName(task.getCreatedBy() != null ? task.getCreatedBy().getFullName() : null)
             .createdAt(task.getCreatedAt())
             .updatedAt(task.getUpdatedAt())
+            .allowHighlight(task.getAllowHighlight())
+            .allowAnnotation(task.getAllowAnnotation())
+            .allowTagging(task.getAllowTagging())
+            .layoutMode(task.getLayoutMode() != null ? task.getLayoutMode().name() : null)
             .cloneOriginalCodeContent(task.getCloneOriginalCodeContent())
             .cloneCloneCodeContent(task.getCloneCloneCodeContent())
             .bugReportJson(task.getBugReportJson())
+            .solidJson(task.getSolidJson())
+            .blindedMode(task.getBlindedMode())
+            .blindedOrder(task.getBlindedOrder())
+            .artifacts(task.getArtifacts())
+            .criteria(task.getCriteria())
             .build();
     }
 
     private TaskTypeDTO convertTaskTypeToDTO(TaskType taskType) {
+        if (taskType == null) {
+            return null;
+        }
         return TaskTypeDTO.builder()
             .id(taskType.getId())
             .name(taskType.getName())
@@ -600,6 +699,9 @@ public class SubmissionService {
     }
 
     private List<CriteriaItemDTO> getCriteriaForTaskType(Long taskTypeId) {
+        if (taskTypeId == null) {
+            return Collections.emptyList();
+        }
         return criteriaRepository.findByTaskTypeId(taskTypeId).stream()
             .map(this::convertCriteriaToDTO)
             .toList();
@@ -616,6 +718,79 @@ public class SubmissionService {
             .weight(item.getWeight())
             .options(item.getOptions())
             .displayOrder(item.getDisplayOrder())
+            .build();
+    }
+
+    private List<ViewerArtifactDTO> buildViewerArtifacts(EvaluationTask task, List<ArtifactDTO> legacyArtifacts) {
+        if (task.getArtifacts() != null && !task.getArtifacts().isEmpty()) {
+            List<ArtifactReference> references = new ArrayList<>(task.getArtifacts());
+            references.sort(Comparator.comparing(ref -> ref.getDisplayOrder() != null ? ref.getDisplayOrder() : 0));
+
+            if (Boolean.TRUE.equals(task.getBlindedMode()) && task.getBlindedOrder() != null && !task.getBlindedOrder().isEmpty()) {
+                List<ArtifactReference> reordered = new ArrayList<>();
+                for (Integer displayOrder : task.getBlindedOrder()) {
+                    references.stream()
+                        .filter(ref -> Objects.equals(ref.getDisplayOrder(), displayOrder))
+                        .findFirst()
+                        .ifPresent(reordered::add);
+                }
+                if (!reordered.isEmpty()) {
+                    references = reordered;
+                }
+            }
+
+            List<ArtifactReference> finalReferences = references;
+            return IntStream.range(0, finalReferences.size())
+                .mapToObj(index -> buildReferenceViewerArtifact(task, finalReferences.get(index), index))
+                .filter(Objects::nonNull)
+                .toList();
+        }
+
+        if (legacyArtifacts == null || legacyArtifacts.isEmpty()) {
+            return List.of();
+        }
+
+        List<ArtifactDTO> orderedLegacy = new ArrayList<>(legacyArtifacts);
+        orderedLegacy.sort(Comparator.comparing(dto -> dto.getDisplayOrder() != null ? dto.getDisplayOrder() : 0));
+
+        List<ArtifactDTO> finalOrderedLegacy = orderedLegacy;
+        return IntStream.range(0, finalOrderedLegacy.size())
+            .mapToObj(index -> {
+                ArtifactDTO artifact = finalOrderedLegacy.get(index);
+                String displayName = artifact.getDisplayLabel();
+                if (displayName == null || displayName.isBlank()) {
+                    displayName = "Artifact " + (char) ('A' + index);
+                }
+                return ViewerArtifactDTO.builder()
+                    .artifactId(artifact.getId())
+                    .displayName(displayName)
+                    .displayOrder(index + 1)
+                    .mimeType("application/octet-stream")
+                    .url(artifact.getId() != null ? "/api/artifacts/" + artifact.getId() + "/download" : null)
+                    .build();
+            })
+            .toList();
+    }
+
+    private ViewerArtifactDTO buildReferenceViewerArtifact(EvaluationTask task, ArtifactReference reference, int index) {
+        String label = reference.getDisplayLabel();
+        if (Boolean.TRUE.equals(task.getBlindedMode())) {
+            label = "Artifact " + (char) ('A' + index);
+        } else if (label == null || label.isBlank()) {
+            label = "Artifact " + (index + 1);
+        }
+
+        Artifact artifact = null;
+        if (reference.getArtifactId() != null) {
+            artifact = storedArtifactRepository.findById(reference.getArtifactId()).orElse(null);
+        }
+
+        return ViewerArtifactDTO.builder()
+            .artifactId(reference.getArtifactId())
+            .displayName(label)
+            .displayOrder(reference.getDisplayOrder())
+            .mimeType(artifact != null ? artifact.getContentType() : "application/octet-stream")
+            .url(reference.getArtifactId() != null ? "/api/artifacts/" + reference.getArtifactId() + "/download" : null)
             .build();
     }
 
@@ -648,6 +823,65 @@ public class SubmissionService {
             .createdAt(annotation.getCreatedAt())
             .updatedAt(annotation.getUpdatedAt())
             .build();
+    }
+
+    private List<Map<String, Object>> buildSnapshotAnnotationSummaries(JsonNode annotationsSnapshot) {
+        ArrayNode snapshotArray = extractAnnotationArray(annotationsSnapshot);
+        if (snapshotArray == null) {
+            return Collections.emptyList();
+        }
+        List<Map<String, Object>> summaries = new ArrayList<>();
+        for (JsonNode node : snapshotArray) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            String type = node.path("annotationType").asText(
+                node.path("type").asText(node.has("region") ? "REGION" : "HIGHLIGHT")
+            );
+            map.put("type", type);
+            if (node.hasNonNull("panelNumber")) {
+                map.put("panelNumber", node.get("panelNumber").asInt());
+            }
+            map.put("content", node.path("text").asText(node.path("content").asText("")));
+            if (node.has("artifactId")) {
+                map.put("artifactId", node.get("artifactId").asText());
+            }
+            if (node.has("tags") && node.get("tags").isArray()) {
+                map.put("tags", objectMapper.convertValue(node.get("tags"), List.class));
+            }
+            if (node.has("range")) {
+                map.put("range", node.get("range"));
+            }
+            if (node.has("region")) {
+                map.put("region", node.get("region"));
+            }
+            summaries.add(map);
+        }
+        return summaries;
+    }
+
+    private ArrayNode extractAnnotationArray(JsonNode annotationsSnapshot) {
+        if (annotationsSnapshot == null) {
+            return null;
+        }
+        if (annotationsSnapshot.isArray()) {
+            return (ArrayNode) annotationsSnapshot;
+        }
+        if (annotationsSnapshot.has("annotations") && annotationsSnapshot.get("annotations").isArray()) {
+            return (ArrayNode) annotationsSnapshot.get("annotations");
+        }
+        return null;
+    }
+
+    private int resolveAnnotationCount(ParticipantTaskAssignment assignment, EvaluationSubmission submission) {
+        int persisted = (int) annotationRepository.countByAssignmentId(assignment.getId());
+        return persisted + getSnapshotAnnotationCount(submission);
+    }
+
+    private int getSnapshotAnnotationCount(EvaluationSubmission submission) {
+        if (submission == null) {
+            return 0;
+        }
+        ArrayNode snapshotArray = extractAnnotationArray(submission.getAnnotationsSnapshot());
+        return snapshotArray != null ? snapshotArray.size() : 0;
     }
 
     private String buildExportFileName(Long taskId, String extension) {
@@ -714,6 +948,44 @@ public class SubmissionService {
 
         public List<String> getErrors() {
             return errors;
+        }
+    }
+
+    private void validateDynamicCriteria(EvaluationTask task, SubmissionRequestDTO request, ValidationResult result) {
+        Map<String, Object> answers = request.getAnswers() != null
+            ? request.getAnswers()
+            : Collections.emptyMap();
+
+        for (EvaluationCriterionDefinition criterion : task.getCriteria()) {
+            Object value = answers.get(criterion.getId());
+            if (criterion.isRequired()) {
+                if (value == null) {
+                    result.addError("Required field not filled: " + criterion.getName());
+                    continue;
+                }
+                if (value instanceof String str && str.isBlank()) {
+                    result.addError("Required field not filled: " + criterion.getName());
+                    continue;
+                }
+                if (value instanceof Iterable<?> iterable && !iterable.iterator().hasNext()) {
+                    result.addError("Required field not filled: " + criterion.getName());
+                    continue;
+                }
+            }
+
+            if (value == null) {
+                continue;
+            }
+
+            if ("rating".equalsIgnoreCase(criterion.getType()) && value instanceof Number number) {
+                double numericValue = number.doubleValue();
+                if (criterion.getScaleMin() != null && numericValue < criterion.getScaleMin()) {
+                    result.addError(criterion.getName() + " must be >= " + criterion.getScaleMin());
+                }
+                if (criterion.getScaleMax() != null && numericValue > criterion.getScaleMax()) {
+                    result.addError(criterion.getName() + " must be <= " + criterion.getScaleMax());
+                }
+            }
         }
     }
 

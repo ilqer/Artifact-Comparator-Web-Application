@@ -1,5 +1,7 @@
 package com.artifactcomparator.dto.evaluation;
 
+import com.artifactcomparator.model.evaluation.ArtifactReference;
+import com.artifactcomparator.model.evaluation.EvaluationCriterionDefinition;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +21,13 @@ public class EvaluationTaskCreateDTO {
     private String description;
     private String instructions;
     private List<ArtifactCreateDTO> artifacts;
+    private List<ArtifactReference> artifactReferences;
+    private List<EvaluationCriterionDefinition> criteria;
     private List<Long> participantIds;
     private LocalDateTime dueDate;
+    private Boolean blindedMode;
+    private Boolean allowHighlight;
+    private Boolean allowAnnotation;
+    private Boolean allowTagging;
+    private String layoutMode;
 }

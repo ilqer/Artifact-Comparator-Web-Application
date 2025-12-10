@@ -1,8 +1,11 @@
 package com.artifactcomparator.dto.evaluation;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.Map;
 
 @Data
 @NoArgsConstructor
@@ -24,4 +27,6 @@ public class SubmissionRequestDTO {
     private String solidViolationSeverity;
     private String solidExplanation;
     private String solidSuggestedFix;
+    private Map<String, Object> answers;
+    private JsonNode annotations;
 }

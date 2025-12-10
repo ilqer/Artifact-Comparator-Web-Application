@@ -1,6 +1,7 @@
 package com.artifactcomparator.service.evaluation;
 
 import com.artifactcomparator.dto.evaluation.*;
+import com.artifactcomparator.dto.evaluation.EvaluationTaskDetailResponseDTO;
 import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.model.evaluation.*;
@@ -21,9 +22,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -56,8 +59,11 @@ public class EvaluationTaskService {
         // Get creator, task type, and study
         User creator = userRepository.findById(createdById)
             .orElseThrow(() -> new IllegalArgumentException("User not found"));
-        TaskType taskType = taskTypeRepository.findById(dto.getTaskTypeId())
-            .orElseThrow(() -> new IllegalArgumentException("Task type not found"));
+        TaskType taskType = null;
+        if (dto.getTaskTypeId() != null) {
+            taskType = taskTypeRepository.findById(dto.getTaskTypeId())
+                .orElseThrow(() -> new IllegalArgumentException("Task type not found"));
+        }
         com.artifactcomparator.model.Study study = studyRepository.findById(dto.getStudyId())
             .orElseThrow(() -> new IllegalArgumentException("Study not found"));
 
@@ -76,8 +82,19 @@ public class EvaluationTaskService {
         task.setStatus(EvaluationTask.TaskStatus.ACTIVE);
         task.setDueDate(dto.getDueDate());
         task.setCreatedBy(creator);
+        task.setAllowHighlight(dto.getAllowHighlight() != null ? dto.getAllowHighlight() : Boolean.TRUE);
+        task.setAllowAnnotation(Boolean.TRUE.equals(dto.getAllowAnnotation()));
+        task.setAllowTagging(Boolean.TRUE.equals(dto.getAllowTagging()));
+        task.setLayoutMode(resolveLayoutMode(dto));
+        task.setBlindedMode(Boolean.TRUE.equals(dto.getBlindedMode()));
+        if (dto.getArtifactReferences() != null && !dto.getArtifactReferences().isEmpty()) {
+            task.setArtifacts(dto.getArtifactReferences());
+        }
+        if (dto.getCriteria() != null && !dto.getCriteria().isEmpty()) {
+            task.setCriteria(dto.getCriteria());
+        }
 
-        if (dto.getArtifacts() != null) {
+        if (taskType != null && dto.getArtifacts() != null) {
             if (taskType.getArtifactType() == TaskType.ArtifactType.CODE_CLONE) {
                 for (ArtifactCreateDTO artifactCreateDTO : dto.getArtifacts()) {
                     JsonNode data = artifactCreateDTO.getData();
@@ -117,6 +134,10 @@ public class EvaluationTaskService {
             for (var artifactDto : dto.getArtifacts()) {
                 createArtifact(finalTask, artifactDto, displayOrder++);
             }
+
+            if (Boolean.TRUE.equals(task.getBlindedMode())) {
+                initializeBlindedOrder(task, dto.getArtifacts().size());
+            }
         }
 
         // Create assignments if participant IDs provided
@@ -127,6 +148,22 @@ public class EvaluationTaskService {
         }
 
         return convertToDTO(task);
+    }
+
+    private void initializeBlindedOrder(EvaluationTask task, int artifactCount) {
+        if (artifactCount <= 0) {
+            return;
+        }
+        List<Integer> existing = task.getBlindedOrder();
+        if (existing != null && existing.size() == artifactCount) {
+            return;
+        }
+        List<Integer> order = IntStream.rangeClosed(1, artifactCount)
+            .boxed()
+            .collect(Collectors.toList());
+        Collections.shuffle(order);
+        task.setBlindedOrder(order);
+        taskRepository.save(task);
     }
 
     private void createArtifact(EvaluationTask task, ArtifactCreateDTO artifactDto, int displayOrder) {
@@ -483,10 +520,39 @@ public class EvaluationTaskService {
             .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
+    public EvaluationTaskDetailResponseDTO getTaskDetail(Long taskId, Long requesterId) {
+        EvaluationTask task = taskRepository.findById(taskId)
+            .orElseThrow(() -> new IllegalArgumentException("Evaluation task not found"));
+
+        User requester = userRepository.findById(requesterId)
+            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        boolean isOwner = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(requesterId);
+        boolean isAssigned = assignmentRepository.existsByEvaluationTaskIdAndParticipantId(taskId, requesterId);
+        boolean isAdmin = requester.getRole() == User.Role.ADMIN;
+
+        if (!isOwner && !isAssigned && !isAdmin) {
+            throw new IllegalStateException("You are not authorized to view this evaluation task");
+        }
+
+        EvaluationTaskDTO taskDTO = convertToDTO(task);
+        List<ParticipantAssignmentDTO> assignments = assignmentRepository.findByEvaluationTaskId(taskId).stream()
+            .map(this::convertAssignmentToDTO)
+            .toList();
+
+        return EvaluationTaskDetailResponseDTO.builder()
+            .task(taskDTO)
+            .artifactReferences(task.getArtifacts())
+            .criteria(task.getCriteria())
+            .assignments(assignments)
+            .build();
+    }
+
     private EvaluationTaskDTO convertToDTO(EvaluationTask task) {
         return EvaluationTaskDTO.builder()
             .id(task.getId())
-            .taskTypeId(task.getTaskType().getId())
+            .taskTypeId(task.getTaskType() != null ? task.getTaskType().getId() : null)
             .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
             .title(task.getTitle())
             .description(task.getDescription())
@@ -497,10 +563,18 @@ public class EvaluationTaskService {
             .createdByName(task.getCreatedBy().getFullName())
             .createdAt(task.getCreatedAt())
             .updatedAt(task.getUpdatedAt())
+            .allowHighlight(task.getAllowHighlight())
+            .allowAnnotation(task.getAllowAnnotation())
+            .allowTagging(task.getAllowTagging())
+            .layoutMode(task.getLayoutMode() != null ? task.getLayoutMode().name() : null)
             .cloneOriginalCodeContent(task.getCloneOriginalCodeContent())
             .cloneCloneCodeContent(task.getCloneCloneCodeContent())
             .bugReportJson(task.getBugReportJson())
             .solidJson(task.getSolidJson())
+            .blindedMode(task.getBlindedMode())
+            .blindedOrder(task.getBlindedOrder())
+            .artifacts(task.getArtifacts())
+            .criteria(task.getCriteria())
             .build();
     }
 
@@ -522,5 +596,30 @@ public class EvaluationTaskService {
             .completedCount(null)  // TODO: Calculate from responses when implemented
             .totalCount(null)  // TODO: Calculate from task artifacts when implemented
             .build();
+    }
+
+    private EvaluationTask.LayoutMode resolveLayoutMode(EvaluationTaskCreateDTO dto) {
+        if (dto.getLayoutMode() != null && !dto.getLayoutMode().isBlank()) {
+            try {
+                return EvaluationTask.LayoutMode.valueOf(dto.getLayoutMode().toUpperCase().replace("-", "_"));
+            } catch (IllegalArgumentException ignored) {
+                // Fallback to automatic determination
+            }
+        }
+
+        int artifactCount = 0;
+        if (dto.getArtifactReferences() != null) {
+            artifactCount = dto.getArtifactReferences().size();
+        } else if (dto.getArtifacts() != null) {
+            artifactCount = dto.getArtifacts().size();
+        }
+
+        if (artifactCount <= 1) {
+            return EvaluationTask.LayoutMode.SINGLE;
+        }
+        if (artifactCount == 2) {
+            return EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+        }
+        return EvaluationTask.LayoutMode.THREE_WAY;
     }
 }

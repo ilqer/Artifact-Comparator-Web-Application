@@ -27,4 +27,6 @@ public abstract class ArtifactDTO {
     private Integer panelNumber;
     private Integer displayOrder;
     private JsonNode metadata;
+    private String displayLabel;
+    private Boolean blinded;
 }

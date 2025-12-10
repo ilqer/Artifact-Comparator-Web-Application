@@ -20,6 +20,8 @@ public class SubmissionDTO {
     private Integer timeSpentSeconds;
     private Boolean isLocked;
     private JsonNode submissionData;
+    private JsonNode answers;
+    private JsonNode annotationsSnapshot;
     private JsonNode validationErrors;
     private String snapshotDecision;
     private String snapshotExplanation;
@@ -35,4 +37,10 @@ public class SubmissionDTO {
     private String solidViolationSeverity;
     private String solidExplanation;
     private String solidSuggestedFix;
+    private String reviewerStatus;
+    private String reviewerNotes;
+    private Integer reviewerQualityScore;
+    private LocalDateTime reviewedAt;
+    private Long reviewedById;
+    private String reviewedByName;
 }

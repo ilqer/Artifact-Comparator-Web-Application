@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, TextField, Button, FormControl, InputLabel,
   Select, MenuItem, Stepper, Step, StepLabel, IconButton, Divider, Alert, CircularProgress,
-  List, ListItem, ListItemText
+  List, ListItem, ListItemText, Switch, FormControlLabel, Stack
 } from '@mui/material';
 import { ArrowBack, Add, Delete } from '@mui/icons-material';
 import { researcherEvaluationService, userService, studyService } from '../../services/api';
@@ -35,7 +35,8 @@ const CreateEvaluationTask = () => {
     instructions: '',
     artifacts: [],
     participantIds: [],
-    dueDate: ''
+    dueDate: '',
+    blindedMode: false
   });
 
   const steps = ['Task Type', 'Artifacts', 'Assign Participants'];
@@ -449,7 +450,8 @@ const CreateEvaluationTask = () => {
         instructions: task.instructions,
         artifacts: processedArtifacts,
         participantIds: task.participantIds,
-        dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null
+        dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null,
+        blindedMode: task.blindedMode
       };
 
       await researcherEvaluationService.createTask(taskData);
@@ -589,6 +591,22 @@ const CreateEvaluationTask = () => {
       />
 
       <Divider sx={{ my: 3 }} />
+
+      <Paper sx={{ p: 2, mb: 3 }} elevation={0} variant="outlined">
+        <FormControlLabel
+          control={
+            <Switch
+              checked={task.blindedMode}
+              onChange={(e) => setTask({ ...task, blindedMode: e.target.checked })}
+            />
+          }
+          label="Enable Blinded Mode"
+        />
+        <Typography variant="body2" color="text.secondary">
+          When enabled, participants will see anonymized artifact labels (Document A, Document B, …) with file metadata
+          removed. Researchers and reviewers still see the original artifacts.
+        </Typography>
+      </Paper>
 
       <Typography variant="h6" gutterBottom>
         Artifacts ({taskType.artifactType.replace('_', ' ')})

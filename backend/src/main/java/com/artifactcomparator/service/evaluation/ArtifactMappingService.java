@@ -111,5 +111,7 @@ public class ArtifactMappingService {
         dto.setPanelNumber(artifact.getPanelNumber());
         dto.setDisplayOrder(artifact.getDisplayOrder());
         dto.setMetadata(artifact.getMetadata());
+        dto.setDisplayLabel(null);
+        dto.setBlinded(Boolean.FALSE);
     }
 }

@@ -819,6 +819,8 @@ const ArtifactViewer = ({
 
   const renderPanel = (artifact, index) => {
     const zoom = panelStates[index]?.zoom || 1.0;
+    const panelLabel = artifact?.displayLabel || `Panel ${index + 1}`;
+    const isBlinded = Boolean(artifact?.blinded);
 
     return (
       <Box
@@ -832,9 +834,14 @@ const ArtifactViewer = ({
         {/* Panel Header with Zoom Controls */}
         <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Typography variant="subtitle2" color="primary" fontWeight={600}>
-              Panel {index + 1}
-            </Typography>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Typography variant="subtitle2" color="primary" fontWeight={600}>
+                {panelLabel}
+              </Typography>
+              {isBlinded && (
+                <Chip size="small" label="Blinded" color="info" variant="outlined" />
+              )}
+            </Stack>
             <Stack direction="row" spacing={0.5}>
               <Tooltip title="Zoom Out">
                 <IconButton size="small" onClick={() => handleZoomOut(index)} disabled={zoom <= 0.5}>

@@ -1,6 +1,8 @@
 package com.artifactcomparator.dto.evaluation;
 
 import com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO;
+import com.artifactcomparator.model.evaluation.ArtifactReference;
+import com.artifactcomparator.model.evaluation.EvaluationCriterionDefinition;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +21,9 @@ public class SubmissionReviewDetailDTO {
     private TaskTypeDTO taskType;
     private List<ArtifactDTO> artifacts;
     private List<CriteriaItemDTO> criteria;
+    private List<ArtifactReference> artifactReferences;
+    private List<EvaluationCriterionDefinition> dynamicCriteria;
+    private List<ViewerArtifactDTO> viewerArtifacts;
     private List<ScoreEntryDTO> scores;
     private List<AnnotationDTO> annotations;
     private SubmissionDTO submission;
@@ -40,4 +45,10 @@ public class SubmissionReviewDetailDTO {
     private String solidViolationSeverity;
     private String solidExplanation;
     private String solidSuggestedFix;
+    private String reviewerStatus;
+    private String reviewerNotes;
+    private Integer reviewerQualityScore;
+    private Long reviewedById;
+    private String reviewedByName;
+    private java.time.LocalDateTime reviewedAt;
 }

@@ -32,6 +32,7 @@ import GradeSubmissions from './pages/researcher/GradeSubmissions';
 import GradeSubmissionDetail from './pages/researcher/GradeSubmissionDetail';
 import AssignReviewers from './pages/researcher/AssignReviewers';
 import CreateEvaluationTask from './pages/researcher/CreateEvaluationTask';
+import CreateCustomEvaluationTask from './pages/researcher/CreateCustomEvaluationTask';
 import ResearcherEvaluationTasks from './pages/researcher/ResearcherEvaluationTasks';
 import ResearcherEvaluationTaskDetail from './pages/researcher/EvaluationTaskDetail';
 import EvaluationTaskParticipants from './pages/researcher/EvaluationTaskParticipants';
@@ -51,6 +52,9 @@ import ReviewerDashboard from './pages/reviewer/ReviewerDashboard';
 import AssignedReviews from './pages/reviewer/AssignedReviews';
 import ArtifactReview from './pages/reviewer/ArtifactReview';
 import ReviewHistory from './pages/reviewer/ReviewHistory';
+import ReviewerEvaluationView from './pages/reviewer/ReviewerEvaluationView';
+import ReviewerStudyDashboard from './pages/reviewer/ReviewerStudyDashboard';
+import ReviewerEvaluationComparison from './pages/reviewer/ReviewerEvaluationComparison';
 
 // ==================== NEW IMPORTS - Admin Pages (additional) ====================
 import MonitorStudies from './pages/admin/MonitorStudies';
@@ -167,6 +171,14 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <CreateEvaluationTask />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/studies/:studyId/tasks/create-custom"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <CreateCustomEvaluationTask />
                 </PrivateRoute>
               }
             />
@@ -477,6 +489,38 @@ function App() {
             <Route path="/reviewer/reviews" element={<PrivateRoute><AssignedReviews /></PrivateRoute>} />
             <Route path="/reviewer/review/:reviewId" element={<PrivateRoute><ArtifactReview /></PrivateRoute>} />
             <Route path="/reviewer/history" element={<PrivateRoute><ReviewHistory /></PrivateRoute>} />
+            <Route
+              path="/reviewer/studies/:studyId/reviewer-dashboard"
+              element={
+                <PrivateRoute allowedRoles={['REVIEWER']}>
+                  <ReviewerStudyDashboard />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/reviewer/studies/:studyId/evaluations/:assignmentId"
+              element={
+                <PrivateRoute allowedRoles={['REVIEWER']}>
+                  <ReviewerEvaluationView />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/studies/:studyId/reviewer/evaluations/:assignmentId"
+              element={
+                <PrivateRoute allowedRoles={['REVIEWER']}>
+                  <ReviewerEvaluationView />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/reviewer/studies/:studyId/comparison"
+              element={
+                <PrivateRoute allowedRoles={['REVIEWER']}>
+                  <ReviewerEvaluationComparison />
+                </PrivateRoute>
+              }
+            />
 
             {/* ==================== ADMIN ROUTES ==================== */}
             <Route

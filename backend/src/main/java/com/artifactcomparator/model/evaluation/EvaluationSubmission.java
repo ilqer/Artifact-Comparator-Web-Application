@@ -1,5 +1,6 @@
 package com.artifactcomparator.model.evaluation;
 
+import com.artifactcomparator.model.User;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.hypersistence.utils.hibernate.type.json.JsonType;
 import jakarta.persistence.*;
@@ -37,6 +38,14 @@ public class EvaluationSubmission {
     @Type(JsonType.class)
     @Column(name = "submission_data", columnDefinition = "jsonb")
     private JsonNode submissionData;
+
+    @Type(JsonType.class)
+    @Column(name = "answers", columnDefinition = "jsonb")
+    private JsonNode answers;
+
+    @Type(JsonType.class)
+    @Column(name = "annotations_snapshot", columnDefinition = "jsonb")
+    private JsonNode annotationsSnapshot;
 
     @Type(JsonType.class)
     @Column(name = "validation_errors", columnDefinition = "jsonb")
@@ -84,8 +93,31 @@ public class EvaluationSubmission {
     @Column(name = "solid_suggested_fix", columnDefinition = "TEXT")
     private String solidSuggestedFix;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reviewer_status")
+    private ReviewerStatus reviewerStatus;
+
+    @Column(name = "reviewer_notes", columnDefinition = "TEXT")
+    private String reviewerNotes;
+
+    @Column(name = "reviewer_quality_score")
+    private Integer reviewerQualityScore;
+
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by")
+    private User reviewedBy;
+
     @PrePersist
     protected void onCreate() {
         submittedAt = LocalDateTime.now();
+    }
+
+    public enum ReviewerStatus {
+        VALID,
+        SUSPICIOUS,
+        INCOMPLETE
     }
 }

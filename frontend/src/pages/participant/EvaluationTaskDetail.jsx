@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, Button, IconButton, Alert, CircularProgress,
   Tabs, Tab, Divider, Chip, Stack, Dialog, DialogTitle, DialogContent, DialogActions,
   Grid, List, ListItem, ListItemIcon, ListItemText, TextField, FormControl,
-  FormLabel, RadioGroup, Radio, FormControlLabel, MenuItem, FormHelperText, Slider
+  FormLabel, RadioGroup, Radio, FormControlLabel, MenuItem, FormHelperText, Slider, Checkbox
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon, Save as SaveIcon, Send as SendIcon,
@@ -16,6 +16,8 @@ import { evaluationService } from '../../services/api';
 import ArtifactViewer from '../../components/evaluation/ArtifactViewer';
 import AnnotationPanel from '../../components/evaluation/AnnotationPanel';
 import ScoringPanel from '../../components/evaluation/ScoringPanel';
+import ArtifactCard from '../../components/evaluation/ArtifactCard';
+import AnnotationEditorDialog from '../../components/evaluation/AnnotationEditorDialog';
 
 const EvaluationTaskDetail = () => {
   const { assignmentId } = useParams();
@@ -53,6 +55,7 @@ const EvaluationTaskDetail = () => {
   const [solidExplanation, setSolidExplanation] = useState('');
   const [solidSuggestedFix, setSolidSuggestedFix] = useState('');
   const [solidPrincipleError, setSolidPrincipleError] = useState('');
+  const [dynamicAnswers, setDynamicAnswers] = useState({});
 
   const formatDuration = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -74,7 +77,7 @@ const EvaluationTaskDetail = () => {
   const isCloneTask = taskData?.taskType?.artifactType === 'CODE_CLONE';
   const isBugTask = taskData?.taskType?.artifactType === 'BUG_REPORT';
   const isSolidTask = taskData?.taskType?.artifactType === 'SOLID_VIOLATION';
-  const isBugTask = taskData?.taskType?.artifactType === 'BUG_REPORT';
+  const isBlindedTask = Boolean(taskData?.task?.blindedMode ?? taskData?.blindedMode);
 
   const snapshotImageCount = isSnapshotTask
     ? (() => {
@@ -216,6 +219,15 @@ const EvaluationTaskDetail = () => {
         if (submission.solidViolationSeverity) setSolidSeverity(submission.solidViolationSeverity);
         if (submission.solidExplanation) setSolidExplanation(submission.solidExplanation);
         if (submission.solidSuggestedFix) setSolidSuggestedFix(submission.solidSuggestedFix);
+        if (submission.answers) setDynamicAnswers(submission.answers);
+        if (submission.annotationsSnapshot) {
+          const snapshotAnnotations = Array.isArray(submission.annotationsSnapshot)
+            ? submission.annotationsSnapshot
+            : submission.annotationsSnapshot.annotations;
+          if (snapshotAnnotations) {
+            setAnnotations(snapshotAnnotations);
+          }
+        }
       }
     } catch (err) {
       // No submission yet; ignore
@@ -335,7 +347,8 @@ const EvaluationTaskDetail = () => {
         solidViolatedPrinciple: isSolidTask ? solidPrinciple : null,
         solidViolationSeverity: isSolidTask ? solidSeverity : null,
         solidExplanation: isSolidTask ? solidExplanation : null,
-        solidSuggestedFix: isSolidTask ? solidSuggestedFix : null
+        solidSuggestedFix: isSolidTask ? solidSuggestedFix : null,
+        annotations
       };
 
       await evaluationService.submitEvaluation(assignmentId, submissionData);
@@ -772,6 +785,23 @@ const renderSolidCriteria = () => (
     );
   }
 
+  const isDynamicTask = Array.isArray(taskData?.artifactReferences) && taskData.artifactReferences.length > 0;
+
+  if (isDynamicTask) {
+    return (
+      <DynamicEvaluationTaskView
+        assignmentId={assignmentId}
+        taskData={taskData}
+        initialAnswers={dynamicAnswers}
+        initialAnnotations={annotations}
+        onAnswersChange={setDynamicAnswers}
+        onAnnotationsChange={setAnnotations}
+        reload={loadTaskData}
+        isSubmitted={isSubmitted}
+      />
+    );
+  }
+
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
       {/* Header */}
@@ -835,6 +865,12 @@ const renderSolidCriteria = () => (
           />
         )}
       </Box>
+
+      {isBlindedTask && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          Blinded Mode: Artifact origins are hidden for fairness. Document labels have been anonymized.
+        </Alert>
+      )}
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} md={8}>
@@ -1073,5 +1109,367 @@ const renderSolidCriteria = () => (
     </Container>
   );
 };
+
+function DynamicEvaluationTaskView({
+  assignmentId,
+  taskData,
+  initialAnswers,
+  initialAnnotations,
+  onAnswersChange,
+  onAnnotationsChange,
+  reload,
+  isSubmitted
+}) {
+  const [answers, setAnswers] = useState(initialAnswers || {});
+  const [annotationsState, setAnnotationsState] = useState(initialAnnotations || []);
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState('');
+  const [timeSpent, setTimeSpent] = useState(0);
+  const [editorState, setEditorState] = useState({ open: false, annotation: null });
+
+  const criteria = taskData?.dynamicCriteria || [];
+  const viewerArtifacts = taskData?.viewerArtifacts || [];
+  const allowHighlight = Boolean(taskData?.task?.allowHighlight);
+  const allowAnnotation = Boolean(taskData?.task?.allowAnnotation);
+  const allowTagging = Boolean(taskData?.task?.allowTagging);
+  const blindedMode = Boolean(taskData?.task?.blindedMode);
+  const layoutMode = taskData?.task?.layoutMode || 'SINGLE';
+  const annotationArtifacts = useMemo(() => (viewerArtifacts || []).map((artifact) => ({
+    ...artifact,
+    id: artifact.artifactId || artifact.id
+  })), [viewerArtifacts]);
+  const showAnnotationSection = allowAnnotation || allowHighlight || allowTagging;
+
+  useEffect(() => {
+    setAnswers(initialAnswers || {});
+  }, [initialAnswers]);
+
+  useEffect(() => {
+    setAnnotationsState(initialAnnotations || []);
+  }, [initialAnnotations]);
+
+  useEffect(() => {
+    onAnnotationsChange?.(annotationsState);
+  }, [annotationsState, onAnnotationsChange]);
+
+  useEffect(() => {
+    if (isSubmitted) {
+      return undefined;
+    }
+    const interval = setInterval(() => setTimeSpent((prev) => prev + 1), 1000);
+    return () => clearInterval(interval);
+  }, [isSubmitted]);
+
+  const handleChange = (id, value) => {
+    setErrors((prev) => ({ ...prev, [id]: '' }));
+    setAnswers((prev) => ({ ...prev, [id]: value }));
+  };
+
+  const validate = () => {
+    const nextErrors = {};
+    criteria.forEach((criterion) => {
+      if (!criterion.required) return;
+      const value = answers[criterion.id];
+      if (value === undefined || value === null || value === '') {
+        nextErrors[criterion.id] = 'Required';
+      }
+      if (Array.isArray(value) && value.length === 0) {
+        nextErrors[criterion.id] = 'Required';
+      }
+    });
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSubmit = async () => {
+    if (!validate()) return;
+    try {
+      setSubmitting(true);
+      setMessage('');
+      await evaluationService.submitEvaluation(assignmentId, {
+        timeSpentSeconds: timeSpent,
+        answers,
+        annotations: annotationsState
+      });
+      onAnswersChange(answers);
+      setMessage('Evaluation submitted successfully.');
+      await reload();
+    } catch (err) {
+      console.error('Failed to submit evaluation', err);
+      setMessage(err.response?.data?.message || 'Unable to submit evaluation.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleFinishHighlight = (data) => {
+    if (!allowAnnotation || isSubmitted) return;
+    const annotationId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `annotation-${Date.now()}`;
+    setEditorState({
+      open: true,
+      annotation: {
+        id: annotationId,
+        artifactId: data.artifactId,
+        artifactDisplayName: data.artifactDisplayName,
+        text: data.text || '',
+        range: data.range || null,
+        region: data.region || null,
+        tags: [],
+        createdAt: new Date().toISOString()
+      }
+    });
+  };
+
+  const handleSaveAnnotation = (updatedAnnotation) => {
+    const normalized = {
+      ...updatedAnnotation,
+      id: updatedAnnotation.id || ((typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `annotation-${Date.now()}`),
+      createdAt: updatedAnnotation.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    setAnnotationsState((prev) => {
+      const exists = prev.some((annotation) => annotation.id === normalized.id);
+      if (exists) {
+        return prev.map((annotation) => (annotation.id === normalized.id ? normalized : annotation));
+      }
+      return [...prev, normalized];
+    });
+    setEditorState({ open: false, annotation: null });
+  };
+
+  const handleDeleteAnnotation = (annotationId) => {
+    setAnnotationsState((prev) => prev.filter((annotation) => annotation.id !== annotationId));
+  };
+
+  const handleTagUpdate = (annotationId, tags) => {
+    setAnnotationsState((prev) =>
+      prev.map((annotation) => (annotation.id === annotationId ? { ...annotation, tags } : annotation))
+    );
+  };
+
+  const handleCreateFromPanel = () => {
+    if (!allowAnnotation || isSubmitted) return;
+    const defaultArtifact = annotationArtifacts[0];
+    const annotationId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `annotation-${Date.now()}`;
+    setEditorState({
+      open: true,
+      annotation: {
+        id: annotationId,
+        artifactId: defaultArtifact?.id,
+        text: '',
+        tags: [],
+        createdAt: new Date().toISOString()
+      }
+    });
+  };
+
+  const renderField = (criterion) => {
+    const value = answers[criterion.id];
+    const disabled = submitting || isSubmitted;
+    switch (criterion.type) {
+      case 'rating':
+        return (
+          <Box sx={{ px: 2 }}>
+            <Slider
+              min={criterion.scaleMin ?? 1}
+              max={criterion.scaleMax ?? 5}
+              value={typeof value === 'number' ? value : criterion.scaleMin ?? 1}
+              onChange={(_, newValue) => handleChange(criterion.id, newValue)}
+              valueLabelDisplay="auto"
+              disabled={disabled}
+            />
+          </Box>
+        );
+      case 'single-choice':
+        return (
+          <RadioGroup value={value ?? ''} onChange={(e) => handleChange(criterion.id, e.target.value)}>
+            {(criterion.options || []).map((option) => (
+              <FormControlLabel
+                key={option}
+                value={option}
+                control={<Radio />}
+                label={option}
+                disabled={disabled}
+              />
+            ))}
+          </RadioGroup>
+        );
+      case 'multi-choice':
+        return (
+          <Stack spacing={1}>
+            {(criterion.options || []).map((option) => {
+              const selected = Array.isArray(value) ? value : [];
+              return (
+                <FormControlLabel
+                  key={option}
+                  control={
+                    <Checkbox
+                      checked={selected.includes(option)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          handleChange(criterion.id, [...selected, option]);
+                        } else {
+                          handleChange(criterion.id, selected.filter((item) => item !== option));
+                        }
+                      }}
+                      disabled={disabled}
+                    />
+                  }
+                  label={option}
+                />
+              );
+            })}
+          </Stack>
+        );
+      case 'yes-no':
+        return (
+          <Stack direction="row" spacing={2}>
+            {['Yes', 'No'].map((option) => (
+              <Button
+                key={option}
+                variant={value === option ? 'contained' : 'outlined'}
+                onClick={() => handleChange(criterion.id, option)}
+                disabled={disabled}
+              >
+                {option}
+              </Button>
+            ))}
+          </Stack>
+        );
+      default:
+        return (
+          <TextField
+            fullWidth
+            multiline
+            minRows={criterion.type === 'text' ? 3 : 1}
+            value={value ?? ''}
+            onChange={(e) => handleChange(criterion.id, e.target.value)}
+            placeholder={criterion.placeholder}
+            disabled={disabled}
+          />
+        );
+    }
+  };
+
+  const columnWidth = layoutMode === 'THREE_WAY' ? 4 : layoutMode === 'SIDE_BY_SIDE' ? 6 : 12;
+
+  return (
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Stack spacing={3}>
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            {taskData?.task?.title || 'Evaluation Task'}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {taskData?.task?.instructions}
+          </Typography>
+          <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+            {allowHighlight && <Chip label="Highlight" size="small" />}
+            {allowAnnotation && <Chip label="Annotation" size="small" />}
+            {allowTagging && <Chip label="Tagging" size="small" />}
+            {blindedMode && <Chip label="Blinded" size="small" />}
+          </Stack>
+        </Box>
+
+        <Paper variant="outlined" sx={{ p: 3 }}>
+          <Typography variant="h6" sx={{ mb: 2 }}>
+            Artifacts
+          </Typography>
+          <Grid container spacing={2}>
+            {viewerArtifacts.map((artifact) => (
+              <Grid item xs={12} md={columnWidth} key={(artifact.artifactId || '') + artifact.displayName}>
+                <ArtifactCard
+                  artifact={artifact}
+                  annotations={annotationsState}
+                  allowHighlight={allowHighlight}
+                  allowAnnotation={allowAnnotation}
+                  allowTagging={allowTagging}
+                  readOnly={isSubmitted}
+                  onStartHighlight={() => {}}
+                  onFinishHighlight={handleFinishHighlight}
+                  onDeleteAnnotation={handleDeleteAnnotation}
+                  onUpdateAnnotation={(annotation) => !isSubmitted && setEditorState({ open: true, annotation })}
+                  onTagAnnotation={handleTagUpdate}
+                />
+              </Grid>
+            ))}
+          </Grid>
+        </Paper>
+
+        <Paper variant="outlined" sx={{ p: 3 }}>
+          <Typography variant="h6" sx={{ mb: 2 }}>
+            Criteria
+          </Typography>
+          <Stack spacing={2}>
+            {criteria.map((criterion) => (
+              <Box key={criterion.id}>
+                <Typography fontWeight={600}>{criterion.name || 'Untitled Criterion'}</Typography>
+                {criterion.description && (
+                  <Typography variant="body2" color="text.secondary">
+                    {criterion.description}
+                  </Typography>
+                )}
+                {renderField(criterion)}
+                {errors[criterion.id] && (
+                  <Typography variant="caption" color="error">
+                    {errors[criterion.id]}
+                  </Typography>
+                )}
+              </Box>
+            ))}
+          </Stack>
+        </Paper>
+
+        {showAnnotationSection && (
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Annotations
+            </Typography>
+            <AnnotationPanel
+              annotations={annotationsState}
+              artifacts={annotationArtifacts}
+              onDelete={isSubmitted ? undefined : handleDeleteAnnotation}
+              onEdit={isSubmitted ? undefined : (annotation) => setEditorState({ open: true, annotation })}
+              onCreate={isSubmitted ? undefined : handleCreateFromPanel}
+              readOnly={isSubmitted}
+              allowTagging={allowTagging}
+            />
+          </Paper>
+        )}
+
+        {message && (
+          <Alert severity={message.includes('successfully') ? 'success' : 'error'}>
+            {message}
+          </Alert>
+        )}
+
+        <Stack direction="row" justifyContent="space-between" alignItems="center">
+          <Typography variant="body2" color="text.secondary">
+            Time Spent: {Math.floor(timeSpent / 60)}m {timeSpent % 60}s
+          </Typography>
+          <Button variant="contained" onClick={handleSubmit} disabled={submitting || isSubmitted}>
+            {isSubmitted ? 'Submitted' : 'Submit Evaluation'}
+          </Button>
+        </Stack>
+      </Stack>
+
+      <AnnotationEditorDialog
+        open={editorState.open}
+        annotation={editorState.annotation}
+        artifacts={annotationArtifacts}
+        allowTagging={allowTagging}
+        onCancel={() => setEditorState({ open: false, annotation: null })}
+        onSave={handleSaveAnnotation}
+      />
+    </Container>
+  );
+}
 
 export default EvaluationTaskDetail;

@@ -144,6 +144,13 @@ const SubmissionReviewDetail = () => {
   }
 
   const { assignment, submission } = detail;
+  const annotationSnapshot = submission?.annotationsSnapshot;
+  const snapshotAnnotations = Array.isArray(annotationSnapshot)
+    ? annotationSnapshot
+    : annotationSnapshot?.annotations;
+  const combinedAnnotations = (snapshotAnnotations && snapshotAnnotations.length)
+    ? snapshotAnnotations
+    : (detail.annotations || []);
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -355,12 +362,12 @@ const SubmissionReviewDetail = () => {
             <Typography variant="h6" fontWeight={600} gutterBottom>
               Annotations
             </Typography>
-            {detail.annotations && detail.annotations.length > 0 ? (
+            {combinedAnnotations && combinedAnnotations.length > 0 ? (
               <AnnotationPanel
-                annotations={detail.annotations}
+                annotations={combinedAnnotations}
                 artifacts={detail.artifacts || []}
                 readOnly
-                onDelete={() => {}}
+                allowTagging
               />
             ) : (
               <Typography variant="body2" color="text.secondary">

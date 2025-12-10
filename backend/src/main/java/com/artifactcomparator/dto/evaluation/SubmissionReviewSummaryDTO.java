@@ -46,4 +46,10 @@ public class SubmissionReviewSummaryDTO {
     private String solidExplanation;
     private String solidSuggestedFix;
     private Integer annotationCount;
+    private String reviewerStatus;
+    private Integer reviewerQualityScore;
+    private String reviewerNotes;
+    private Long reviewedById;
+    private String reviewedByName;
+    private LocalDateTime reviewedAt;
 }
