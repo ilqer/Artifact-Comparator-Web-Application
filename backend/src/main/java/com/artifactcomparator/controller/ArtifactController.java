@@ -1,15 +1,16 @@
 package com.artifactcomparator.controller;
 
-import com.artifactcomparator.dto.ArtifactResponseDTO;
-import com.artifactcomparator.dto.AssignArtifactsRequest;
-import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.AddTagsToArtifactRequest;
+import com.artifactcomparator.dto.ArtifactAnalyticsResponse;
+import com.artifactcomparator.dto.ArtifactResponseDTO;
+import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.repository.StudyRepository;
 import com.artifactcomparator.security.CustomUserDetailsService;
 import com.artifactcomparator.service.ArtifactService;
+import com.artifactcomparator.service.ArtifactAnalysisService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -31,6 +32,7 @@ public class ArtifactController {
 
     private final ArtifactService artifactService;
     private final StudyRepository studyRepository;
+    private final ArtifactAnalysisService artifactAnalysisService;
 
     // UC2-1: upload
     @PostMapping
@@ -96,6 +98,16 @@ public class ArtifactController {
         User user = principal.getUser();
         ArtifactResponseDTO artifact = artifactService.getArtifactById(id, user);
         return ResponseEntity.ok(artifact);
+    }
+
+    @GetMapping("/{id}/analytics")
+    public ResponseEntity<ArtifactAnalyticsResponse> getAnalytics(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        ArtifactAnalyticsResponse analytics = artifactAnalysisService.analyzeArtifact(id, user);
+        return ResponseEntity.ok(analytics);
     }
 
     // UC2-3: Download artifact

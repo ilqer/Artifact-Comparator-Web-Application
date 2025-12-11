@@ -1,7 +1,9 @@
 package com.artifactcomparator.service.evaluation;
 
 import com.artifactcomparator.dto.evaluation.*;
+import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.evaluation.*;
+import com.artifactcomparator.repository.ArtifactRepository;
 import com.artifactcomparator.repository.evaluation.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -10,8 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +27,7 @@ public class TaskAssignmentService {
     private final CriteriaItemRepository criteriaRepository;
     private final EvaluationDraftRepository draftRepository;
     private final ArtifactMappingService artifactMappingService;
+    private final ArtifactRepository storedArtifactRepository;
 
     @Transactional(readOnly = true)
     public Page<AssignmentDTO> getMyAssignedTasks(Long participantId, Pageable pageable) {
@@ -50,9 +55,14 @@ public class TaskAssignmentService {
         // Load artifacts
         List<com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO> artifacts =
             artifactMappingService.getArtifactsForTask(task.getId());
+        if (Boolean.TRUE.equals(task.getBlindedMode())) {
+            artifacts = applyBlindedPresentation(task, artifacts);
+        }
 
         // Load criteria
-        List<CriteriaItemDTO> criteria = getCriteriaForTaskType(taskType.getId());
+        List<CriteriaItemDTO> criteria = taskType != null
+            ? getCriteriaForTaskType(taskType.getId())
+            : java.util.Collections.emptyList();
 
         // Load existing draft if any
         DraftDataDTO draft = draftRepository.findByAssignmentId(assignmentId)
@@ -62,9 +72,12 @@ public class TaskAssignmentService {
         return EvaluationTaskDetailDTO.builder()
             .assignment(convertToDTO(assignment))
             .task(convertTaskToDTO(task))
-            .taskType(convertTaskTypeToDTO(taskType))
+            .taskType(taskType != null ? convertTaskTypeToDTO(taskType) : null)
             .artifacts(artifacts)
             .criteria(criteria)
+            .artifactReferences(task.getArtifacts())
+            .dynamicCriteria(task.getCriteria())
+            .viewerArtifacts(buildViewerArtifacts(task, artifacts))
             .draft(draft)
             .build();
     }
@@ -104,16 +117,16 @@ public class TaskAssignmentService {
             .dueDate(assignment.getDueDate())
             .startedAt(assignment.getStartedAt())
             .submittedAt(assignment.getSubmittedAt())
-            .taskTypeName(task.getTaskType().getName())
-            .layoutMode(task.getTaskType().getLayoutMode().name())
-            .comparisonMode(task.getTaskType().getComparisonMode().name())
+            .taskTypeName(task.getTaskType() != null ? task.getTaskType().getName() : null)
+            .layoutMode(task.getTaskType() != null ? task.getTaskType().getLayoutMode().name() : null)
+            .comparisonMode(task.getTaskType() != null ? task.getTaskType().getComparisonMode().name() : null)
             .build();
     }
 
     private EvaluationTaskDTO convertTaskToDTO(EvaluationTask task) {
         return EvaluationTaskDTO.builder()
             .id(task.getId())
-            .taskTypeId(task.getTaskType().getId())
+            .taskTypeId(task.getTaskType() != null ? task.getTaskType().getId() : null)
             .studyId(task.getStudy() != null ? task.getStudy().getId() : null)
             .title(task.getTitle())
             .description(task.getDescription())
@@ -124,10 +137,25 @@ public class TaskAssignmentService {
             .createdByName(task.getCreatedBy() != null ? task.getCreatedBy().getFullName() : null)
             .createdAt(task.getCreatedAt())
             .updatedAt(task.getUpdatedAt())
+            .allowHighlight(task.getAllowHighlight())
+            .allowAnnotation(task.getAllowAnnotation())
+            .allowTagging(task.getAllowTagging())
+            .layoutMode(task.getLayoutMode() != null ? task.getLayoutMode().name() : null)
+            .cloneOriginalCodeContent(task.getCloneOriginalCodeContent())
+            .cloneCloneCodeContent(task.getCloneCloneCodeContent())
+            .bugReportJson(task.getBugReportJson())
+            .solidJson(task.getSolidJson())
+            .blindedMode(task.getBlindedMode())
+            .blindedOrder(task.getBlindedOrder())
+            .artifacts(task.getArtifacts())
+            .criteria(task.getCriteria())
             .build();
     }
 
     private TaskTypeDTO convertTaskTypeToDTO(TaskType taskType) {
+        if (taskType == null) {
+            return null;
+        }
         return TaskTypeDTO.builder()
             .id(taskType.getId())
             .name(taskType.getName())
@@ -162,5 +190,141 @@ public class TaskAssignmentService {
             .draftData(draft.getDraftData())
             .lastSavedAt(draft.getLastSavedAt())
             .build();
+    }
+
+    private List<com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO> applyBlindedPresentation(
+        EvaluationTask task,
+        List<com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO> artifacts
+    ) {
+        List<Integer> order = ensureBlindedOrder(task, artifacts.size());
+        if (order.isEmpty()) {
+            return artifacts;
+        }
+
+        Map<Integer, com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO> byOrder = artifacts.stream()
+            .collect(Collectors.toMap(
+                dto -> dto.getDisplayOrder() != null ? dto.getDisplayOrder() : 0,
+                Function.identity(),
+                (left, right) -> left
+            ));
+
+        List<com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO> reordered = new ArrayList<>();
+        for (int i = 0; i < order.size(); i++) {
+            com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO dto = byOrder.get(order.get(i));
+            if (dto == null) {
+                continue;
+            }
+            dto.setDisplayOrder(i + 1);
+            dto.setDisplayLabel(buildDocumentLabel(i));
+            dto.setBlinded(Boolean.TRUE);
+            dto.setMetadata(null);
+            reordered.add(dto);
+        }
+        return reordered;
+    }
+
+    private List<ViewerArtifactDTO> buildViewerArtifacts(
+        EvaluationTask task,
+        List<com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO> legacyArtifacts
+    ) {
+        if (task.getArtifacts() != null && !task.getArtifacts().isEmpty()) {
+            List<ArtifactReference> references = new ArrayList<>(task.getArtifacts());
+            references.sort(Comparator.comparing(ref -> ref.getDisplayOrder() != null ? ref.getDisplayOrder() : 0));
+
+            if (Boolean.TRUE.equals(task.getBlindedMode()) && task.getBlindedOrder() != null && !task.getBlindedOrder().isEmpty()) {
+                List<ArtifactReference> reordered = new ArrayList<>();
+                for (Integer displayOrder : task.getBlindedOrder()) {
+                    references.stream()
+                        .filter(ref -> Objects.equals(ref.getDisplayOrder(), displayOrder))
+                        .findFirst()
+                        .ifPresent(reordered::add);
+                }
+                if (!reordered.isEmpty()) {
+                    references = reordered;
+                }
+            }
+
+            List<ArtifactReference> finalReferences = references;
+            return IntStream.range(0, finalReferences.size())
+                .mapToObj(index -> buildReferenceViewerArtifact(task, finalReferences.get(index), index))
+                .filter(Objects::nonNull)
+                .toList();
+        }
+
+        if (legacyArtifacts == null || legacyArtifacts.isEmpty()) {
+            return List.of();
+        }
+
+        List<com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO> orderedLegacy = new ArrayList<>(legacyArtifacts);
+        orderedLegacy.sort(Comparator.comparing(dto -> dto.getDisplayOrder() != null ? dto.getDisplayOrder() : 0));
+
+        List<com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO> finalOrderedLegacy = orderedLegacy;
+        return IntStream.range(0, finalOrderedLegacy.size())
+            .mapToObj(index -> {
+                com.artifactcomparator.dto.evaluation.artifact.ArtifactDTO artifact = finalOrderedLegacy.get(index);
+                String displayName = artifact.getDisplayLabel();
+                if (displayName == null || displayName.isBlank()) {
+                    displayName = "Artifact " + (char) ('A' + index);
+                }
+                return ViewerArtifactDTO.builder()
+                    .artifactId(artifact.getId())
+                    .displayName(displayName)
+                    .displayOrder(index + 1)
+                    .mimeType("application/octet-stream")
+                    .url(artifact.getId() != null ? "/api/artifacts/" + artifact.getId() + "/download" : null)
+                    .build();
+            })
+            .toList();
+    }
+
+    private ViewerArtifactDTO buildReferenceViewerArtifact(EvaluationTask task, ArtifactReference reference, int index) {
+        String label = reference.getDisplayLabel();
+        if (Boolean.TRUE.equals(task.getBlindedMode())) {
+            label = "Artifact " + (char) ('A' + index);
+        } else if (label == null || label.isBlank()) {
+            label = "Artifact " + (index + 1);
+        }
+
+        Artifact artifact = null;
+        if (reference.getArtifactId() != null) {
+            artifact = storedArtifactRepository.findById(reference.getArtifactId())
+                .orElse(null);
+        }
+
+        return ViewerArtifactDTO.builder()
+            .artifactId(reference.getArtifactId())
+            .displayName(label)
+            .displayOrder(reference.getDisplayOrder())
+            .mimeType(artifact != null ? artifact.getContentType() : "application/octet-stream")
+            .url(reference.getArtifactId() != null ? "/api/artifacts/" + reference.getArtifactId() + "/download" : null)
+            .build();
+    }
+
+    private List<Integer> ensureBlindedOrder(EvaluationTask task, int artifactCount) {
+        List<Integer> order = task.getBlindedOrder();
+        if (artifactCount <= 0) {
+            return List.of();
+        }
+        if (order == null || order.size() != artifactCount) {
+            order = new ArrayList<>();
+            for (int i = 1; i <= artifactCount; i++) {
+                order.add(i);
+            }
+            java.util.Collections.shuffle(order);
+            task.setBlindedOrder(order);
+            taskRepository.save(task);
+        }
+        return order;
+    }
+
+    private String buildDocumentLabel(int index) {
+        int value = index;
+        StringBuilder sb = new StringBuilder();
+        do {
+            int remainder = value % 26;
+            sb.insert(0, (char) ('A' + remainder));
+            value = value / 26 - 1;
+        } while (value >= 0);
+        return "Document " + sb;
     }
 }

@@ -54,6 +54,20 @@ const decisionLabels = {
   EXPECTED_CHANGE: 'No — Expected change'
 };
 
+const cloneRelationshipLabels = {
+  EXACT_COPY: 'Exact Copy',
+  RENAMED_COPY: 'Renamed Copy',
+  RESTRUCTURED_COPY: 'Restructured Copy',
+  DIFFERENT_IMPLEMENTATION: 'Different Implementation',
+  NO_RELATION: 'No Relation'
+};
+
+const bugReproLabels = {
+  YES: 'Yes',
+  NO: 'No',
+  UNCLEAR: 'Unclear'
+};
+
 const SubmissionReviewDetail = () => {
   const { taskId, assignmentId } = useParams();
   const navigate = useNavigate();
@@ -80,6 +94,9 @@ const SubmissionReviewDetail = () => {
   };
 
   const isSnapshotTask = detail?.taskType?.artifactType === 'SNAPSHOT';
+  const isCloneTask = detail?.taskType?.artifactType === 'CODE_CLONE';
+  const isBugTask = detail?.taskType?.artifactType === 'BUG_REPORT';
+  const isSolidTask = detail?.taskType?.artifactType === 'SOLID_VIOLATION';
   const layoutMode = detail?.assignment?.layoutMode || detail?.taskType?.layoutMode || 'SINGLE_PANEL';
   const criteriaMap = useMemo(() => {
     const map = new Map();
@@ -127,6 +144,13 @@ const SubmissionReviewDetail = () => {
   }
 
   const { assignment, submission } = detail;
+  const annotationSnapshot = submission?.annotationsSnapshot;
+  const snapshotAnnotations = Array.isArray(annotationSnapshot)
+    ? annotationSnapshot
+    : annotationSnapshot?.annotations;
+  const combinedAnnotations = (snapshotAnnotations && snapshotAnnotations.length)
+    ? snapshotAnnotations
+    : (detail.annotations || []);
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -209,6 +233,50 @@ const SubmissionReviewDetail = () => {
                   </Typography>
                   <Typography variant="body2">
                     {detail.snapshotExplanation || 'No explanation provided.'}
+                  </Typography>
+                </Stack>
+              ) : isCloneTask ? (
+                <Stack spacing={1}>
+                  <Typography variant="h6" fontWeight={600}>
+                    {cloneRelationshipLabels[detail.cloneRelationship] || detail.cloneRelationship || 'No relationship selected'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Similarity: {detail.cloneSimilarity !== undefined && detail.cloneSimilarity !== null
+                      ? `${detail.cloneSimilarity}%`
+                      : '—'}
+                  </Typography>
+                  <Typography variant="body2">
+                    {detail.cloneNotes || 'No additional notes were provided.'}
+                  </Typography>
+                </Stack>
+              ) : isBugTask ? (
+                <Stack spacing={1}>
+                  <Typography variant="h6" fontWeight={600}>
+                    {detail.bugSeverity || 'No severity selected'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Reproducible: {detail.bugReproducible ? bugReproLabels[detail.bugReproducible] || detail.bugReproducible : '—'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Category: {detail.bugCategory || '—'}
+                  </Typography>
+                  <Typography variant="body2">
+                    {detail.bugNotes || 'No notes were provided.'}
+                  </Typography>
+                </Stack>
+              ) : isSolidTask ? (
+                <Stack spacing={1}>
+                  <Typography variant="h6" fontWeight={600}>
+                    {detail.solidViolatedPrinciple || 'No principle selected'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Severity: {detail.solidViolationSeverity || '—'}
+                  </Typography>
+                  <Typography variant="body2">
+                    {detail.solidExplanation || 'No explanation was provided.'}
+                  </Typography>
+                  <Typography variant="body2">
+                    Suggested Fix: {detail.solidSuggestedFix || '—'}
                   </Typography>
                 </Stack>
               ) : (
@@ -294,12 +362,12 @@ const SubmissionReviewDetail = () => {
             <Typography variant="h6" fontWeight={600} gutterBottom>
               Annotations
             </Typography>
-            {detail.annotations && detail.annotations.length > 0 ? (
+            {combinedAnnotations && combinedAnnotations.length > 0 ? (
               <AnnotationPanel
-                annotations={detail.annotations}
+                annotations={combinedAnnotations}
                 artifacts={detail.artifacts || []}
                 readOnly
-                onDelete={() => {}}
+                allowTagging
               />
             ) : (
               <Typography variant="body2" color="text.secondary">

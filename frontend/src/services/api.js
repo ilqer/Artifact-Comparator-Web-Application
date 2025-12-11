@@ -192,17 +192,18 @@ export const reviewerAssignmentService = {
 // Participant evaluation reviews (for reviewers)
 export const evaluationReviewService = {
   // Reviewer: kendisine atanmış participant değerlendirmeleri listesi
-  getAssignedReviews: () => api.get('/api/evaluation-reviews'),
+  getAssignedReviews: () => api.get('/api/reviewer/evaluations/history'),
 
   // Reviewer: tek bir evaluation review detay
-  getReviewDetail: (reviewId) => api.get(`/api/evaluation-reviews/${reviewId}`),
+  getReviewDetail: (reviewId) =>
+    api.get(`/api/reviewer/evaluations/assignments/${reviewId}`),
 
   // Reviewer: evaluation için karar (approve / reject / flag) gönderme
   submitReviewDecision: (reviewId, payload) =>
-    api.post(`/api/evaluation-reviews/${reviewId}/decision`, payload),
+    api.post(`/api/reviewer/evaluations/assignments/${reviewId}/decision`, payload),
 
   // Reviewer: geçmişte tamamladığı review'lar
-  getReviewHistory: () => api.get('/api/evaluation-reviews/history'),
+  getReviewHistory: () => api.get('/api/reviewer/evaluations/history'),
 };
 
 // Evaluation Task Service (UC5 - New Evaluation System)
@@ -256,6 +257,22 @@ export const evaluationService = {
     }),
 };
 
+export const reviewerEvaluationService = {
+  getEvaluationDetail: (studyId, assignmentId) =>
+    api.get(`/api/reviewer/studies/${studyId}/evaluations/${assignmentId}`),
+
+  submitReviewerDecision: (studyId, assignmentId, payload) =>
+    api.post(`/api/reviewer/studies/${studyId}/evaluations/${assignmentId}/decision`, payload),
+
+  getDashboard: (studyId, params = {}) =>
+    api.get(`/api/reviewer/studies/${studyId}/reviewer-dashboard`, { params }),
+
+  getComparison: (studyId, taskId, params = {}) =>
+    api.get(`/api/reviewer/studies/${studyId}/evaluate-comparison`, {
+      params: { taskId, ...params },
+    }),
+};
+
 // Researcher Evaluation Service (Task Creation & Management)
 export const researcherEvaluationService = {
   // Task Type Management
@@ -302,6 +319,16 @@ export const researcherEvaluationService = {
       params: { format },
       responseType: 'blob',
     }),
+  createCustomTask: (studyId, payload) =>
+    api.post(`/api/studies/${studyId}/evaluation-tasks/custom`, payload),
+  addTaskParticipants: (taskId, payload) =>
+    api.post(`/api/evaluation-tasks/${taskId}/participants`, payload),
+  getEvaluationTaskDetail: (taskId) =>
+    api.get(`/api/evaluation-tasks/${taskId}`),
+  getEvaluationTemplates: () =>
+    api.get('/api/evaluation-task-templates'),
+  applyEvaluationTemplate: (templateId) =>
+    api.post('/api/evaluation-task-templates/apply', { templateId }),
 
   // Image Upload for Snapshot Artifacts
   uploadImage: (formData) =>

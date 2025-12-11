@@ -82,7 +82,13 @@ export default function ReviewerDashboard(props) {
               break;
           }
 
+          const flaggedCount = a.flaggedEvaluations ?? 0;
+          if (flaggedCount > 0 && status !== 'completed') {
+            status = 'flagged';
+          }
+
           return {
+            studyId: a.studyId,
             id: a.id,
             studyName: a.studyTitle || 'Untitled study',
 
@@ -101,7 +107,7 @@ export default function ReviewerDashboard(props) {
             // İlerleme ve sayılar doğrudan ReviewerAssignmentDTO'dan:
             completeness: a.progressPercentage ?? 0,
             artifactsCount: a.totalEvaluations ?? 0,
-            issuesFound: a.flaggedEvaluations ?? 0,
+            issuesFound: flaggedCount,
           };
         });
 
@@ -250,7 +256,7 @@ export default function ReviewerDashboard(props) {
             onClick={() => {
               const flagged = reviews.filter(r => r.status === 'flagged');
               if (flagged.length > 0) {
-                navigate(`/reviewer/review/${flagged[0].id}`);
+                navigate(`/reviewer/studies/${flagged[0].studyId}/reviewer-dashboard`);
               }
             }}
             disabled={flaggedReviews.length === 0}
@@ -302,9 +308,12 @@ export default function ReviewerDashboard(props) {
                           <Button 
                             variant="contained" 
                             size="small"
-                            onClick={() => navigate(`/reviewer/review/${review.id}`)}
+                            disabled={!review.studyId}
+                            onClick={() =>
+                              navigate(`/reviewer/studies/${review.studyId}/reviewer-dashboard`)
+                            }
                           >
-                            Review
+                            Open Workspace
                           </Button>
                         }
                       >
@@ -373,9 +382,12 @@ export default function ReviewerDashboard(props) {
                           <Button 
                             size="small" 
                             color="error"
-                            onClick={() => navigate(`/reviewer/review/${review.id}`)}
+                            disabled={!review.studyId}
+                            onClick={() =>
+                              navigate(`/reviewer/studies/${review.studyId}/reviewer-dashboard`)
+                            }
                           >
-                            Review
+                            Open Workspace
                           </Button>
                         }
                       >

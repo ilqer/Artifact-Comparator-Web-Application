@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box, Paper, Typography, Divider, IconButton, Tooltip, Stack, Chip, Button,
-  ToggleButtonGroup, ToggleButton, CircularProgress
+  ToggleButtonGroup, ToggleButton, CircularProgress, Dialog, DialogTitle,
+  DialogContent, DialogActions
 } from '@mui/material';
 import {
   ZoomIn, ZoomOut, ZoomOutMap, ViewColumn, ViewDay, ViewModule,
-  Image as ImageIcon
+  Image as ImageIcon, ContentCopy, OpenInFull, Fullscreen, Close as CloseIcon,
+  Sync, SyncDisabled
 } from '@mui/icons-material';
 import { Allotment } from 'allotment';
 import 'allotment/dist/style.css';
@@ -127,6 +129,56 @@ const ArtifactViewer = ({
     });
     return initialStates;
   });
+  const [cloneViewerState, setCloneViewerState] = useState({});
+  const cloneScrollRefs = useRef({});
+  const isSyncingCloneScroll = useRef(false);
+
+  const getDefaultCloneState = () => ({
+    expandedPanel: null,
+    syncScroll: true,
+    fullscreenPanel: null
+  });
+
+  const getCloneState = (artifactId) => {
+    return cloneViewerState[artifactId] || getDefaultCloneState();
+  };
+
+  const updateCloneState = (artifactId, updates) => {
+    setCloneViewerState((prev) => ({
+      ...prev,
+      [artifactId]: {
+        ...getDefaultCloneState(),
+        ...(prev[artifactId] || {}),
+        ...updates
+      }
+    }));
+  };
+
+  const assignCloneScrollRef = (artifactId, panelKey, element) => {
+    if (!cloneScrollRefs.current[artifactId]) {
+      cloneScrollRefs.current[artifactId] = {};
+    }
+    cloneScrollRefs.current[artifactId][panelKey] = element;
+  };
+
+  const handleCloneScrollSync = (artifactId, panelKey, event) => {
+    const state = getCloneState(artifactId);
+    if (!state.syncScroll || isSyncingCloneScroll.current) {
+      return;
+    }
+
+    const otherKey = panelKey === 'ORIGINAL' ? 'CLONE' : 'ORIGINAL';
+    const targetElement = cloneScrollRefs.current[artifactId]?.[otherKey];
+    if (!targetElement) {
+      return;
+    }
+
+    isSyncingCloneScroll.current = true;
+    targetElement.scrollTop = event.currentTarget.scrollTop;
+    requestAnimationFrame(() => {
+      isSyncingCloneScroll.current = false;
+    });
+  };
 
   // Update layout when prop changes
   useEffect(() => {
@@ -203,169 +255,437 @@ const ArtifactViewer = ({
     window.getSelection().removeAllRanges();
   };
 
-  const renderBugReportArtifact = (artifact, panelNumber) => (
-    <Box>
-      <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
-        <Chip label={artifact.severity || 'N/A'} color="error" size="small" />
-        <Chip label={artifact.priority || 'N/A'} color="warning" size="small" />
-        <Chip label={artifact.status || 'Open'} size="small" variant="outlined" />
-      </Stack>
+  const renderBugReportArtifact = (artifact, panelNumber) => {
+    const rawJson = artifact.additionalData || artifact.metadata;
+    let prettyJson = null;
+    if (rawJson) {
+      if (typeof rawJson === 'string') {
+        try {
+          prettyJson = JSON.stringify(JSON.parse(rawJson), null, 2);
+        } catch (err) {
+          prettyJson = rawJson;
+        }
+      } else {
+        try {
+          prettyJson = JSON.stringify(rawJson, null, 2);
+        } catch (err) {
+          prettyJson = String(rawJson);
+        }
+      }
+    }
 
-      <Typography variant="h6" gutterBottom fontWeight={600}>
-        {artifact.title || 'Bug Report'}
-      </Typography>
-
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="caption" color="text.secondary" fontWeight={600}>
-          Description:
-        </Typography>
-        <Typography
-          variant="body2"
-          sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}
-          onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
-        >
-          {artifact.description || 'No description provided'}
-        </Typography>
-      </Box>
-
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="caption" color="text.secondary" fontWeight={600}>
-          Steps to Reproduce:
-        </Typography>
-        <Typography
-          variant="body2"
-          sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1, whiteSpace: 'pre-wrap' }}
-          onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
-        >
-          {artifact.stepsToReproduce || 'No steps provided'}
-        </Typography>
-      </Box>
-
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="caption" color="text.secondary" fontWeight={600}>
-          Expected Result:
-        </Typography>
-        <Typography
-          variant="body2"
-          sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}
-          onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
-        >
-          {artifact.expectedResult || 'No expected result provided'}
-        </Typography>
-      </Box>
-
+    return (
       <Box>
-        <Typography variant="caption" color="text.secondary" fontWeight={600}>
-          Actual Result:
-        </Typography>
-        <Typography
-          variant="body2"
-          sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}
-          onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
-        >
-          {artifact.actualResult || 'No actual result provided'}
-        </Typography>
-      </Box>
+        <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
+          <Chip label={artifact.severity ? `Severity: ${artifact.severity}` : 'Severity: N/A'} color="error" size="small" />
+          <Chip label={artifact.priority ? `Priority: ${artifact.priority}` : 'Priority: N/A'} color="warning" size="small" />
+          <Chip label={artifact.status || 'Open'} size="small" variant="outlined" />
+        </Stack>
 
-      {artifact.environment && (
-        <Box sx={{ mt: 2 }}>
+        <Typography variant="h6" gutterBottom fontWeight={600}>
+          {artifact.title || 'Bug Report Artifact'}
+        </Typography>
+
+        <Box sx={{ mb: 2 }}>
           <Typography variant="caption" color="text.secondary" fontWeight={600}>
-            Environment:
-          </Typography>
-          <Typography variant="body2" sx={{ mt: 0.5 }}>
-            {artifact.environment}
-          </Typography>
-        </Box>
-      )}
-    </Box>
-  );
-
-  const renderCodeCloneArtifact = (artifact, panelNumber) => (
-    <Box>
-      <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
-        <Chip label={artifact.language || artifact.programmingLanguage || 'Unknown'} color="primary" size="small" />
-        {artifact.similarityScore && (
-          <Chip
-            label={`Similarity: ${(artifact.similarityScore * 100).toFixed(1)}%`}
-            color="info"
-            size="small"
-          />
-        )}
-      </Stack>
-
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-          Code Snippet 1:
-        </Typography>
-        <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', overflow: 'hidden' }}>
-          <SyntaxHighlighter
-            language={(artifact.language || artifact.programmingLanguage)?.toLowerCase() || 'javascript'}
-            style={vscDarkPlus}
-            showLineNumbers
-            onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
-          >
-            {artifact.codeSnippet1 || '// No code provided'}
-          </SyntaxHighlighter>
-        </Paper>
-      </Box>
-
-      <Box>
-        <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-          Code Snippet 2:
-        </Typography>
-        <Paper elevation={0} sx={{ mt: 1, borderColor: 'divider', overflow: 'hidden' }}>
-          <SyntaxHighlighter
-            language={(artifact.language || artifact.programmingLanguage)?.toLowerCase() || 'javascript'}
-            style={vscDarkPlus}
-            showLineNumbers
-            onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
-          >
-            {artifact.codeSnippet2 || '// No code provided'}
-          </SyntaxHighlighter>
-        </Paper>
-      </Box>
-    </Box>
-  );
-
-  const renderSolidViolationArtifact = (artifact, panelNumber) => (
-    <Box>
-      <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
-        <Chip label={artifact.language || artifact.programmingLanguage || 'Unknown'} color="primary" size="small" />
-        <Chip label={artifact.correctViolationType || artifact.violationType || 'Unknown'} color="warning" size="small" />
-      </Stack>
-
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
-          Code Snippet:
-        </Typography>
-        <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', overflow: 'hidden' }}>
-          <SyntaxHighlighter
-            language={(artifact.language || artifact.programmingLanguage)?.toLowerCase() || 'javascript'}
-            style={vscDarkPlus}
-            showLineNumbers
-            onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
-          >
-            {artifact.codeSnippet || '// No code provided'}
-          </SyntaxHighlighter>
-        </Paper>
-      </Box>
-
-      {artifact.llmExplanation && (
-        <Box>
-          <Typography variant="caption" color="text.secondary" fontWeight={600}>
-            LLM Analysis:
+            Description:
           </Typography>
           <Typography
             variant="body2"
             sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}
             onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
           >
-            {artifact.llmExplanation}
+            {artifact.description || 'No description provided'}
           </Typography>
         </Box>
-      )}
-    </Box>
-  );
+
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={600}>
+            Steps to Reproduce:
+          </Typography>
+          <Typography
+            variant="body2"
+            sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1, whiteSpace: 'pre-wrap' }}
+            onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+          >
+            {artifact.stepsToReproduce || 'No steps provided'}
+          </Typography>
+        </Box>
+
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={600}>
+            Expected Result:
+          </Typography>
+          <Typography
+            variant="body2"
+            sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}
+            onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+          >
+            {artifact.expectedResult || 'No expected result provided'}
+          </Typography>
+        </Box>
+
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={600}>
+            Actual Result:
+          </Typography>
+          <Typography
+            variant="body2"
+            sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}
+            onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+          >
+            {artifact.actualResult || 'No actual result provided'}
+          </Typography>
+        </Box>
+
+        {artifact.environment && (
+          <Box sx={{ mt: 2 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              Environment:
+            </Typography>
+            <Typography variant="body2" sx={{ mt: 0.5 }}>
+              {artifact.environment}
+            </Typography>
+          </Box>
+        )}
+
+        {prettyJson && (
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              Bug Report JSON
+            </Typography>
+            <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', overflow: 'hidden' }}>
+              <SyntaxHighlighter
+                language="json"
+                style={vscDarkPlus}
+                showLineNumbers
+                customStyle={{ margin: 0, maxHeight: 420 }}
+                onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+              >
+                {prettyJson}
+              </SyntaxHighlighter>
+            </Paper>
+          </Box>
+        )}
+
+        <Box
+          sx={{
+            mt: 3,
+            p: 2,
+            borderRadius: 1,
+            border: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.default'
+          }}
+        >
+          <Typography variant="subtitle2" gutterBottom>
+            Legend
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            This bug report bundles information such as title, steps to reproduce, environment, expected behavior, and
+            actual behavior. Review it carefully before answering the evaluation criteria.
+          </Typography>
+        </Box>
+      </Box>
+    );
+  };
+
+  const renderCodeCloneArtifact = (artifact, panelNumber) => {
+    const cloneState = getCloneState(artifact.id);
+    const language = (artifact.language || artifact.programmingLanguage || 'javascript').toLowerCase();
+    const similarityScore = typeof artifact.similarityScore === 'number'
+      ? (artifact.similarityScore > 1 ? artifact.similarityScore : artifact.similarityScore * 100)
+      : null;
+
+    const gridTemplateColumns = cloneState.expandedPanel === 'ORIGINAL'
+      ? 'minmax(0, 2fr) minmax(0, 1fr)'
+      : cloneState.expandedPanel === 'CLONE'
+        ? 'minmax(0, 1fr) minmax(0, 2fr)'
+        : 'minmax(0, 1fr) minmax(0, 1fr)';
+
+    const handleCopy = async (code) => {
+      if (!navigator?.clipboard) return;
+      try {
+        await navigator.clipboard.writeText(code || '');
+      } catch (err) {
+        console.error('Unable to copy code', err);
+      }
+    };
+
+    const openFullscreen = (panelKey) => {
+      updateCloneState(artifact.id, { fullscreenPanel: panelKey });
+    };
+
+    const closeFullscreen = () => {
+      updateCloneState(artifact.id, { fullscreenPanel: null });
+    };
+
+    const fullscreenKey = cloneState.fullscreenPanel;
+    const fullscreenLabel = fullscreenKey === 'ORIGINAL' ? 'Original Code' : 'Clone Code';
+    const fullscreenContent = fullscreenKey === 'ORIGINAL'
+      ? artifact.codeSnippet1
+      : artifact.codeSnippet2;
+
+    const renderPanel = (panelKey, title, code) => (
+      <Paper
+        elevation={0}
+        sx={{
+          border: 1,
+          borderColor: 'divider',
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 360
+        }}
+      >
+        <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+            <Typography variant="subtitle2" fontWeight={600}>
+              {title}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Tooltip title="Copy code">
+                <IconButton size="small" onClick={() => handleCopy(code)}>
+                  <ContentCopy fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title={cloneState.expandedPanel === panelKey ? 'Reset width' : 'Expand panel'}>
+                <IconButton
+                  size="small"
+                  onClick={() =>
+                    updateCloneState(artifact.id, {
+                      expandedPanel: cloneState.expandedPanel === panelKey ? null : panelKey
+                    })
+                  }
+                >
+                  <OpenInFull fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Open fullscreen">
+                <IconButton size="small" onClick={() => openFullscreen(panelKey)}>
+                  <Fullscreen fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          </Stack>
+        </Box>
+        <Box
+          ref={(el) => assignCloneScrollRef(artifact.id, panelKey, el)}
+          onScroll={(event) => handleCloneScrollSync(artifact.id, panelKey, event)}
+          sx={{
+            flex: 1,
+            overflow: 'auto',
+            bgcolor: 'background.default'
+          }}
+        >
+          <SyntaxHighlighter
+            language={language}
+            style={vscDarkPlus}
+            showLineNumbers
+            customStyle={{ margin: 0 }}
+            onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+          >
+            {code || '// No code provided'}
+          </SyntaxHighlighter>
+        </Box>
+      </Paper>
+    );
+
+    return (
+      <Box>
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          sx={{ mb: 2 }}
+          alignItems={{ xs: 'flex-start', md: 'center' }}
+        >
+          <Chip label={artifact.language || artifact.programmingLanguage || 'Unknown'} color="primary" size="small" />
+          {typeof similarityScore === 'number' && (
+            <Chip label={`Similarity: ${similarityScore.toFixed(1)}%`} color="info" size="small" />
+          )}
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Tooltip title={cloneState.syncScroll ? 'Disable scroll sync' : 'Enable scroll sync'}>
+              <IconButton onClick={() => updateCloneState(artifact.id, { syncScroll: !cloneState.syncScroll })}>
+                {cloneState.syncScroll ? <Sync color="primary" /> : <SyncDisabled color="action" />}
+              </IconButton>
+            </Tooltip>
+            <Typography variant="body2" color="text.secondary">
+              Scroll Sync {cloneState.syncScroll ? 'On' : 'Off'}
+            </Typography>
+          </Stack>
+        </Stack>
+
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns,
+            gap: 2,
+            alignItems: 'stretch'
+          }}
+        >
+          {renderPanel('ORIGINAL', 'Original Code', artifact.codeSnippet1)}
+          {renderPanel('CLONE', 'Clone Code', artifact.codeSnippet2)}
+        </Box>
+
+        <Box
+          sx={{
+            mt: 3,
+            p: 2,
+            borderRadius: 1,
+            border: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.default'
+          }}
+        >
+          <Typography variant="subtitle2" gutterBottom>
+            Legend
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Compare the two code artifacts and evaluate their similarity or quality according to the criteria.
+          </Typography>
+        </Box>
+
+        <Dialog
+          open={Boolean(fullscreenKey)}
+          onClose={closeFullscreen}
+          fullWidth
+          maxWidth="lg"
+        >
+          <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            {fullscreenLabel}
+            <IconButton onClick={closeFullscreen} size="small">
+              <CloseIcon />
+            </IconButton>
+          </DialogTitle>
+          <DialogContent dividers sx={{ bgcolor: 'background.default' }}>
+            <SyntaxHighlighter
+              language={language}
+              style={vscDarkPlus}
+              showLineNumbers
+              customStyle={{ margin: 0 }}
+            >
+              {fullscreenContent || '// No code provided'}
+            </SyntaxHighlighter>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={closeFullscreen}>Close</Button>
+          </DialogActions>
+        </Dialog>
+      </Box>
+    );
+  };
+
+  const renderSolidViolationArtifact = (artifact, panelNumber) => {
+    const extra = artifact.additionalData || artifact.metadata;
+    let prettyJson = null;
+    if (extra) {
+      if (typeof extra === 'string') {
+        try {
+          prettyJson = JSON.stringify(JSON.parse(extra), null, 2);
+        } catch (err) {
+          prettyJson = extra;
+        }
+      } else {
+        try {
+          prettyJson = JSON.stringify(extra, null, 2);
+        } catch (err) {
+          prettyJson = String(extra);
+        }
+      }
+    }
+
+    return (
+      <Box>
+        <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
+          <Chip label={artifact.language || artifact.programmingLanguage || 'Unknown'} color="primary" size="small" />
+          <Chip label={artifact.correctViolationType || artifact.violationType || 'Unknown'} color="warning" size="small" />
+        </Stack>
+
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={600} gutterBottom>
+            Code Snippet:
+          </Typography>
+          <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', overflow: 'hidden' }}>
+            <SyntaxHighlighter
+              language={(artifact.language || artifact.programmingLanguage)?.toLowerCase() || 'javascript'}
+              style={vscDarkPlus}
+              showLineNumbers
+              onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+            >
+              {artifact.codeSnippet || '// No code provided'}
+            </SyntaxHighlighter>
+          </Paper>
+        </Box>
+
+        {artifact.llmExplanation && (
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              Analysis:
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}
+              onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+            >
+              {artifact.llmExplanation}
+            </Typography>
+          </Box>
+        )}
+
+        {artifact.llmSuggestedFix && (
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              Suggested Fix:
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{ mt: 0.5, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}
+              onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+            >
+              {artifact.llmSuggestedFix}
+            </Typography>
+          </Box>
+        )}
+
+        {prettyJson && (
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              SOLID Artifact JSON
+            </Typography>
+            <Paper elevation={0} sx={{ mt: 1, border: 1, borderColor: 'divider', overflow: 'hidden' }}>
+              <SyntaxHighlighter
+                language="json"
+                style={vscDarkPlus}
+                showLineNumbers
+                customStyle={{ margin: 0, maxHeight: 420 }}
+                onMouseUp={() => handleTextSelection(artifact.id, panelNumber)}
+              >
+                {prettyJson}
+              </SyntaxHighlighter>
+            </Paper>
+          </Box>
+        )}
+
+        <Box
+          sx={{
+            mt: 3,
+            p: 2,
+            borderRadius: 1,
+            border: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.default'
+          }}
+        >
+          <Typography variant="subtitle2" gutterBottom>
+            Legend
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            This artifact is designed to evaluate SOLID principle understanding. Review the code and accompanying
+            metadata to determine which principle is violated.
+          </Typography>
+        </Box>
+      </Box>
+    );
+  };
 
   const snapshotImageLoader = imageLoader || evaluationService.getEvaluationImage;
 
@@ -499,6 +819,8 @@ const ArtifactViewer = ({
 
   const renderPanel = (artifact, index) => {
     const zoom = panelStates[index]?.zoom || 1.0;
+    const panelLabel = artifact?.displayLabel || `Panel ${index + 1}`;
+    const isBlinded = Boolean(artifact?.blinded);
 
     return (
       <Box
@@ -512,9 +834,14 @@ const ArtifactViewer = ({
         {/* Panel Header with Zoom Controls */}
         <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Typography variant="subtitle2" color="primary" fontWeight={600}>
-              Panel {index + 1}
-            </Typography>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Typography variant="subtitle2" color="primary" fontWeight={600}>
+                {panelLabel}
+              </Typography>
+              {isBlinded && (
+                <Chip size="small" label="Blinded" color="info" variant="outlined" />
+              )}
+            </Stack>
             <Stack direction="row" spacing={0.5}>
               <Tooltip title="Zoom Out">
                 <IconButton size="small" onClick={() => handleZoomOut(index)} disabled={zoom <= 0.5}>

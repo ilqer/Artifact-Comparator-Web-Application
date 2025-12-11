@@ -113,6 +113,15 @@ export const artifactService = {
   getArtifactStudies(artifactId) {
     return client.get(`/artifacts/${artifactId}/studies`);
   },
+
+  /**
+   * Fetch analytics for a single artifact
+   * @param {string} artifactId - UUID of the artifact
+   * @returns {Promise}
+   */
+  getAnalytics(artifactId) {
+    return client.get(`/artifacts/${artifactId}/analytics`);
+  },
 };
 
 // Allow both named and default imports

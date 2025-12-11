@@ -73,6 +73,41 @@ const decisionConfig = {
   EXPECTED_CHANGE: { label: 'Expected Change', color: 'warning' }
 };
 
+const cloneRelationshipOptions = [
+  { value: 'EXACT_COPY', label: 'Exact Copy' },
+  { value: 'RENAMED_COPY', label: 'Renamed Copy' },
+  { value: 'RESTRUCTURED_COPY', label: 'Restructured Copy' },
+  { value: 'DIFFERENT_IMPLEMENTATION', label: 'Different Implementation' },
+  { value: 'NO_RELATION', label: 'No Relation' }
+];
+
+const cloneRelationshipLabels = cloneRelationshipOptions.reduce((acc, option) => {
+  acc[option.value] = option.label;
+  return acc;
+}, {});
+
+const bugSeverityOptions = ['Critical', 'Major', 'Moderate', 'Minor', 'Trivial'];
+const bugReproducibleOptions = [
+  { value: 'ALL', label: 'All' },
+  { value: 'YES', label: 'Yes' },
+  { value: 'NO', label: 'No' },
+  { value: 'UNCLEAR', label: 'Unclear' }
+];
+const bugReproLabels = {
+  YES: 'Yes',
+  NO: 'No',
+  UNCLEAR: 'Unclear'
+};
+const solidPrincipleOptions = [
+  'Single Responsibility Principle (SRP)',
+  'Open/Closed Principle (OCP)',
+  'Liskov Substitution Principle (LSP)',
+  'Interface Segregation Principle (ISP)',
+  'Dependency Inversion Principle (DIP)',
+  'None / No Violation'
+];
+const solidSeverityOptions = ['Critical', 'Major', 'Moderate', 'Minor', 'Very Minor'];
+
 const EvaluationTaskSubmissions = () => {
   const { taskId } = useParams();
   const navigate = useNavigate();
@@ -85,13 +120,80 @@ const EvaluationTaskSubmissions = () => {
   const [sortKey, setSortKey] = useState('participant');
   const [sortDirection, setSortDirection] = useState('asc');
   const [anchorEl, setAnchorEl] = useState(null);
+  const [bugReproFilter, setBugReproFilter] = useState('ALL');
+  const [solidSeverityFilter, setSolidSeverityFilter] = useState('ALL');
 
   const taskTitle = submissions[0]?.taskTitle || 'Evaluation Task';
   const studyTitle = submissions[0]?.studyTitle || 'Study';
+  const artifactType = submissions[0]?.artifactType;
+  const isSnapshotTask = artifactType === 'SNAPSHOT';
+  const isCloneTask = artifactType === 'CODE_CLONE';
+  const isBugTask = artifactType === 'BUG_REPORT';
+  const isSolidTask = artifactType === 'SOLID_VIOLATION';
+  const decisionFilterOptions = isSnapshotTask
+    ? [
+        { value: 'BUG', label: 'Bug' },
+        { value: 'EXPECTED_CHANGE', label: 'Expected change' },
+        { value: 'UNSET', label: 'No decision' }
+      ]
+    : isCloneTask
+      ? [
+          ...cloneRelationshipOptions,
+          { value: 'UNSET', label: 'No relationship' }
+        ]
+      : isBugTask
+        ? [
+            ...bugSeverityOptions.map(option => ({ value: option, label: option })),
+            { value: 'UNSET', label: 'No severity' }
+          ]
+        : isSolidTask
+          ? [
+              ...solidPrincipleOptions.map(option => ({ value: option, label: option })),
+              { value: 'UNSET', label: 'No principle' }
+            ]
+          : [];
+  const decisionSelectLabel = isCloneTask
+    ? 'Clone Relationship'
+    : isBugTask
+      ? 'Bug Severity'
+      : isSolidTask
+        ? 'Violated Principle'
+        : 'Decision';
+  const isDecisionFilterDisabled = decisionFilterOptions.length === 0;
+  const decisionColumnLabel = isCloneTask
+    ? 'Clone Relationship'
+    : isBugTask
+      ? 'Bug Severity'
+      : isSolidTask
+        ? 'Violated Principle'
+        : 'Decision';
+  const confidenceColumnLabel = isCloneTask
+    ? 'Similarity'
+    : isBugTask
+      ? 'Reproducible?'
+      : isSolidTask
+        ? 'Severity'
+        : 'Confidence';
 
   useEffect(() => {
     loadSubmissions();
   }, [taskId]);
+
+  useEffect(() => {
+    setDecisionFilter('ALL');
+  }, [isSnapshotTask, isCloneTask, isBugTask, isSolidTask]);
+
+  useEffect(() => {
+    if (!isBugTask) {
+      setBugReproFilter('ALL');
+    }
+  }, [isBugTask]);
+
+  useEffect(() => {
+    if (!isSolidTask) {
+      setSolidSeverityFilter('ALL');
+    }
+  }, [isSolidTask]);
 
   const loadSubmissions = async () => {
     try {
@@ -163,12 +265,38 @@ const EvaluationTaskSubmissions = () => {
       data = data.filter((item) => item.status === 'IN_PROGRESS');
     }
 
-    if (decisionFilter === 'BUG') {
-      data = data.filter((item) => item.snapshotDecision === 'BUG');
-    } else if (decisionFilter === 'EXPECTED_CHANGE') {
-      data = data.filter((item) => item.snapshotDecision === 'EXPECTED_CHANGE');
-    } else if (decisionFilter === 'UNSET') {
-      data = data.filter((item) => !item.snapshotDecision);
+    if (isSnapshotTask) {
+      if (decisionFilter === 'BUG') {
+        data = data.filter((item) => item.snapshotDecision === 'BUG');
+      } else if (decisionFilter === 'EXPECTED_CHANGE') {
+        data = data.filter((item) => item.snapshotDecision === 'EXPECTED_CHANGE');
+      } else if (decisionFilter === 'UNSET') {
+        data = data.filter((item) => !item.snapshotDecision);
+      }
+    } else if (isCloneTask) {
+      if (decisionFilter === 'UNSET') {
+        data = data.filter((item) => !item.cloneRelationship);
+      } else if (decisionFilter !== 'ALL') {
+        data = data.filter((item) => item.cloneRelationship === decisionFilter);
+      }
+    } else if (isBugTask) {
+      if (decisionFilter === 'UNSET') {
+        data = data.filter((item) => !item.bugSeverity);
+      } else if (decisionFilter !== 'ALL') {
+        data = data.filter((item) => item.bugSeverity === decisionFilter);
+      }
+      if (bugReproFilter !== 'ALL') {
+        data = data.filter((item) => (item.bugReproducible || 'UNSET') === bugReproFilter);
+      }
+    } else if (isSolidTask) {
+      if (decisionFilter === 'UNSET') {
+        data = data.filter((item) => !item.solidViolatedPrinciple);
+      } else if (decisionFilter !== 'ALL') {
+        data = data.filter((item) => item.solidViolatedPrinciple === decisionFilter);
+      }
+      if (solidSeverityFilter !== 'ALL') {
+        data = data.filter((item) => (item.solidViolationSeverity || 'UNSET') === solidSeverityFilter);
+      }
     }
 
     data.sort((a, b) => {
@@ -195,7 +323,7 @@ const EvaluationTaskSubmissions = () => {
     });
 
     return data;
-  }, [submissions, searchTerm, statusFilter, decisionFilter, sortKey, sortDirection]);
+  }, [submissions, searchTerm, statusFilter, decisionFilter, sortKey, sortDirection, isSnapshotTask, isCloneTask, isBugTask, bugReproFilter, isSolidTask, solidSeverityFilter]);
 
   const stats = useMemo(() => {
     const total = submissions.length;
@@ -203,13 +331,48 @@ const EvaluationTaskSubmissions = () => {
     const bugCount = submissions.filter((item) => item.snapshotDecision === 'BUG').length;
     const expectedCount = submissions.filter((item) => item.snapshotDecision === 'EXPECTED_CHANGE').length;
     const annotationTotal = submissions.reduce((acc, item) => acc + (item.annotationCount || 0), 0);
+    const cloneCounts = cloneRelationshipOptions.reduce((acc, option) => {
+      acc[option.value] = submissions.filter((item) => item.cloneRelationship === option.value).length;
+      return acc;
+    }, {});
+    const unsetCloneCount = submissions.filter((item) => !item.cloneRelationship).length;
+    const bugSeverityCounts = bugSeverityOptions.reduce((acc, option) => {
+      acc[option] = submissions.filter((item) => item.bugSeverity === option).length;
+      return acc;
+    }, {});
+    const bugSeverityUnset = submissions.filter((item) => !item.bugSeverity).length;
+    const bugReproCounts = {
+      YES: submissions.filter((item) => item.bugReproducible === 'YES').length,
+      NO: submissions.filter((item) => item.bugReproducible === 'NO').length,
+      UNCLEAR: submissions.filter((item) => item.bugReproducible === 'UNCLEAR').length,
+      UNSET: submissions.filter((item) => !item.bugReproducible).length
+    };
+    const solidPrincipleCounts = solidPrincipleOptions.reduce((acc, option) => {
+      acc[option] = submissions.filter((item) => item.solidViolatedPrinciple === option).length;
+      return acc;
+    }, {});
+    const solidPrincipleUnset = submissions.filter((item) => !item.solidViolatedPrinciple).length;
+    const solidSeverityCounts = solidSeverityOptions.reduce((acc, option) => {
+      acc[option] = submissions.filter((item) => item.solidViolationSeverity === option).length;
+      return acc;
+    }, {});
+    const solidSeverityUnset = submissions.filter((item) => !item.solidViolationSeverity).length;
     return {
       total,
       submittedCount,
       pendingCount: total - submittedCount,
       bugCount,
       expectedCount,
-      annotationTotal
+      annotationTotal,
+      cloneCounts,
+      unsetCloneCount,
+      bugSeverityCounts,
+      bugSeverityUnset,
+      bugReproCounts,
+      solidPrincipleCounts,
+      solidPrincipleUnset,
+      solidSeverityCounts,
+      solidSeverityUnset
     };
   }, [submissions]);
 
@@ -282,20 +445,111 @@ const EvaluationTaskSubmissions = () => {
             <Typography variant="body2" color="text.secondary">Not yet submitted</Typography>
           </Paper>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Paper sx={{ p: 2 }}>
-            <Typography variant="caption" color="text.secondary">Bug Decisions</Typography>
-            <Typography variant="h5" fontWeight={700}>{stats.bugCount}</Typography>
-            <Typography variant="body2" color="text.secondary">Reported regressions</Typography>
-          </Paper>
-        </Grid>
-        <Grid item xs={12} md={3}>
-          <Paper sx={{ p: 2 }}>
-            <Typography variant="caption" color="text.secondary">Expected Changes</Typography>
-            <Typography variant="h5" fontWeight={700}>{stats.expectedCount}</Typography>
-            <Typography variant="body2" color="text.secondary">Benign differences</Typography>
-          </Paper>
-        </Grid>
+        {isSnapshotTask && (
+          <>
+            <Grid item xs={12} md={3}>
+              <Paper sx={{ p: 2 }}>
+                <Typography variant="caption" color="text.secondary">Bug Decisions</Typography>
+                <Typography variant="h5" fontWeight={700}>{stats.bugCount}</Typography>
+                <Typography variant="body2" color="text.secondary">Reported regressions</Typography>
+              </Paper>
+            </Grid>
+            <Grid item xs={12} md={3}>
+              <Paper sx={{ p: 2 }}>
+                <Typography variant="caption" color="text.secondary">Expected Changes</Typography>
+                <Typography variant="h5" fontWeight={700}>{stats.expectedCount}</Typography>
+                <Typography variant="body2" color="text.secondary">Benign differences</Typography>
+              </Paper>
+            </Grid>
+          </>
+        )}
+        {isCloneTask && cloneRelationshipOptions.map((option) => (
+          <Grid item xs={12} sm={6} md={3} key={option.value}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">{option.label}</Typography>
+              <Typography variant="h5" fontWeight={700}>
+                {stats.cloneCounts?.[option.value] || 0}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">Responses</Typography>
+            </Paper>
+          </Grid>
+        ))}
+        {isCloneTask && (
+          <Grid item xs={12} sm={6} md={3}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">No Relationship Selected</Typography>
+              <Typography variant="h5" fontWeight={700}>{stats.unsetCloneCount || 0}</Typography>
+              <Typography variant="body2" color="text.secondary">Participants skipped</Typography>
+            </Paper>
+          </Grid>
+        )}
+        {isBugTask && bugSeverityOptions.map((option) => (
+          <Grid item xs={12} sm={6} md={3} key={option}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">{option}</Typography>
+              <Typography variant="h5" fontWeight={700}>{stats.bugSeverityCounts?.[option] || 0}</Typography>
+              <Typography variant="body2" color="text.secondary">Reports</Typography>
+            </Paper>
+          </Grid>
+        ))}
+        {isBugTask && (
+          <Grid item xs={12} sm={6} md={3}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">No Severity Selected</Typography>
+              <Typography variant="h5" fontWeight={700}>{stats.bugSeverityUnset || 0}</Typography>
+              <Typography variant="body2" color="text.secondary">Participants skipped</Typography>
+            </Paper>
+          </Grid>
+        )}
+        {isBugTask && ['YES', 'NO', 'UNCLEAR'].map((value) => (
+          <Grid item xs={12} sm={6} md={3} key={value}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">
+                {`Reproducible: ${bugReproLabels[value]}`}
+              </Typography>
+              <Typography variant="h5" fontWeight={700}>
+                {stats.bugReproCounts?.[value] || 0}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">Reports</Typography>
+            </Paper>
+          </Grid>
+        ))}
+        {isSolidTask && solidPrincipleOptions.map((option) => (
+          <Grid item xs={12} sm={6} md={3} key={option}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">{option}</Typography>
+              <Typography variant="h5" fontWeight={700}>{stats.solidPrincipleCounts?.[option] || 0}</Typography>
+              <Typography variant="body2" color="text.secondary">Responses</Typography>
+            </Paper>
+          </Grid>
+        ))}
+        {isSolidTask && (
+          <Grid item xs={12} sm={6} md={3}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">No Principle Selected</Typography>
+              <Typography variant="h5" fontWeight={700}>{stats.solidPrincipleUnset || 0}</Typography>
+              <Typography variant="body2" color="text.secondary">Participants skipped</Typography>
+            </Paper>
+          </Grid>
+        )}
+        {isSolidTask && solidSeverityOptions.map((option) => (
+          <Grid item xs={12} sm={6} md={3} key={option}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">{`Severity: ${option}`}</Typography>
+              <Typography variant="h5" fontWeight={700}>{stats.solidSeverityCounts?.[option] || 0}</Typography>
+              <Typography variant="body2" color="text.secondary">Reports</Typography>
+            </Paper>
+          </Grid>
+        ))}
+        {isSolidTask && (
+          <Grid item xs={12} sm={6} md={3}>
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">No Severity Selected</Typography>
+              <Typography variant="h5" fontWeight={700}>{stats.solidSeverityUnset || 0}</Typography>
+              <Typography variant="body2" color="text.secondary">Participants skipped</Typography>
+            </Paper>
+          </Grid>
+        )}
         <Grid item xs={12} md={3}>
           <Paper sx={{ p: 2 }}>
             <Typography variant="caption" color="text.secondary">Annotations</Typography>
@@ -321,20 +575,56 @@ const EvaluationTaskSubmissions = () => {
               }}
               fullWidth
             />
-            <FormControl sx={{ minWidth: 160 }}>
-              <InputLabel id="decision-filter-label">Decision</InputLabel>
+            <FormControl sx={{ minWidth: 200 }} disabled={isDecisionFilterDisabled}>
+              <InputLabel id="decision-filter-label">{decisionSelectLabel}</InputLabel>
               <Select
                 labelId="decision-filter-label"
-                label="Decision"
+                label={decisionSelectLabel}
                 value={decisionFilter}
                 onChange={(e) => setDecisionFilter(e.target.value)}
               >
                 <MenuItem value="ALL">All</MenuItem>
-                <MenuItem value="BUG">Bug</MenuItem>
-                <MenuItem value="EXPECTED_CHANGE">Expected change</MenuItem>
-                <MenuItem value="UNSET">No decision</MenuItem>
+                {decisionFilterOptions.map((option) => (
+                  <MenuItem key={option.value} value={option.value}>
+                    {option.label}
+                  </MenuItem>
+                ))}
               </Select>
             </FormControl>
+            {isBugTask && (
+              <ToggleButtonGroup
+                value={bugReproFilter}
+                exclusive
+                onChange={(_, value) => value && setBugReproFilter(value)}
+                size="small"
+                color="primary"
+              >
+                {bugReproducibleOptions.map((option) => (
+                  <ToggleButton key={option.value} value={option.value}>
+                    {option.label}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            )}
+            {isSolidTask && (
+              <FormControl sx={{ minWidth: 200 }}>
+                <InputLabel id="solid-severity-filter-label">Violation Severity</InputLabel>
+                <Select
+                  labelId="solid-severity-filter-label"
+                  label="Violation Severity"
+                  value={solidSeverityFilter}
+                  onChange={(e) => setSolidSeverityFilter(e.target.value)}
+                >
+                  <MenuItem value="ALL">All</MenuItem>
+                  {solidSeverityOptions.map((option) => (
+                    <MenuItem key={option} value={option}>
+                      {option}
+                    </MenuItem>
+                  ))}
+                  <MenuItem value="UNSET">Not specified</MenuItem>
+                </Select>
+              </FormControl>
+            )}
             <FormControl sx={{ minWidth: 160 }}>
               <InputLabel id="sort-key-label">Sort by</InputLabel>
               <Select
@@ -376,6 +666,8 @@ const EvaluationTaskSubmissions = () => {
             <Button onClick={() => {
               setStatusFilter('ALL');
               setDecisionFilter('ALL');
+              setBugReproFilter('ALL');
+              setSolidSeverityFilter('ALL');
               setSearchTerm('');
               setSortKey('participant');
               setSortDirection('asc');
@@ -402,8 +694,8 @@ const EvaluationTaskSubmissions = () => {
               <TableRow sx={{ bgcolor: 'action.hover' }}>
                 <TableCell><strong>Participant</strong></TableCell>
                 <TableCell align="center"><strong>Status</strong></TableCell>
-                <TableCell align="center"><strong>Decision</strong></TableCell>
-                <TableCell align="center"><strong>Confidence</strong></TableCell>
+                <TableCell align="center"><strong>{decisionColumnLabel}</strong></TableCell>
+                <TableCell align="center"><strong>{confidenceColumnLabel}</strong></TableCell>
                 <TableCell align="center"><strong>Time Spent</strong></TableCell>
                 <TableCell align="center"><strong>Submitted At</strong></TableCell>
                 <TableCell align="center"><strong>Annotations</strong></TableCell>
@@ -412,8 +704,12 @@ const EvaluationTaskSubmissions = () => {
             </TableHead>
             <TableBody>
               {filteredSubmissions.map((submission) => {
-                const decision = submission.snapshotDecision;
-                const decisionInfo = decisionConfig[decision] || null;
+                const decisionInfo = isSnapshotTask ? decisionConfig[submission.snapshotDecision] || null : null;
+                const severityLabel = submission.bugSeverity || '—';
+                const reproducibleLabel = submission.bugReproducible
+                  ? bugReproLabels[submission.bugReproducible] || submission.bugReproducible
+                  : '—';
+                const solidSeverityLabel = submission.solidViolationSeverity || '—';
                 return (
                   <TableRow key={submission.assignmentId} hover>
                     <TableCell>
@@ -432,7 +728,21 @@ const EvaluationTaskSubmissions = () => {
                       />
                     </TableCell>
                     <TableCell align="center">
-                      {decisionInfo ? (
+                      {isCloneTask ? (
+                        submission.cloneRelationship ? (
+                          <Chip
+                            label={cloneRelationshipLabels[submission.cloneRelationship] || submission.cloneRelationship}
+                            color="primary"
+                            size="small"
+                          />
+                        ) : (
+                          <Typography variant="body2" color="text.secondary">—</Typography>
+                        )
+                      ) : isBugTask ? (
+                        <Typography variant="body2">
+                          {severityLabel}
+                        </Typography>
+                      ) : decisionInfo ? (
                         <Chip label={decisionInfo.label} color={decisionInfo.color} size="small" />
                       ) : (
                         <Typography variant="body2" color="text.secondary">—</Typography>
@@ -440,7 +750,15 @@ const EvaluationTaskSubmissions = () => {
                     </TableCell>
                     <TableCell align="center">
                       <Typography variant="body2">
-                        {submission.snapshotConfidence || '—'}
+                        {isCloneTask
+                          ? (submission.cloneSimilarity !== undefined && submission.cloneSimilarity !== null
+                              ? `${submission.cloneSimilarity}%`
+                              : '—')
+                          : isBugTask
+                            ? reproducibleLabel
+                            : isSolidTask
+                              ? solidSeverityLabel
+                              : (submission.snapshotConfidence || '—')}
                       </Typography>
                     </TableCell>
                     <TableCell align="center">

@@ -38,6 +38,7 @@ import AddIcon from '@mui/icons-material/Add';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import { Group as GroupIcon } from '@mui/icons-material';
 import ExportModal from '../../components/ExportModal';
+import AnalyticsIcon from '@mui/icons-material/Analytics';
 
 const StudyPreview = () => {
   const { studyId } = useParams();
@@ -363,43 +364,70 @@ const StudyPreview = () => {
                     Study Artifacts
                   </Typography>
                   <List>
-                    {study.artifacts.map((artifact, index) => (
-                      <ListItem key={index}>
-                        <ListItemText
-                          primary={
-                            artifact.displayLabel ||
-                            artifact.originalFilename
-                          }
-                          secondary={
-                            <Stack
-                              direction="row"
-                              spacing={1}
-                              sx={{ mt: 0.5 }}
-                            >
-                              <Chip
-                                label={artifact.contentType}
+                    {study.artifacts.map((artifact, index) => {
+                      const artifactUuid = artifact.artifactId || artifact.id;
+                      return (
+                        <ListItem key={index}>
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              width: '100%',
+                              alignItems: 'flex-start',
+                              justifyContent: 'space-between',
+                              flexWrap: 'wrap',
+                              gap: 2
+                            }}
+                          >
+                            <ListItemText
+                              primary={
+                                artifact.displayLabel ||
+                                artifact.originalFilename
+                              }
+                              secondary={
+                                <Stack
+                                  direction="row"
+                                  spacing={1}
+                                  sx={{ mt: 0.5 }}
+                                >
+                                  <Chip
+                                    label={artifact.contentType}
+                                    size="small"
+                                    variant="outlined"
+                                  />
+                                  <Chip
+                                    label={`${(
+                                      artifact.sizeBytes / 1024
+                                    ).toFixed(1)} KB`}
+                                    size="small"
+                                    variant="outlined"
+                                  />
+                                  <Chip
+                                    label={`Order: ${
+                                      artifact.displayOrder + 1
+                                    }`}
+                                    size="small"
+                                    color="primary"
+                                  />
+                                </Stack>
+                              }
+                            />
+                            {artifactUuid && (
+                              <Button
                                 size="small"
                                 variant="outlined"
-                              />
-                              <Chip
-                                label={`${(
-                                  artifact.sizeBytes / 1024
-                                ).toFixed(1)} KB`}
-                                size="small"
-                                variant="outlined"
-                              />
-                              <Chip
-                                label={`Order: ${
-                                  artifact.displayOrder + 1
-                                }`}
-                                size="small"
-                                color="primary"
-                              />
-                            </Stack>
-                          }
-                        />
-                      </ListItem>
-                    ))}
+                                startIcon={<AnalyticsIcon />}
+                                sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
+                                onClick={() =>
+                                  navigate(`/researcher/study/${study.id}/artifacts/${artifactUuid}/analytics`)
+                                }
+                              >
+                                View Analytics
+                              </Button>
+                            )}
+                          </Box>
+                        </ListItem>
+                      );
+                    })}
                   </List>
                 </>
               )}

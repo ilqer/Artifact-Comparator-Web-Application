@@ -29,6 +29,7 @@ import {
   Visibility as VisibilityIcon,
   Close as CloseIcon
 } from '@mui/icons-material';
+import AnalyticsIcon from '@mui/icons-material/Analytics';
 import { artifactService } from '../../services/artifactService';
 import { tagService } from '../../services/tagService';
 import TagManager from '../../components/TagManager';
@@ -311,15 +312,27 @@ const ArtifactDetails = () => {
                       />
                     )}
                   </Stack>
-                  <Button
-                    variant="contained"
-                    startIcon={downloading ? <CircularProgress size={20} /> : <DownloadIcon />}
-                    onClick={handleDownload}
-                    disabled={downloading}
-                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                  >
-                    {downloading ? 'Downloading...' : 'Download File'}
-                  </Button>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                    <Button
+                      variant="contained"
+                      startIcon={downloading ? <CircularProgress size={20} /> : <DownloadIcon />}
+                      onClick={handleDownload}
+                      disabled={downloading}
+                      sx={{ textTransform: 'none', fontWeight: 600 }}
+                    >
+                      {downloading ? 'Downloading...' : 'Download File'}
+                    </Button>
+                    {user?.role === 'RESEARCHER' && (
+                      <Button
+                        variant="outlined"
+                        startIcon={<AnalyticsIcon />}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                        onClick={() => navigate(`/researcher/artifact/${artifactId}/analytics`)}
+                      >
+                        Open Analytics
+                      </Button>
+                    )}
+                  </Stack>
                 </Grid>
               </Grid>
             </Paper>

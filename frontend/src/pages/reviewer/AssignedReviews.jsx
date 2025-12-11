@@ -86,6 +86,7 @@ export default function AssignedReviews({ embedded = false }) {
     }
 
     return {
+      studyId: a.studyId,
       id: a.id,
       studyName: a.studyTitle || 'Untitled study',
       // Participant yok, assign eden researcher’ı burada gösteriyoruz
@@ -504,12 +505,15 @@ export default function AssignedReviews({ embedded = false }) {
                         </Button>
                       </Stack>
                     ) : (
-                      <Tooltip title="Open (when evaluation view is ready)">
+                      <Tooltip title="Open reviewer workspace">
                         <span>
                           <IconButton
                             size="small"
                             color="primary"
-                            onClick={() => navigate(`/reviewer/review/${review.id}`)}
+                            disabled={!review.studyId}
+                            onClick={() =>
+                              navigate(`/reviewer/studies/${review.studyId}/reviewer-dashboard`)
+                            }
                           >
                             <VisibilityIcon />
                           </IconButton>

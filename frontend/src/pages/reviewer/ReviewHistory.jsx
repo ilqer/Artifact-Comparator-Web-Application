@@ -73,6 +73,7 @@ export default function ReviewHistory({ embedded = false }) {
       case 'approved': return 'success';
       case 'rejected': return 'error';
       case 'flagged': return 'warning';
+      case 'incomplete': return 'info';
       default: return 'default';
     }
   };
@@ -82,6 +83,7 @@ export default function ReviewHistory({ embedded = false }) {
       case 'approved': return <CheckCircleIcon fontSize="small" />;
       case 'rejected': return <CancelIcon fontSize="small" />;
       case 'flagged': return <FlagIcon fontSize="small" />;
+      case 'incomplete': return <CancelIcon fontSize="small" />;
       default: return null;
     }
   };
