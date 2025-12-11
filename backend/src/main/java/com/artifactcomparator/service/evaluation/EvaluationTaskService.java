@@ -653,6 +653,8 @@ public class EvaluationTaskService {
             return EvaluationTask.LayoutMode.SIDE_BY_SIDE;
         }
         return EvaluationTask.LayoutMode.THREE_WAY;
+    }
+
     /**
      * Export task participants as PDF
      */
