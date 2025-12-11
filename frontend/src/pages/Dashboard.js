@@ -10,8 +10,11 @@ import AppNavbar from './components/AppNavbar';
 import Header from './components/Header';
 import MainGrid from './components/MainGrid';
 import SideMenu from './components/SideMenu';
-import RoleDashboard from './components/RoleDashboard';
 import AppTheme from '../shared-theme/AppTheme';
+import ResearcherOverview from './researcher/dashboard/ResearcherOverview';
+import AdminOverview from './admin/dashboard/AdminOverview';
+import ParticipantOverview from './participant/dashboard/ParticipantOverview';
+import ReviewerOverview from './reviewer/dashboard/ReviewerOverview';
 import {
   chartsCustomizations,
   dataGridCustomizations,
@@ -65,8 +68,8 @@ export default function Dashboard(props) {
   const navigate = useNavigate();
   const { user, logout, updateUserData } = useAuth();
   
-  // Tab state - default to 'Home'
-  const [currentTab, setCurrentTab] = React.useState('Home');
+  // Tab state - default to 'Overview' to show role-specific dashboard
+  const [currentTab, setCurrentTab] = React.useState('Overview');
   
   // Profile editing state
   const [isEditing, setIsEditing] = React.useState(false);
@@ -500,610 +503,68 @@ export default function Dashboard(props) {
   
   // Render content based on selected tab
   const renderContent = () => {
+    // Role-specific dashboard tabs
+    const roleTabMapping = {
+      'RESEARCHER': ['Overview', 'Studies', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
+      'ADMIN': ['Overview', 'Users', 'Studies', 'System Settings'],
+      'PARTICIPANT': ['Overview', 'My Studies', 'Quizzes', 'History'],
+      'REVIEWER': ['Overview', 'Assigned Reviews', 'History']
+    };
+
+    const currentRoleTabs = roleTabMapping[user?.role] || [];
+    
+    // Check if current tab is a role-specific tab
+    if (currentRoleTabs.includes(currentTab)) {
+      const tabIndex = currentRoleTabs.indexOf(currentTab);
+      
+      if (user?.role === 'RESEARCHER') {
+        return <ResearcherOverview user={user} initialTab={tabIndex} />;
+      } else if (user?.role === 'ADMIN') {
+        return <AdminOverview user={user} initialTab={tabIndex} />;
+      } else if (user?.role === 'PARTICIPANT') {
+        return <ParticipantOverview user={user} initialTab={tabIndex} />;
+      } else if (user?.role === 'REVIEWER') {
+        return <ReviewerOverview user={user} initialTab={tabIndex} />;
+      }
+    }
+
+    // Handle other navigation items
     switch (currentTab) {
-        case 'Home':
-            return <MainGrid />;
-        case 'Role Specific':
-            return <RoleDashboard user={user} onNavigateToProfile={() => setCurrentTab('Profile')} />;
-      case 'Analytics':
-        return (
-          <Box sx={{ p: 3, width: '100%', maxWidth: 1400 }}>
-            <Typography variant="h4" sx={{ mb: 1, fontWeight: 700 }}>
-              All Navigation Links
-            </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-              Browse and navigate to all sections of the platform
-            </Typography>
-
-            {/* Admin Section */}
-            <Typography variant="h5" sx={{ mb: 2, mt: 4, fontWeight: 600 }}>
-              Admin Pages
-            </Typography>
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'primary.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'primary.50', display: 'inline-flex', mb: 2 }}>
-                      <DashboardIcon sx={{ fontSize: 28, color: 'primary.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Admin Dashboard
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      System statistics overview
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'success.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'success.50', display: 'inline-flex', mb: 2 }}>
-                      <AssessmentIcon sx={{ fontSize: 28, color: 'success.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Platform Reports
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Analytics and reports
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/admin/reports')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'info.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50', display: 'inline-flex', mb: 2 }}>
-                      <MonitorHeartIcon sx={{ fontSize: 28, color: 'info.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Monitor Studies
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View all researcher studies
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/admin/studies')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'warning.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'warning.50', display: 'inline-flex', mb: 2 }}>
-                      <PeopleIcon sx={{ fontSize: 28, color: 'warning.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Manage Users
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View and manage users
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/admin/users')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'error.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'error.50', display: 'inline-flex', mb: 2 }}>
-                      <PersonAddIcon sx={{ fontSize: 28, color: 'error.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Researcher Requests
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Approve researchers
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/admin/researcher-requests')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'secondary.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'secondary.50', display: 'inline-flex', mb: 2 }}>
-                      <RestoreIcon sx={{ fontSize: 28, color: 'secondary.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Reactivation Requests
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Handle reactivations
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/admin/reactivation-requests')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-            </Grid>
-
-            {/* Researcher Section */}
-            <Typography variant="h5" sx={{ mb: 2, mt: 4, fontWeight: 600 }}>
-              Researcher Pages
-            </Typography>
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'primary.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'primary.50', display: 'inline-flex', mb: 2 }}>
-                      <ScienceIcon sx={{ fontSize: 28, color: 'primary.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Researcher Dashboard
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Manage your studies
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'success.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'success.50', display: 'inline-flex', mb: 2 }}>
-                      <CreateIcon sx={{ fontSize: 28, color: 'success.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Create Study
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Start a new study
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/create-study')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'info.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50', display: 'inline-flex', mb: 2 }}>
-                      <AutoAwesomeIcon sx={{ fontSize: 28, color: 'info.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      AI Generator
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Generate artifacts with AI
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/ai-generator')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'warning.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'warning.50', display: 'inline-flex', mb: 2 }}>
-                      <QuizIcon sx={{ fontSize: 28, color: 'warning.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Create Quiz
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Design participant quizzes
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/create-quiz')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'purple.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'purple.50', display: 'inline-flex', mb: 2 }}>
-                      <AutoAwesomeIcon sx={{ fontSize: 28, color: 'purple.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      AI Questions
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Generate questions with AI
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/ai-questions')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'teal.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'teal.50', display: 'inline-flex', mb: 2 }}>
-                      <CheckIcon sx={{ fontSize: 28, color: 'teal.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      AI Question Approval
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Review and approve AI questions
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/ai-questions/approval')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'secondary.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'secondary.50', display: 'inline-flex', mb: 2 }}>
-                      <GradingIcon sx={{ fontSize: 28, color: 'secondary.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Grade Submissions
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Review and grade quiz submissions
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/grading')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'info.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50', display: 'inline-flex', mb: 2 }}>
-                      <AssessmentIcon sx={{ fontSize: 28, color: 'info.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Create Evaluation Task
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Create evaluation tasks for participants
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/create-evaluation-task')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'info.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50', display: 'inline-flex', mb: 2 }}>
-                      <AssessmentIcon sx={{ fontSize: 28, color: 'info.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      My Evaluation Tasks
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View and manage your evaluation tasks
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/researcher/evaluation-tasks')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-            </Grid>
-
-            {/* Participant Section */}
-            <Typography variant="h5" sx={{ mb: 2, mt: 4, fontWeight: 600 }}>
-              Participant Pages
-            </Typography>
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'primary.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'primary.50', display: 'inline-flex', mb: 2 }}>
-                      <GroupsIcon sx={{ fontSize: 28, color: 'primary.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Participant Dashboard
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View assigned studies
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'success.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'success.50', display: 'inline-flex', mb: 2 }}>
-                      <FeedbackIcon sx={{ fontSize: 28, color: 'success.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Results & Feedback
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View your results
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/participant/results')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-            </Grid>
-
-            {/* Reviewer Section */}
-            <Typography variant="h5" sx={{ mb: 2, mt: 4, fontWeight: 600 }}>
-              Reviewer Pages
-            </Typography>
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'primary.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'primary.50', display: 'inline-flex', mb: 2 }}>
-                      <RateReviewIcon sx={{ fontSize: 28, color: 'primary.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Reviewer Dashboard
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Manage your reviews
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/dashboard')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'success.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'success.50', display: 'inline-flex', mb: 2 }}>
-                      <FolderIcon sx={{ fontSize: 28, color: 'success.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Assigned Reviews
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View pending reviews
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/reviewer/reviews')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'info.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50', display: 'inline-flex', mb: 2 }}>
-                      <HistoryIcon sx={{ fontSize: 28, color: 'info.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Review History
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View completed reviews
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/reviewer/history')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-            </Grid>
-
-            {/* Shared Pages Section */}
-            <Typography variant="h5" sx={{ mb: 2, mt: 4, fontWeight: 600 }}>
-              Shared Pages
-            </Typography>
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'primary.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'primary.50', display: 'inline-flex', mb: 2 }}>
-                      <CompareArrowsIcon sx={{ fontSize: 28, color: 'primary.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Comparator
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Side-by-side comparison
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" disabled sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Requires ID
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'success.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'success.50', display: 'inline-flex', mb: 2 }}>
-                      <NotificationsIcon sx={{ fontSize: 28, color: 'success.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Notifications
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View all notifications
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/notifications')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'info.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'info.50', display: 'inline-flex', mb: 2 }}>
-                      <HistoryIcon sx={{ fontSize: 28, color: 'info.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Study History
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      View your study history
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/history')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-            </Grid>
-
-            {/* Error Pages Section */}
-            <Typography variant="h5" sx={{ mb: 2, mt: 4, fontWeight: 600 }}>
-              Error Pages
-            </Typography>
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'error.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'error.50', display: 'inline-flex', mb: 2 }}>
-                      <BlockIcon sx={{ fontSize: 28, color: 'error.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Access Denied
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      No permission page
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/access-denied')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-
-              <Grid item xs={12} sm={6} md={4} lg={3}>
-                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'warning.main' } }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'warning.50', display: 'inline-flex', mb: 2 }}>
-                      <ErrorIcon sx={{ fontSize: 28, color: 'warning.main' }} />
-                    </Box>
-                    <Typography variant="h6" gutterBottom fontWeight={600} fontSize="1rem">
-                      Error Page
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, minHeight: 40 }}>
-                      Generic error page
-                    </Typography>
-                  </CardContent>
-                  <Divider />
-                  <CardActions sx={{ p: 1.5 }}>
-                    <Button fullWidth size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/error')} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                      Open
-                    </Button>
-                  </CardActions>
-                </Card>
-              </Grid>
-            </Grid>
-          </Box>
-        );
       case 'Profile':
         return renderProfileContent();
+      case 'Settings':
+        return (
+          <Box sx={{ p: 3, width: '100%', maxWidth: 900 }}>
+            <Typography variant="h4" sx={{ mb: 3, fontWeight: 700 }}>
+              Settings
+            </Typography>
+            <Alert severity="info">
+              Settings and preferences coming soon.
+            </Alert>
+          </Box>
+        );
+      case 'About':
+        return (
+          <Box sx={{ p: 3, width: '100%', maxWidth: 900 }}>
+            <Typography variant="h4" sx={{ mb: 3, fontWeight: 700 }}>
+              About
+            </Typography>
+            <Typography variant="body1">
+              Artifact Comparator - A research platform for comparative studies.
+            </Typography>
+          </Box>
+        );
+      case 'Feedback':
+        return (
+          <Box sx={{ p: 3, width: '100%', maxWidth: 900 }}>
+            <Typography variant="h4" sx={{ mb: 3, fontWeight: 700 }}>
+              Feedback
+            </Typography>
+            <Alert severity="info">
+              Feedback form coming soon.
+            </Alert>
+          </Box>
+        );
       default:
         return <MainGrid />;
     }
