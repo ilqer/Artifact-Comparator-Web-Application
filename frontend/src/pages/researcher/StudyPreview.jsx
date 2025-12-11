@@ -668,9 +668,6 @@ const StudyPreview = () => {
                     Delete Study
                   </Button>
                 )}
-                <Button variant="outlined" onClick={() => navigate('/dashboard')}>
-                  Back
-                </Button>
               </Stack>
             </Paper>
           </Container>
