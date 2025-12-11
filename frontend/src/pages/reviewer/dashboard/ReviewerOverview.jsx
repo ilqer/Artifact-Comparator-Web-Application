@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { reviewerAssignmentService } from '../../../services/api';
 import {
@@ -14,10 +14,22 @@ import {
   LinearProgress,
   Divider,
 } from '@mui/material';
-import { Assignment, CheckCircle, Flag, Schedule } from '@mui/icons-material';
+import { 
+  Assignment, CheckCircle, Flag, Schedule, 
+  Dashboard as DashboardIcon, History as HistoryIcon,
+  RateReview as RateReviewIcon
+} from '@mui/icons-material';
+import AssignedReviews from '../AssignedReviews';
+import ReviewHistory from '../ReviewHistory';
 
-const ReviewerOverview = ({ user }) => {
+const ReviewerOverview = ({ user, initialTab = 0 }) => {
   const navigate = useNavigate();
+  const [currentTab, setCurrentTab] = useState(initialTab);
+  
+  // Update tab when initialTab changes
+  React.useEffect(() => {
+    setCurrentTab(initialTab);
+  }, [initialTab]);
 
   const [stats, setStats] = React.useState({
     pending: 0,
@@ -92,15 +104,25 @@ const ReviewerOverview = ({ user }) => {
     <Container maxWidth="xl">
       <Box sx={{ mb: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-          Welcome back, {user?.fullName || 'Reviewer'}
+          Reviewer Dashboard
         </Typography>
         <Typography variant="body1" color="text.secondary">
-          Here's your review activity overview
+          Manage your review assignments and track your performance
         </Typography>
       </Box>
 
-      {/* Top stats cards */}
-      <Grid container spacing={3} sx={{ mb: 4 }}>
+      {/* Tab Content */}
+      {currentTab === 0 && renderOverviewTab()}
+      {currentTab === 1 && <AssignedReviews embedded={true} />}
+      {currentTab === 2 && <ReviewHistory embedded={true} />}
+    </Container>
+  );
+
+  function renderOverviewTab() {
+    return (
+      <>
+        {/* Top stats cards */}
+        <Grid container spacing={3} sx={{ mb: 4 }}>
         {[
           { label: 'Pending Reviews', value: stats.pending, icon: Assignment, color: 'warning' },
           { label: 'In Progress', value: stats.inProgress, icon: Schedule, color: 'info' },
@@ -252,8 +274,9 @@ const ReviewerOverview = ({ user }) => {
           </Card>
         </Grid>
       </Grid>
-    </Container>
-  );
+      </>
+    );
+  }
 };
 
 export default ReviewerOverview;

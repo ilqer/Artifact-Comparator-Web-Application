@@ -10,7 +10,8 @@ import {
   Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon,
   Visibility as VisibilityIcon, BarChart as BarChartIcon,
   Search as SearchIcon, FilterList as FilterListIcon,
-  Label as LabelIcon
+  Label as LabelIcon, Dashboard as DashboardIcon, 
+  Quiz as QuizIcon, AutoAwesome as AutoAwesomeIcon
 } from '@mui/icons-material';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 
@@ -20,13 +21,23 @@ import { tagService } from '../../../services/tagService';
 import ArtifactUploader from '../../../components/ArtifactUploader';
 import ArtifactList from '../../../components/ArtifactList';
 import TagManager from '../../../components/TagManager';
+import MyStudies from './MyStudies';
+import QuestionnaireList from '../questionnaires/QuestionnaireList';
+import AIArtifactApproval from '../AIArtifactApproval';
+import AIQuestionApproval from '../AIQuestionApproval';
 
-const ResearcherOverview = ({ user }) => {
+const ResearcherOverview = ({ user, initialTab = 0 }) => {
   const navigate = useNavigate();
+  const [currentTab, setCurrentTab] = useState(initialTab);
   const [studies, setStudies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [dashboardStats, setDashboardStats] = useState(null);
+
+  // Update tab when initialTab changes
+  React.useEffect(() => {
+    setCurrentTab(initialTab);
+  }, [initialTab]);
 
   // Artifact states
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -166,30 +177,18 @@ const ResearcherOverview = ({ user }) => {
     return `${daysRemaining} days left`;
   };
 
-  return (
-    <Container maxWidth="xl">
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-          Welcome back, {user?.fullName || 'Researcher'}
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Here's what's happening with your research studies today
-        </Typography>
-      </Box>
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
-          {error}
-        </Alert>
-      )}
-
-      {loading ? (
+  const renderOverviewTab = () => {
+    if (loading) {
+      return (
         <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}>
           <CircularProgress />
         </Box>
-      ) : (
-        <>
-          <Grid container spacing={3} sx={{ mb: 4 }}>
+      );
+    }
+
+    return (
+      <>
+        <Grid container spacing={3} sx={{ mb: 4 }}>
             {[
               { label: 'Total Studies', value: stats.totalStudies, icon: FolderIcon, color: 'primary', badge: `${stats.draftStudies} drafts` },
               { label: 'Active Studies', value: stats.activeStudies, icon: AssessmentIcon, color: 'success', badge: <TrendingUpIcon sx={{ fontSize: 20 }} /> },
@@ -507,14 +506,130 @@ const ResearcherOverview = ({ user }) => {
                 <CircularProgress />
               </Box>
             ) : (
-              <ArtifactList
-                artifacts={artifacts}
-                onDeleted={handleArtifactDeleted}
-              />
+              <ArtifactList embedded />
             )}
           </Box>
         </>
+      );
+  };
+
+  const renderAIArtifactsTab = () => {
+    return (
+      <Box>
+        <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>
+          AI Artifact Management
+        </Typography>
+        <Grid container spacing={3}>
+          <Grid item xs={12} md={6}>
+            <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
+              <CardContent sx={{ p: 3 }}>
+                <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'primary.50', display: 'inline-flex', mb: 2 }}>
+                  <AutoAwesomeIcon sx={{ fontSize: 28, color: 'primary.main' }} />
+                </Box>
+                <Typography variant="h6" gutterBottom fontWeight={600}>
+                  AI Artifact Generator
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  Generate artifacts using AI to accelerate your research process
+                </Typography>
+              </CardContent>
+              <Divider />
+              <CardActions sx={{ p: 2 }}>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  endIcon={<AutoAwesomeIcon />}
+                  onClick={() => navigate('/researcher/ai-generator')}
+                  sx={{ textTransform: 'none', fontWeight: 600 }}
+                >
+                  Generate Artifacts
+                </Button>
+              </CardActions>
+            </Card>
+          </Grid>
+        </Grid>
+        
+        {/* AI Artifact Approval Section */}
+        <Box sx={{ mt: 4 }}>
+          <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
+            Pending Artifact Approvals
+          </Typography>
+          <AIArtifactApproval embedded={true} />
+        </Box>
+      </Box>
+    );
+  };
+
+  const renderAIQuestionsTab = () => {
+    return (
+      <Box>
+        <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>
+          AI Question Management
+        </Typography>
+        <Grid container spacing={3}>
+          <Grid item xs={12} md={6}>
+            <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
+              <CardContent sx={{ p: 3 }}>
+                <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'success.50', display: 'inline-flex', mb: 2 }}>
+                  <QuizIcon sx={{ fontSize: 28, color: 'success.main' }} />
+                </Box>
+                <Typography variant="h6" gutterBottom fontWeight={600}>
+                  AI Question Generator
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  Generate questionnaire questions using AI
+                </Typography>
+              </CardContent>
+              <Divider />
+              <CardActions sx={{ p: 2 }}>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  endIcon={<QuizIcon />}
+                  onClick={() => navigate('/researcher/ai-questions')}
+                  sx={{ textTransform: 'none', fontWeight: 600 }}
+                >
+                  Generate Questions
+                </Button>
+              </CardActions>
+            </Card>
+          </Grid>
+        </Grid>
+        
+        {/* AI Question Approval Section */}
+        <Box sx={{ mt: 4 }}>
+          <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
+            Pending Question Approvals
+          </Typography>
+          <AIQuestionApproval embedded={true} />
+        </Box>
+      </Box>
+    );
+  };
+
+  return (
+    <Container maxWidth="xl">
+      <Box sx={{ mb: 4 }}>
+        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+          Researcher Dashboard
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          Manage your research studies, questionnaires, and artifacts
+        </Typography>
+      </Box>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+          {error}
+        </Alert>
       )}
+
+      {/* Tab Content */}
+      {currentTab === 0 && renderOverviewTab()}
+      {currentTab === 1 && <MyStudies user={user} />}
+      {currentTab === 2 && <QuestionnaireList embedded={true} />}
+      {currentTab === 3 && renderAIArtifactsTab()}
+      {currentTab === 4 && renderAIQuestionsTab()}
     </Container>
   );
 };
