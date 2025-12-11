@@ -653,6 +653,10 @@ export default function MonitorStudies({ embedded = false }) {
     );
   }
 
+  if (embedded) {
+    return content;
+  }
+
   return (
     <AppTheme>
       <Box sx={{ display: 'flex', minHeight: '100vh' }}>

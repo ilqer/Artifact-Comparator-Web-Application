@@ -1,10 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Container, Grid, Card, CardContent, Button, Chip, Stack, Divider, Paper } from '@mui/material';
-import { TrendingUp as TrendingUpIcon } from '@mui/icons-material';
+import { 
+  TrendingUp as TrendingUpIcon, Dashboard as DashboardIcon, 
+  People as PeopleIcon, MonitorHeart as MonitorHeartIcon,
+  Settings as SettingsIcon, Folder as FolderIcon
+} from '@mui/icons-material';
+import UserManagement from './UserManagement';
+import MonitorStudies from '../MonitorStudies';
+import SystemSettings from './SystemSettings';
 
-const AdminOverview = ({ user }) => {
+const AdminOverview = ({ user, initialTab = 0 }) => {
   const navigate = useNavigate();
+  const [currentTab, setCurrentTab] = useState(initialTab);
+  
+  // Update tab when initialTab changes
+  React.useEffect(() => {
+    setCurrentTab(initialTab);
+  }, [initialTab]);
   
   const stats = [
     { title: 'Total Users', value: '1,284', change: '+12%', color: 'primary' },
@@ -32,10 +45,21 @@ const AdminOverview = ({ user }) => {
     <Container maxWidth="xl">
       <Box sx={{ mb: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Admin Dashboard</Typography>
-        <Typography variant="body1" color="text.secondary">Overview of system statistics and recent activity</Typography>
+        <Typography variant="body1" color="text.secondary">Manage system, users, and monitor studies</Typography>
       </Box>
 
-      <Grid container spacing={3} sx={{ mb: 4 }}>
+      {/* Tab Content */}
+      {currentTab === 0 && renderOverviewTab()}
+      {currentTab === 1 && <UserManagement />}
+      {currentTab === 2 && <MonitorStudies embedded={true} />}
+      {currentTab === 3 && <SystemSettings />}
+    </Container>
+  );
+
+  function renderOverviewTab() {
+    return (
+      <>
+        <Grid container spacing={3} sx={{ mb: 4 }}>
         {stats.map((stat, i) => (
           <Grid item xs={12} sm={6} md={3} key={i}>
             <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider' }}>
@@ -111,8 +135,9 @@ const AdminOverview = ({ user }) => {
           ))}
         </CardContent>
       </Card>
-    </Container>
-  );
+      </>
+    );
+  }
 };
 
 export default AdminOverview;

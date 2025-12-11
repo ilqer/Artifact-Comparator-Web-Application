@@ -1,11 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, Container, Grid, Card, CardContent, Button, Chip, Stack, LinearProgress, Divider, CircularProgress, Alert } from '@mui/material';
-import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime, Mail } from '@mui/icons-material';
+import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Button, Chip, Stack, LinearProgress, Divider, CircularProgress, Alert } from '@mui/material';
+import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime, Mail, Dashboard, History } from '@mui/icons-material';
 import { studyService, quizAssignmentService } from '../../../services/api';
+import ParticipantHistory from './ParticipantHistory';
 
-const ParticipantOverview = ({ user }) => {
+const ParticipantOverview = ({ user, initialTab = 0 }) => {
   const navigate = useNavigate();
+  const [currentTab, setCurrentTab] = useState(initialTab);
+  
+  // Update tab when initialTab changes
+  React.useEffect(() => {
+    setCurrentTab(initialTab);
+  }, [initialTab]);
   const [assignedStudies, setAssignedStudies] = useState([]);
   const [quizAssignments, setQuizAssignments] = useState([]);
   const [invitations, setInvitations] = useState([]);
@@ -152,11 +159,22 @@ const ParticipantOverview = ({ user }) => {
   return (
     <Container maxWidth="xl">
       <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Welcome back, {user?.fullName || 'Participant'}</Typography>
+        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Participant Dashboard</Typography>
         <Typography variant="body1" color="text.secondary">Track your study participation and progress</Typography>
       </Box>
 
-      <Grid container spacing={3} sx={{ mb: 4 }}>
+      {/* Tab Content */}
+      {currentTab === 0 && renderOverviewTab()}
+      {currentTab === 1 && renderMyStudiesTab()}
+      {currentTab === 2 && renderQuizzesTab()}
+      {currentTab === 3 && <ParticipantHistory user={user} />}
+    </Container>
+  );
+
+  function renderOverviewTab() {
+    return (
+      <>
+        <Grid container spacing={3} sx={{ mb: 4 }}>
         {[
           { label: 'Active Studies', value: stats.activeStudies, icon: Assignment, color: 'primary' },
           { label: 'Pending Quizzes', value: stats.pendingQuizzes, icon: Schedule, color: 'warning' },
@@ -456,8 +474,189 @@ const ParticipantOverview = ({ user }) => {
           )}
         </CardContent>
       </Card>
-    </Container>
-  );
+      </>
+    );
+  }
+
+  function renderMyStudiesTab() {
+    if (loading) {
+      return (
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+          <CircularProgress />
+        </Box>
+      );
+    }
+
+    if (error) {
+      return <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>;
+    }
+
+    return (
+      <Box>
+        <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>My Studies</Typography>
+        
+        {activeStudies.length === 0 ? (
+          <Alert severity="info">You don't have any active studies at the moment.</Alert>
+        ) : (
+          <Grid container spacing={3}>
+            {activeStudies.map((enrollment) => (
+              <Grid item xs={12} md={6} lg={4} key={enrollment.id}>
+                <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Typography variant="h6" gutterBottom fontWeight={600} noWrap title={enrollment.study?.title}>
+                      {enrollment.study?.title || 'Untitled Study'}
+                    </Typography>
+                    <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+                      {getStatusChip(enrollment.status)}
+                      {enrollment.completionPercentage !== undefined && (
+                        <Chip label={`${enrollment.completionPercentage}% Complete`} size="small" variant="outlined" />
+                      )}
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                      {enrollment.study?.description || enrollment.study?.objective || 'No description'}
+                    </Typography>
+                    {enrollment.completionPercentage !== undefined && (
+                      <LinearProgress variant="determinate" value={enrollment.completionPercentage} sx={{ height: 8, borderRadius: 4 }} />
+                    )}
+                  </CardContent>
+                  <Divider />
+                  <CardActions sx={{ p: 2 }}>
+                    <Button
+                      size="small"
+                      fullWidth
+                      variant="contained"
+                      startIcon={<Visibility />}
+                      onClick={() => navigate(`/participant/study/${enrollment.studyId}`)}
+                    >
+                      View Details
+                    </Button>
+                  </CardActions>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        )}
+      </Box>
+    );
+  }
+
+  function renderQuizzesTab() {
+    if (loadingQuizzes) {
+      return (
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+          <CircularProgress />
+        </Box>
+      );
+    }
+
+    if (quizError) {
+      return <Alert severity="error" sx={{ mb: 3 }}>{quizError}</Alert>;
+    }
+
+    return (
+      <Box>
+        <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>Quizzes</Typography>
+        
+        {pendingQuizzes.length === 0 && completedQuizzes.length === 0 ? (
+          <Alert severity="info">You don't have any quiz assignments yet.</Alert>
+        ) : (
+          <Stack spacing={2}>
+            {pendingQuizzes.map((assignment) => (
+              <Card key={assignment.id} elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+                <CardContent sx={{ p: 3 }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
+                    <Box sx={{ flex: 1 }}>
+                      <Typography variant="h6" gutterBottom fontWeight={600}>
+                        {assignment.quiz?.title || 'Quiz Assignment'}
+                      </Typography>
+                      <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+                        {getStatusChip(assignment.status)}
+                        {assignment.dueDate && (
+                          <Chip
+                            icon={<AccessTime />}
+                            label={`Due: ${new Date(assignment.dueDate).toLocaleDateString()}`}
+                            size="small"
+                            variant="outlined"
+                          />
+                        )}
+                      </Stack>
+                      {assignment.quiz?.description && (
+                        <Typography variant="body2" color="text.secondary">
+                          {assignment.quiz.description}
+                        </Typography>
+                      )}
+                    </Box>
+
+                    <Stack direction="row" spacing={2} alignItems="center">
+                      {assignment.status === 'PENDING' && (
+                        <>
+                          <Button
+                            size="small"
+                            variant="contained"
+                            color="success"
+                            startIcon={<ThumbUp />}
+                            onClick={() => handleAcceptQuiz(assignment.id)}
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="error"
+                            startIcon={<ThumbDown />}
+                            onClick={() => handleDeclineQuiz(assignment.id)}
+                          >
+                            Decline
+                          </Button>
+                        </>
+                      )}
+                      {(assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
+                        <Button
+                          size="small"
+                          variant="contained"
+                          startIcon={<Quiz />}
+                          onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
+                        >
+                          {assignment.status === 'IN_PROGRESS' ? 'Continue Quiz' : 'Start Quiz'}
+                        </Button>
+                      )}
+                    </Stack>
+                  </Stack>
+                </CardContent>
+              </Card>
+            ))}
+            
+            {completedQuizzes.length > 0 && (
+              <>
+                <Divider sx={{ my: 2 }} />
+                <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Completed Quizzes</Typography>
+                {completedQuizzes.slice(0, 5).map((assignment) => (
+                  <Card key={assignment.id} elevation={0} sx={{ border: 1, borderColor: 'divider', bgcolor: 'action.hover' }}>
+                    <CardContent sx={{ p: 2 }}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Box>
+                          <Typography variant="subtitle1" fontWeight={600}>
+                            {assignment.quiz?.title || 'Quiz Assignment'}
+                          </Typography>
+                          {getStatusChip(assignment.status)}
+                        </Box>
+                        <Chip
+                          icon={<CheckCircle />}
+                          label={`Score: ${assignment.score ? assignment.score.toFixed(1) : 'N/A'}%`}
+                          color={assignment.passed ? 'success' : 'default'}
+                          variant="outlined"
+                        />
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                ))}
+              </>
+            )}
+          </Stack>
+        )}
+      </Box>
+    );
+  }
 };
 
 export default ParticipantOverview;

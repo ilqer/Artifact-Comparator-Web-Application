@@ -7,14 +7,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +36,9 @@ public class AIArtifactGenerationService {
     private final ArtifactRepository artifactRepository;
     private final GeminiApiService geminiApiService;
     private final ObjectMapper objectMapper;
+    
+    @Value("${app.artifacts.storage-dir}")
+    private String storageDir;
     
     private User getCurrentUser() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -204,12 +216,45 @@ public class AIArtifactGenerationService {
             throw new IllegalStateException("You can only approve your own drafts");
         }
         
+        // Ensure storage directory exists
+        try {
+            Files.createDirectories(Path.of(storageDir));
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to create storage directory", e);
+        }
+        
+        // Generate filename with extension
+        String extension = getFileExtension(draft.getProgrammingLanguage());
+        String originalFilename = draft.getName() + "." + extension;
+        String storedFilename = UUID.randomUUID() + "-" + sanitizeFilename(originalFilename);
+        Path filePath = Path.of(storageDir).resolve(storedFilename);
+        
+        // Write content to file
+        try {
+            Files.writeString(filePath, draft.getContent(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to write artifact file", e);
+        }
+        
+        // Calculate SHA-256 hash
+        String sha256;
+        try {
+            sha256 = calculateSHA256(filePath);
+        } catch (Exception e) {
+            // Clean up file if hashing fails
+            try {
+                Files.deleteIfExists(filePath);
+            } catch (IOException ignored) {}
+            throw new RuntimeException("Failed to calculate file hash", e);
+        }
+        
         // Create artifact from draft
         Artifact artifact = Artifact.builder()
-                .originalFilename(draft.getName())
-                .storedFilename(draft.getName())
+                .originalFilename(originalFilename)
+                .storedFilename(storedFilename)
                 .contentType(getContentType(draft.getProgrammingLanguage()))
-                .sizeBytes(draft.getContent().getBytes().length)
+                .sizeBytes(draft.getContent().getBytes(StandardCharsets.UTF_8).length)
+                .sha256(sha256)
                 .uploadedBy(researcher)
                 .build();
         
@@ -218,7 +263,28 @@ public class AIArtifactGenerationService {
         draft.setStatus(AIArtifactDraft.DraftStatus.APPROVED);
         draftRepository.save(draft);
         
+        log.info("Draft {} approved and saved as artifact {} at {}", draftId, artifact.getId(), filePath);
+        
         return artifact;
+    }
+    
+    private String sanitizeFilename(String filename) {
+        // Remove or replace unsafe characters
+        return filename.replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+    
+    private String calculateSHA256(Path filePath) throws IOException, NoSuchAlgorithmException {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] fileBytes = Files.readAllBytes(filePath);
+        byte[] hashBytes = digest.digest(fileBytes);
+        
+        StringBuilder hexString = new StringBuilder();
+        for (byte b : hashBytes) {
+            String hex = Integer.toHexString(0xff & b);
+            if (hex.length() == 1) hexString.append('0');
+            hexString.append(hex);
+        }
+        return hexString.toString();
     }
     
     private String getContentType(String language) {

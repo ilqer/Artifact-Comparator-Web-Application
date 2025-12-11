@@ -6,22 +6,56 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
-import AnalyticsRoundedIcon from '@mui/icons-material/AnalyticsRounded';
 import PeopleRoundedIcon from '@mui/icons-material/PeopleRounded';
 import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import HelpRoundedIcon from '@mui/icons-material/HelpRounded';
-import AccountBoxRoundedIcon from '@mui/icons-material/AccountBoxRounded';
+import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
+import FolderIcon from '@mui/icons-material/Folder';
+import QuizIcon from '@mui/icons-material/Quiz';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
+import RateReviewIcon from '@mui/icons-material/RateReview';
+import HistoryIcon from '@mui/icons-material/History';
+import { useAuth } from '../../context/AuthContext';
 
-
-const mainListItems = [
-  { text: 'Home', icon: <HomeRoundedIcon /> },
-    { text: 'Role Specific', icon: <AccountBoxRoundedIcon /> },
-    { text: 'Analytics', icon: <AnalyticsRoundedIcon /> },
-  { text: 'Clients', icon: <PeopleRoundedIcon /> },
-  { text: 'Tasks', icon: <AssignmentRoundedIcon /> },
-];
+const getRoleSpecificItems = (role) => {
+  switch (role) {
+    case 'ADMIN':
+      return [
+        { text: 'Overview', icon: <DashboardRoundedIcon /> },
+        { text: 'Users', icon: <PeopleRoundedIcon /> },
+        { text: 'Studies', icon: <MonitorHeartIcon /> },
+        { text: 'System Settings', icon: <SettingsRoundedIcon /> },
+      ];
+    case 'RESEARCHER':
+      return [
+        { text: 'Overview', icon: <DashboardRoundedIcon /> },
+        { text: 'Studies', icon: <FolderIcon /> },
+        { text: 'Questionnaires', icon: <QuizIcon /> },
+        { text: 'AI Artifacts', icon: <AutoAwesomeIcon /> },
+        { text: 'AI Questions', icon: <QuizIcon /> },
+      ];
+    case 'PARTICIPANT':
+      return [
+        { text: 'Overview', icon: <DashboardRoundedIcon /> },
+        { text: 'My Studies', icon: <AssignmentRoundedIcon /> },
+        { text: 'Quizzes', icon: <QuizIcon /> },
+        { text: 'History', icon: <HistoryIcon /> },
+      ];
+    case 'REVIEWER':
+      return [
+        { text: 'Overview', icon: <DashboardRoundedIcon /> },
+        { text: 'Assigned Reviews', icon: <RateReviewIcon /> },
+        { text: 'History', icon: <HistoryIcon /> },
+      ];
+    default:
+      return [
+        { text: 'Dashboard', icon: <DashboardRoundedIcon /> },
+      ];
+  }
+};
 
 const secondaryListItems = [
   { text: 'Settings', icon: <SettingsRoundedIcon /> },
@@ -30,21 +64,28 @@ const secondaryListItems = [
 ];
 
 export default function MenuContent({ currentTab, onTabChange }) {
+  const { user } = useAuth();
+  const roleSpecificItems = getRoleSpecificItems(user?.role);
+
   return (
     <Stack sx={{ flexGrow: 1, p: 1, justifyContent: 'space-between' }}>
-      <List dense>
-        {mainListItems.map((item, index) => (
-          <ListItem key={index} disablePadding sx={{ display: 'block' }}>
-            <ListItemButton 
-              selected={currentTab === item.text}
-              onClick={() => onTabChange(item.text)}
-            >
-              <ListItemIcon>{item.icon}</ListItemIcon>
-              <ListItemText primary={item.text} />
-            </ListItemButton>
-          </ListItem>
-        ))}
-      </List>
+      <Stack spacing={1}>
+        {/* Role-Specific Menu Items */}
+        <List dense>
+          {roleSpecificItems.map((item, index) => (
+            <ListItem key={index} disablePadding sx={{ display: 'block' }}>
+              <ListItemButton 
+                selected={currentTab === item.text}
+                onClick={() => onTabChange(item.text)}
+              >
+                <ListItemIcon>{item.icon}</ListItemIcon>
+                <ListItemText primary={item.text} />
+              </ListItemButton>
+            </ListItem>
+          ))}
+        </List>
+      </Stack>
+      {/* Secondary Menu Items */}
       <List dense>
         {secondaryListItems.map((item, index) => (
           <ListItem key={index} disablePadding sx={{ display: 'block' }}>
