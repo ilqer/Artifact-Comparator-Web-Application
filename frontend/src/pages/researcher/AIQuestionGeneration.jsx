@@ -31,7 +31,7 @@ import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 import CssBaseline from '@mui/material/CssBaseline';
 
-function AIQuestionGeneration({ embedded = false }) {
+function AIQuestionGeneration({ embedded = false, onNavigateToProfile }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [questionnaires, setQuestionnaires] = useState([]);
@@ -173,7 +173,7 @@ function AIQuestionGeneration({ embedded = false }) {
                     You need to add your Google Gemini API key in your profile settings to use this feature.
                     <Button
                       size="small"
-                      onClick={() => navigate('/dashboard')}
+                      onClick={() => onNavigateToProfile ? onNavigateToProfile() : navigate('/dashboard')}
                       sx={{ mt: 1, display: 'block' }}
                     >
                       Go to Profile Settings
