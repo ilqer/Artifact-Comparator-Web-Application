@@ -26,9 +26,11 @@ import {
   TextField,
   Typography
 } from '@mui/material';
-import { Add, Delete, ArrowUpward, ArrowDownward, Upload } from '@mui/icons-material';
+import { Add, Delete, ArrowUpward, ArrowDownward, Upload, ArrowBack } from '@mui/icons-material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { artifactService, researcherEvaluationService, studyService } from '../../services/api';
+import { researcherEvaluationService, studyService } from '../../services/api';
+import { artifactService as artifactUploadService } from '../../services/artifactService';
+
 
 const steps = ['Select Artifacts', 'Define Criteria', 'Configure Settings', 'Review & Create'];
 
@@ -192,15 +194,28 @@ const CreateCustomEvaluationTask = () => {
   const handleUploadArtifacts = async (event) => {
     const files = Array.from(event.target.files || []);
     if (!files.length) return;
+
     try {
-      await artifactService.uploadArtifacts(files, studyId);
+      setError('');
+
+      // Çalışan pipeline: services/artifactService içindeki upload
+      await artifactUploadService.upload(files, studyId);
+
+      // Upload sonrası study’nin artifact listesini tazele
       const refreshed = await studyService.getStudyArtifacts(studyId);
       setArtifacts(refreshed.data || []);
+
     } catch (err) {
       console.error('Upload failed', err);
-      setError('Unable to upload artifact.');
+      setError(err.response?.data?.message || 'Unable to upload artifact.');
+    } finally {
+      // Aynı dosyayı tekrar seçebilmek için input'u resetle
+      if (event.target) {
+        event.target.value = '';
+      }
     }
   };
+
 
   const applyTemplate = async (templateId) => {
     try {
@@ -292,6 +307,17 @@ const CreateCustomEvaluationTask = () => {
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
+      {/* Üst sol geri tuşu */}
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
+        <IconButton onClick={() => navigate(-1)}>
+          <ArrowBack />
+        </IconButton>
+        <Typography variant="body2" color="text.secondary">
+          Back
+        </Typography>
+      </Stack>
+
+      {/* Başlık ve Load Template butonu */}
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
         <Box>
           <Typography variant="h4" fontWeight={700}>
@@ -305,6 +331,7 @@ const CreateCustomEvaluationTask = () => {
           Load Template
         </Button>
       </Stack>
+
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>

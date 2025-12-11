@@ -53,6 +53,12 @@ public class ArtifactController {
 
         User user = principal.getUser();
         var saved = artifactService.upload(user, files, study);
+
+        if (study != null) {
+            for (ArtifactResponseDTO dto : saved) {
+                artifactService.assignToStudy(dto.getId(), study.getId(), user, null);
+            }
+        }
         return ResponseEntity.ok(saved);
     }
 

@@ -1,28 +1,36 @@
-// uses the same axios instance/config as your other services
+// src/services/artifactService.js
+
 import axios from 'axios';
 
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080';
+
 const client = axios.create({
-  baseURL: process.env.REACT_APP_API_BASE || 'http://localhost:8080/api',
-  withCredentials: false, // set true if you rely on cookies/CSRF instead of JWT
+  baseURL: `${API_URL}/api`,
+  withCredentials: false,
 });
 
-// Attach JWT (adjust if you store token elsewhere or already add via a global interceptor)
+// JWT ekle (api.js ile aynı mantık)
 client.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
   return config;
 });
 
 /**
- * Optional helper: parse filename from Content-Disposition header (RFC 5987)
- * You can import this in your component if you prefer to centralize it.
+ * Content-Disposition header’dan dosya adını almak için yardımcı fonksiyon
  */
 export const getFilenameFromResponse = (res, fallback) => {
-  const cd = res?.headers?.['content-disposition'] || res?.headers?.['Content-Disposition'];
+  const cd =
+    res?.headers?.['content-disposition'] ||
+    res?.headers?.['Content-Disposition'];
   if (!cd) return fallback;
+
   const m = cd.match(/filename\*=UTF-8''([^;]+)|filename="?([^"]+)"?/i);
   const raw = m?.[1] || m?.[2];
   if (!raw) return fallback;
+
   try {
     return decodeURIComponent(raw);
   } catch {
@@ -32,97 +40,71 @@ export const getFilenameFromResponse = (res, fallback) => {
 
 export const artifactService = {
   /**
-   * Upload multiple artifacts with optional study association
-   * @param {FileList|File[]} files - Files to upload
-   * @param {number|string|null} studyId - Optional study ID to link artifacts to
-   * @returns {Promise} Response containing uploaded artifacts (with duplicate flags)
+   * Bir veya birden fazla artifact upload et.
+   * studyId verilirse backend tarafında bu study’ye bağlanır.
    */
   upload(files, studyId = null) {
     const form = new FormData();
     Array.from(files).forEach((f) => form.append('files', f));
-    if (studyId) form.append('studyId', studyId);
+    if (studyId) {
+      form.append('studyId', studyId);
+    }
     return client.post('/artifacts', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
 
-  /**
-   * Get current user's artifacts
-   * @returns {Promise} Response with list of user's artifacts
-   */
+  /** Kullanıcının kendi artifact’ları */
   getMyArtifacts() {
     return client.get('/artifacts/mine');
   },
 
-  /**
-   * Get artifact by ID (UC2-7)
-   * @param {string} artifactId - UUID of the artifact
-   * @returns {Promise} Response with artifact details
-   */
+  /** Tekil artifact detayı (UC2-7) */
   getById(artifactId) {
     return client.get(`/artifacts/${artifactId}`);
   },
 
-  /**
-   * Download artifact file (returns axios response with blob in data)
-   * @param {string} artifactId - UUID of the artifact
-   * @returns {Promise<AxiosResponse<Blob>>}
-   */
+  /** Dosyayı indirmek için (blob döner) */
   download(artifactId) {
     return client.get(`/artifacts/${artifactId}/download`, {
       responseType: 'blob',
     });
   },
 
-  /**
-   * Delete artifact
-   * @param {string} artifactId - UUID of the artifact
-   * @returns {Promise}
-   */
+  /** Artifact sil */
   delete(artifactId) {
     return client.delete(`/artifacts/${artifactId}`);
   },
 
   /**
-   * Assign artifact to a study (UC2-6)
-   * @param {string} artifactId - UUID of the artifact
-   * @param {number} studyId - Study ID
-   * @param {string} displayLabel - Optional display label
-   * @returns {Promise}
+   * Var olan bir artifact’ı bir study’ye bağla (UC2-6)
    */
   assignToStudy(artifactId, studyId, displayLabel = null) {
     const params = displayLabel ? { displayLabel } : {};
-    return client.post(`/artifacts/${artifactId}/assign-to-study/${studyId}`, null, { params });
+    return client.post(
+      `/artifacts/${artifactId}/assign-to-study/${studyId}`,
+      null,
+      { params }
+    );
   },
 
-  /**
-   * Unassign artifact from a study (UC2-6)
-   * @param {string} artifactId - UUID of the artifact
-   * @param {number} studyId - Study ID
-   * @returns {Promise}
-   */
+  /** Study’den artifact’ı ayır (UC2-6) */
   unassignFromStudy(artifactId, studyId) {
-    return client.delete(`/artifacts/${artifactId}/unassign-from-study/${studyId}`);
+    return client.delete(
+      `/artifacts/${artifactId}/unassign-from-study/${studyId}`
+    );
   },
 
-  /**
-   * Get studies where artifact is assigned (UC2-6)
-   * @param {string} artifactId - UUID of the artifact
-   * @returns {Promise} Response with list of studies
-   */
+  /** Artifact’ın bağlı olduğu studylere bak (UC2-6) */
   getArtifactStudies(artifactId) {
     return client.get(`/artifacts/${artifactId}/studies`);
   },
 
-  /**
-   * Fetch analytics for a single artifact
-   * @param {string} artifactId - UUID of the artifact
-   * @returns {Promise}
-   */
+  /** Tek artifact için analytics */
   getAnalytics(artifactId) {
     return client.get(`/artifacts/${artifactId}/analytics`);
   },
 };
 
-// Allow both named and default imports
+// named + default export
 export default artifactService;
