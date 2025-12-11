@@ -506,7 +506,11 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
                 <CircularProgress />
               </Box>
             ) : (
-              <ArtifactList embedded />
+              <ArtifactList 
+                artifacts={artifacts} 
+                onDeleted={loadArtifacts}
+                embedded 
+              />
             )}
           </Box>
         </>
