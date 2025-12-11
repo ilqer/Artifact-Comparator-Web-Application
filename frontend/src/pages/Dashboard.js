@@ -504,7 +504,7 @@ export default function Dashboard(props) {
         case 'Home':
             return <MainGrid />;
         case 'Role Specific':
-            return <RoleDashboard user={user} />;
+            return <RoleDashboard user={user} onNavigateToProfile={() => setCurrentTab('Profile')} />;
       case 'Analytics':
         return (
           <Box sx={{ p: 3, width: '100%', maxWidth: 1400 }}>

@@ -23,7 +23,7 @@ import AIQuestionGeneration from '../researcher/AIQuestionGeneration';
 import AIQuestionApproval from '../researcher/AIQuestionApproval';
 import AIArtifactApproval from '../researcher/AIArtifactApproval';
 
-const ResearcherContent = ({ user }) => {
+const ResearcherContent = ({ user, onNavigateToProfile }) => {
   const [activeTab, setActiveTab] = useState(0);
 
   return (
@@ -54,7 +54,7 @@ const ResearcherContent = ({ user }) => {
         {activeTab === 2 && <QuestionnaireList embedded />}
         {activeTab === 3 && <AIArtifactGenerator embedded />}
         {activeTab === 4 && <AIArtifactApproval embedded />}
-        {activeTab === 5 && <AIQuestionGeneration embedded />}
+        {activeTab === 5 && <AIQuestionGeneration embedded onNavigateToProfile={onNavigateToProfile} />}
         {activeTab === 6 && <AIQuestionApproval embedded />}
         {activeTab === 7 && <StudyResults embedded />}
         {activeTab === 8 && <StudyStatistics embedded />}
@@ -138,9 +138,9 @@ const ReviewerContent = ({ user }) => {
   );
 };
 
-const RoleDashboard = ({ user }) => {
+const RoleDashboard = ({ user, onNavigateToProfile }) => {
   switch (user?.role) {
-    case 'RESEARCHER': return <ResearcherContent user={user} />;
+    case 'RESEARCHER': return <ResearcherContent user={user} onNavigateToProfile={onNavigateToProfile} />;
     case 'ADMIN': return <AdminContent user={user} />;
     case 'PARTICIPANT': return <ParticipantContent user={user} />;
     case 'REVIEWER': return <ReviewerContent user={user} />;
