@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, IconButton, Alert, CircularProgress,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, Button
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, Button, Stack
 } from '@mui/material';
-import { ArrowBack, Visibility } from '@mui/icons-material';
+import { ArrowBack, Visibility, PictureAsPdf, TableChart } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
 
 const EvaluationTaskParticipants = () => {
@@ -14,6 +14,8 @@ const EvaluationTaskParticipants = () => {
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [exportingPDF, setExportingPDF] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -65,6 +67,52 @@ const EvaluationTaskParticipants = () => {
     });
   };
 
+  const handleExportPDF = async () => {
+    try {
+      setExportingPDF(true);
+      const response = await researcherEvaluationService.exportTaskParticipantsAsPDF(id);
+      
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `task_participants_${id}_${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting PDF:', err);
+      alert('Failed to export PDF: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setExportingPDF(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    try {
+      setExportingExcel(true);
+      const response = await researcherEvaluationService.exportTaskParticipantsAsExcel(id);
+      
+      const blob = new Blob([response.data], { 
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `task_participants_${id}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting Excel:', err);
+      alert('Failed to export Excel: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   if (loading) {
     return (
       <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -93,12 +141,36 @@ const EvaluationTaskParticipants = () => {
             )}
           </Box>
         </Box>
-        <Button
-          variant="outlined"
-          onClick={() => navigate('/researcher/evaluation-tasks')}
-        >
-          Back to All Tasks
-        </Button>
+        <Stack direction="row" spacing={2}>
+          {assignments.length > 0 && (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={exportingPDF ? <CircularProgress size={20} /> : <PictureAsPdf />}
+                onClick={handleExportPDF}
+                disabled={exportingPDF || exportingExcel}
+                color="error"
+              >
+                {exportingPDF ? 'Exporting...' : 'Export PDF'}
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={exportingExcel ? <CircularProgress size={20} /> : <TableChart />}
+                onClick={handleExportExcel}
+                disabled={exportingPDF || exportingExcel}
+                color="success"
+              >
+                {exportingExcel ? 'Exporting...' : 'Export Excel'}
+              </Button>
+            </>
+          )}
+          <Button
+            variant="outlined"
+            onClick={() => navigate('/researcher/evaluation-tasks')}
+          >
+            Back to All Tasks
+          </Button>
+        </Stack>
       </Box>
 
       {error && (
