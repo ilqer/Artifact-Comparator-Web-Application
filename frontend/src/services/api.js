@@ -159,6 +159,8 @@ export const gradingService = {
   getPendingManualGrading: () => api.get('/api/grading/submissions/pending'),
   getSubmissionDetails: (submissionId) => api.get(`/api/grading/submissions/${submissionId}`),
   getGradingHistory: (submissionId) => api.get(`/api/grading/submissions/${submissionId}/history`),
+  exportGradingActionsAsPDF: () => api.get('/api/grading/export/pdf', { responseType: 'blob' }),
+  exportGradingActionsAsExcel: () => api.get('/api/grading/export/excel', { responseType: 'blob' }),
 };
 
 export const reviewerAssignmentService = {
@@ -301,6 +303,10 @@ export const researcherEvaluationService = {
 
   getTaskParticipants: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/participants`),
+  exportTaskParticipantsAsPDF: (taskId) =>
+    api.get(`/api/researcher/evaluations/tasks/${taskId}/participants/export/pdf`, { responseType: 'blob' }),
+  exportTaskParticipantsAsExcel: (taskId) =>
+    api.get(`/api/researcher/evaluations/tasks/${taskId}/participants/export/excel`, { responseType: 'blob' }),
 
   getTaskSubmissions: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/submissions`),

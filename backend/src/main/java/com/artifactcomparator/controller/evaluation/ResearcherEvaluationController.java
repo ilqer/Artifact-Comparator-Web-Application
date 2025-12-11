@@ -17,6 +17,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +98,42 @@ public class ResearcherEvaluationController {
     public ResponseEntity<List<ParticipantAssignmentDTO>> getTaskParticipants(@PathVariable Long id) {
         List<ParticipantAssignmentDTO> participants = evaluationTaskService.getTaskAssignments(id);
         return ResponseEntity.ok(participants);
+    }
+
+    @GetMapping("/tasks/{id}/participants/export/pdf")
+    public ResponseEntity<byte[]> exportTaskParticipantsAsPDF(@PathVariable Long id) {
+        try {
+            byte[] pdfBytes = evaluationTaskService.exportTaskParticipantsAsPDF(id);
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            String filename = "task_participants_" + id + "_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".pdf";
+            headers.setContentDispositionFormData("attachment", filename);
+            
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(pdfBytes);
+        } catch (IOException e) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @GetMapping("/tasks/{id}/participants/export/excel")
+    public ResponseEntity<byte[]> exportTaskParticipantsAsExcel(@PathVariable Long id) {
+        try {
+            byte[] excelBytes = evaluationTaskService.exportTaskParticipantsAsExcel(id);
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            String filename = "task_participants_" + id + "_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".xlsx";
+            headers.setContentDispositionFormData("attachment", filename);
+            
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(excelBytes);
+        } catch (IOException e) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     @GetMapping("/tasks/{taskId}/submissions")

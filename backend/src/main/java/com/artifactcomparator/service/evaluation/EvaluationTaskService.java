@@ -17,16 +17,25 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 @Service
 @RequiredArgsConstructor
@@ -644,5 +653,236 @@ public class EvaluationTaskService {
             return EvaluationTask.LayoutMode.SIDE_BY_SIDE;
         }
         return EvaluationTask.LayoutMode.THREE_WAY;
+    /**
+     * Export task participants as PDF
+     */
+    @Transactional(readOnly = true)
+    public byte[] exportTaskParticipantsAsPDF(Long taskId) throws IOException {
+        EvaluationTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new IllegalArgumentException("Task not found"));
+        List<ParticipantAssignmentDTO> participants = getTaskAssignments(taskId);
+
+        try (PDDocument document = new PDDocument()) {
+            float yPosition = 750;
+            float margin = 50;
+            float lineHeight = 20;
+            float currentY = yPosition;
+            PDPage page = new PDPage();
+            document.addPage(page);
+            PDPageContentStream contentStream = new PDPageContentStream(document, page);
+
+            // Title
+            contentStream.beginText();
+            contentStream.setFont(PDType1Font.HELVETICA_BOLD, 16);
+            contentStream.newLineAtOffset(margin, currentY);
+            contentStream.showText("Evaluation Task Participants Report");
+            contentStream.endText();
+            currentY -= 30;
+
+            // Task Info
+            contentStream.beginText();
+            contentStream.setFont(PDType1Font.HELVETICA_BOLD, 12);
+            contentStream.newLineAtOffset(margin, currentY);
+            contentStream.showText("Task: " + task.getTitle());
+            contentStream.endText();
+            currentY -= 20;
+
+            contentStream.beginText();
+            contentStream.setFont(PDType1Font.HELVETICA, 10);
+            contentStream.newLineAtOffset(margin, currentY);
+            contentStream.showText("Generated on: " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            contentStream.endText();
+            currentY -= 30;
+
+            // Headers
+            float[] colXPositions = {margin, margin + 100, margin + 250, margin + 370, margin + 450, margin + 510, margin + 570};
+            String[] headers = {"Participant", "Email", "Status", "Assigned", "Due Date", "Completed", "Progress"};
+
+            contentStream.setFont(PDType1Font.HELVETICA_BOLD, 10);
+            for (int i = 0; i < headers.length; i++) {
+                contentStream.beginText();
+                contentStream.newLineAtOffset(colXPositions[i], currentY);
+                contentStream.showText(headers[i]);
+                contentStream.endText();
+            }
+            currentY -= 25;
+
+            // Draw line
+            contentStream.moveTo(margin, currentY);
+            contentStream.lineTo(550, currentY);
+            contentStream.stroke();
+            currentY -= 15;
+
+            // Data rows
+            contentStream.setFont(PDType1Font.HELVETICA, 8);
+            DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+            for (ParticipantAssignmentDTO participant : participants) {
+                if (currentY < 50) {
+                    contentStream.close();
+                    page = new PDPage();
+                    document.addPage(page);
+                    contentStream = new PDPageContentStream(document, page);
+                    currentY = 750;
+                }
+
+                String participantName = participant.getParticipantName() != null && participant.getParticipantName().length() > 15
+                    ? participant.getParticipantName().substring(0, 12) + "..."
+                    : (participant.getParticipantName() != null ? participant.getParticipantName() : "");
+                String email = participant.getParticipantEmail() != null && participant.getParticipantEmail().length() > 25
+                    ? participant.getParticipantEmail().substring(0, 22) + "..."
+                    : (participant.getParticipantEmail() != null ? participant.getParticipantEmail() : "");
+                String status = participant.getStatus() != null ? participant.getStatus() : "";
+                String assignedAt = participant.getAssignedAt() != null ? participant.getAssignedAt().format(dateFormatter) : "";
+                String dueDate = participant.getDueDate() != null ? participant.getDueDate().format(dateFormatter) : "";
+                String completedAt = participant.getCompletedAt() != null ? participant.getCompletedAt().format(dateFormatter) : "";
+                String progress = (participant.getCompletedCount() != null && participant.getTotalCount() != null)
+                    ? participant.getCompletedCount() + "/" + participant.getTotalCount()
+                    : "N/A";
+
+                String[] values = {participantName, email, status, assignedAt, dueDate, completedAt, progress};
+
+                for (int i = 0; i < values.length; i++) {
+                    contentStream.beginText();
+                    contentStream.newLineAtOffset(colXPositions[i], currentY);
+                    contentStream.showText(values[i]);
+                    contentStream.endText();
+                }
+                currentY -= lineHeight;
+            }
+
+            contentStream.close();
+
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            document.save(baos);
+            return baos.toByteArray();
+        }
+    }
+
+    /**
+     * Export task participants as Excel
+     */
+    @Transactional(readOnly = true)
+    public byte[] exportTaskParticipantsAsExcel(Long taskId) throws IOException {
+        EvaluationTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new IllegalArgumentException("Task not found"));
+        List<ParticipantAssignmentDTO> participants = getTaskAssignments(taskId);
+        User currentUser = userRepository.findById(task.getCreatedBy().getId())
+                .orElseThrow(() -> new IllegalStateException("Task creator not found"));
+
+        try (Workbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("Participants");
+
+            // Create header style
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerFont.setFontHeightInPoints((short) 12);
+            headerStyle.setFont(headerFont);
+            headerStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            headerStyle.setBorderBottom(BorderStyle.THIN);
+            headerStyle.setBorderTop(BorderStyle.THIN);
+            headerStyle.setBorderLeft(BorderStyle.THIN);
+            headerStyle.setBorderRight(BorderStyle.THIN);
+
+            // Create data style
+            CellStyle dataStyle = workbook.createCellStyle();
+            dataStyle.setBorderBottom(BorderStyle.THIN);
+            dataStyle.setBorderTop(BorderStyle.THIN);
+            dataStyle.setBorderLeft(BorderStyle.THIN);
+            dataStyle.setBorderRight(BorderStyle.THIN);
+
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+            // Header row
+            Row headerRow = sheet.createRow(0);
+            String[] headers = {
+                "ID", "Participant Name", "Email", "Username", "Status", "Assigned At", 
+                "Due Date", "Completed At", "Progress"
+            };
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            // Data rows
+            int rowNum = 1;
+            for (ParticipantAssignmentDTO participant : participants) {
+                Row row = sheet.createRow(rowNum++);
+                int colNum = 0;
+
+                // ID
+                row.createCell(colNum++).setCellValue(participant.getId() != null ? String.valueOf(participant.getId()) : "");
+                
+                // Participant Name
+                row.createCell(colNum++).setCellValue(participant.getParticipantName() != null ? participant.getParticipantName() : "");
+                
+                // Email
+                row.createCell(colNum++).setCellValue(participant.getParticipantEmail() != null ? participant.getParticipantEmail() : "");
+                
+                // Username
+                row.createCell(colNum++).setCellValue(participant.getParticipantUsername() != null ? participant.getParticipantUsername() : "");
+                
+                // Status
+                row.createCell(colNum++).setCellValue(participant.getStatus() != null ? participant.getStatus() : "");
+                
+                // Assigned At
+                row.createCell(colNum++).setCellValue(
+                    participant.getAssignedAt() != null ? participant.getAssignedAt().format(formatter) : ""
+                );
+                
+                // Due Date
+                row.createCell(colNum++).setCellValue(
+                    participant.getDueDate() != null ? participant.getDueDate().format(formatter) : ""
+                );
+                
+                // Completed At
+                row.createCell(colNum++).setCellValue(
+                    participant.getCompletedAt() != null ? participant.getCompletedAt().format(formatter) : ""
+                );
+                
+                // Progress
+                String progress = (participant.getCompletedCount() != null && participant.getTotalCount() != null)
+                    ? participant.getCompletedCount() + "/" + participant.getTotalCount()
+                    : "N/A";
+                row.createCell(colNum++).setCellValue(progress);
+
+                // Apply style to all cells
+                for (int i = 0; i < headers.length; i++) {
+                    row.getCell(i).setCellStyle(dataStyle);
+                }
+            }
+
+            // Auto-size columns
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+                if (sheet.getColumnWidth(i) < 2000) {
+                    sheet.setColumnWidth(i, 2000);
+                }
+            }
+
+            // Add metadata sheet
+            Sheet metadataSheet = workbook.createSheet("Metadata");
+            Row metaRow1 = metadataSheet.createRow(0);
+            metaRow1.createCell(0).setCellValue("Task Title:");
+            metaRow1.createCell(1).setCellValue(task.getTitle());
+            
+            Row metaRow2 = metadataSheet.createRow(1);
+            metaRow2.createCell(0).setCellValue("Generated by:");
+            metaRow2.createCell(1).setCellValue(currentUser.getFullName());
+            
+            Row metaRow3 = metadataSheet.createRow(2);
+            metaRow3.createCell(0).setCellValue("Generated on:");
+            metaRow3.createCell(1).setCellValue(LocalDateTime.now().format(formatter));
+            
+            Row metaRow4 = metadataSheet.createRow(3);
+            metaRow4.createCell(0).setCellValue("Total Participants:");
+            metaRow4.createCell(1).setCellValue(participants.size());
+
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            workbook.write(baos);
+            return baos.toByteArray();
+        }
     }
 }

@@ -34,6 +34,8 @@ import {
   Person,
   Assignment,
   RateReview,
+  PictureAsPdf,
+  TableChart,
 } from '@mui/icons-material';
 import { gradingService } from '../../services/api';
 import AppNavbar from '../components/AppNavbar';
@@ -47,6 +49,8 @@ const GradeSubmissions = () => {
   const [submissions, setSubmissions] = useState([]);
   const [pendingSubmissions, setPendingSubmissions] = useState([]);
   const [currentTab, setCurrentTab] = useState(0);
+  const [exportingPDF, setExportingPDF] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   useEffect(() => {
     fetchSubmissions();
@@ -93,6 +97,52 @@ const GradeSubmissions = () => {
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleString();
+  };
+
+  const handleExportPDF = async () => {
+    try {
+      setExportingPDF(true);
+      const response = await gradingService.exportGradingActionsAsPDF();
+      
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `grading_actions_${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting PDF:', err);
+      alert('Failed to export PDF: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setExportingPDF(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    try {
+      setExportingExcel(true);
+      const response = await gradingService.exportGradingActionsAsExcel();
+      
+      const blob = new Blob([response.data], { 
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `grading_actions_${new Date().toISOString().split('T')[0]}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting Excel:', err);
+      alert('Failed to export Excel: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const renderSubmissionsTable = (submissionsList) => {
@@ -228,15 +278,39 @@ const GradeSubmissions = () => {
       <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
         {/* Header */}
         <Box sx={{ mb: 4 }}>
-          <Stack direction="row" alignItems="center" spacing={2} mb={1}>
-            <Grading sx={{ fontSize: 40, color: 'primary.main' }} />
-            <Typography variant="h4" fontWeight={700}>
-              Grade Quiz Submissions
-            </Typography>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
+            <Stack direction="row" alignItems="center" spacing={2}>
+              <Grading sx={{ fontSize: 40, color: 'primary.main' }} />
+              <Box>
+                <Typography variant="h4" fontWeight={700}>
+                  Grade Quiz Submissions
+                </Typography>
+                <Typography variant="body1" color="text.secondary">
+                  Review and grade participant quiz submissions
+                </Typography>
+              </Box>
+            </Stack>
+            <Stack direction="row" spacing={2}>
+              <Button
+                variant="outlined"
+                startIcon={exportingPDF ? <CircularProgress size={20} /> : <PictureAsPdf />}
+                onClick={handleExportPDF}
+                disabled={exportingPDF || exportingExcel}
+                color="error"
+              >
+                {exportingPDF ? 'Exporting...' : 'Export PDF'}
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={exportingExcel ? <CircularProgress size={20} /> : <TableChart />}
+                onClick={handleExportExcel}
+                disabled={exportingPDF || exportingExcel}
+                color="success"
+              >
+                {exportingExcel ? 'Exporting...' : 'Export Excel'}
+              </Button>
+            </Stack>
           </Stack>
-          <Typography variant="body1" color="text.secondary">
-            Review and grade participant quiz submissions
-          </Typography>
         </Box>
 
         {error && (

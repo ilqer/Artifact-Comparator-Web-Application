@@ -4,11 +4,16 @@ import com.artifactcomparator.dto.*;
 import com.artifactcomparator.service.GradingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @RestController
@@ -108,6 +113,52 @@ public class GradingController {
     public ResponseEntity<List<GradingActionDTO>> getGradingHistory(@PathVariable Long submissionId) {
         List<GradingActionDTO> history = gradingService.getGradingHistory(submissionId);
         return ResponseEntity.ok(history);
+    }
+
+    /**
+     * Export all grading actions as PDF
+     * GET /api/grading/export/pdf
+     */
+    @GetMapping("/export/pdf")
+    @PreAuthorize("hasRole('RESEARCHER')")
+    public ResponseEntity<byte[]> exportGradingActionsAsPDF() {
+        try {
+            byte[] pdfBytes = gradingService.exportGradingActionsAsPDF();
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            String filename = "grading_actions_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".pdf";
+            headers.setContentDispositionFormData("attachment", filename);
+            
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(pdfBytes);
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    /**
+     * Export all grading actions as Excel
+     * GET /api/grading/export/excel
+     */
+    @GetMapping("/export/excel")
+    @PreAuthorize("hasRole('RESEARCHER')")
+    public ResponseEntity<byte[]> exportGradingActionsAsExcel() {
+        try {
+            byte[] excelBytes = gradingService.exportGradingActionsAsExcel();
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            String filename = "grading_actions_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".xlsx";
+            headers.setContentDispositionFormData("attachment", filename);
+            
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(excelBytes);
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     /**

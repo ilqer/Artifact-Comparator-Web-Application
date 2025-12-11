@@ -43,4 +43,10 @@ public interface GradingActionRepository extends JpaRepository<GradingAction, Lo
            "AND ga.actionType IN ('MANUAL_GRADE', 'GRADE_ADJUSTMENT') " +
            "ORDER BY ga.gradedAt DESC")
     List<GradingAction> findManualGradingActionsByGrader(@Param("graderId") Long graderId);
+
+    // Find all grading actions for submissions owned by a researcher
+    @Query("SELECT ga FROM GradingAction ga " +
+           "WHERE ga.submission.questionnaire.researcher.id = :researcherId " +
+           "ORDER BY ga.gradedAt DESC")
+    List<GradingAction> findByResearcherIdOrderByGradedAtDesc(@Param("researcherId") Long researcherId);
 }

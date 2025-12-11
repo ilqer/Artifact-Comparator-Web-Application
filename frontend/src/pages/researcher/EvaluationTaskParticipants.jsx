@@ -27,22 +27,30 @@ import {
   TextField,
   Typography
 } from '@mui/material';
-import { ArrowBack, Visibility } from '@mui/icons-material';
+
+import { ArrowBack, Visibility, PictureAsPdf, TableChart } from '@mui/icons-material';
 import { researcherEvaluationService, studyService } from '../../services/api';
 
 const EvaluationTaskParticipants = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+
   const [task, setTask] = useState(null);
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // From study branch
   const [availableParticipants, setAvailableParticipants] = useState([]);
   const [participantDialogOpen, setParticipantDialogOpen] = useState(false);
   const [selectedParticipants, setSelectedParticipants] = useState([]);
   const [assignDueDate, setAssignDueDate] = useState('');
   const [dialogError, setDialogError] = useState('');
   const [addingParticipants, setAddingParticipants] = useState(false);
+
+  // From main branch
+  const [exportingPDF, setExportingPDF] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -53,7 +61,6 @@ const EvaluationTaskParticipants = () => {
       setLoading(true);
       setError('');
 
-      // Load task details and participants in parallel
       const [taskResponse, participantsResponse] = await Promise.all([
         researcherEvaluationService.getTask(id),
         researcherEvaluationService.getTaskParticipants(id)
@@ -61,6 +68,7 @@ const EvaluationTaskParticipants = () => {
 
       const taskData = taskResponse.data;
       setTask(taskData);
+
       const assignmentData = participantsResponse.data || [];
       setAssignments(assignmentData);
 
@@ -71,8 +79,8 @@ const EvaluationTaskParticipants = () => {
           fullName: participant.participantName || participant.fullName,
           email: participant.participantEmail || participant.email
         }));
-        const assignedIds = new Set(assignmentData.map((assignment) => assignment.participantId));
-        const available = participantUsers.filter((participant) => !assignedIds.has(participant.id));
+        const assignedIds = new Set(assignmentData.map(a => a.participantId));
+        const available = participantUsers.filter(p => !assignedIds.has(p.id));
         setAvailableParticipants(available);
       } else {
         setAvailableParticipants([]);
@@ -98,15 +106,18 @@ const EvaluationTaskParticipants = () => {
       setDialogError('Select at least one participant.');
       return;
     }
+
     try {
       setAddingParticipants(true);
       await researcherEvaluationService.addTaskParticipants(id, {
         participantIds: selectedParticipants,
         dueDate: assignDueDate ? new Date(assignDueDate).toISOString() : null
       });
+
       setParticipantDialogOpen(false);
       setSelectedParticipants([]);
       setAssignDueDate('');
+
       await loadData();
     } catch (err) {
       console.error('Failed to add participants', err);
@@ -118,16 +129,11 @@ const EvaluationTaskParticipants = () => {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'PENDING':
-        return 'warning';
-      case 'IN_PROGRESS':
-        return 'info';
-      case 'COMPLETED':
-        return 'success';
-      case 'OVERDUE':
-        return 'error';
-      default:
-        return 'default';
+      case 'PENDING': return 'warning';
+      case 'IN_PROGRESS': return 'info';
+      case 'COMPLETED': return 'success';
+      case 'OVERDUE': return 'error';
+      default: return 'default';
     }
   };
 
@@ -138,6 +144,52 @@ const EvaluationTaskParticipants = () => {
       month: 'short',
       day: 'numeric'
     });
+  };
+
+  const handleExportPDF = async () => {
+    try {
+      setExportingPDF(true);
+      const response = await researcherEvaluationService.exportTaskParticipantsAsPDF(id);
+
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `task_participants_${id}_${new Date().toISOString().split('T')[0]}.pdf`;
+      link.click();
+
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting PDF:', err);
+      alert('Failed to export PDF.');
+    } finally {
+      setExportingPDF(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    try {
+      setExportingExcel(true);
+      const response = await researcherEvaluationService.exportTaskParticipantsAsExcel(id);
+
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `task_participants_${id}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.click();
+
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting Excel:', err);
+      alert('Failed to export Excel.');
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   if (loading) {
@@ -152,23 +204,27 @@ const EvaluationTaskParticipants = () => {
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
+      {/* Header */}
+      <Box sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        mb: 3,
+        flexWrap: 'wrap',
+        gap: 2
+      }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <IconButton onClick={() => navigate(`/researcher/evaluation-tasks/${id}`)}>
             <ArrowBack />
           </IconButton>
           <Box>
-            <Typography variant="h4" fontWeight={700}>
-              Task Participants
-            </Typography>
-            {task && (
-              <Typography variant="body2" color="text.secondary">
-                {task.title}
-              </Typography>
-            )}
+            <Typography variant="h4" fontWeight={700}>Task Participants</Typography>
+            {task && <Typography variant="body2" color="text.secondary">{task.title}</Typography>}
           </Box>
         </Box>
-        <Stack direction="row" spacing={1}>
+
+        <Stack direction="row" spacing={2}>
+          {/* Study branch button */}
           <Button
             variant="contained"
             onClick={handleOpenDialog}
@@ -176,10 +232,32 @@ const EvaluationTaskParticipants = () => {
           >
             Add Participants
           </Button>
-          <Button
-            variant="outlined"
-            onClick={() => navigate('/researcher/evaluation-tasks')}
-          >
+
+          {/* Main branch export buttons */}
+          {assignments.length > 0 && (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={exportingPDF ? <CircularProgress size={20} /> : <PictureAsPdf />}
+                onClick={handleExportPDF}
+                disabled={exportingPDF || exportingExcel}
+                color="error"
+              >
+                {exportingPDF ? 'Exporting...' : 'Export PDF'}
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={exportingExcel ? <CircularProgress size={20} /> : <TableChart />}
+                onClick={handleExportExcel}
+                disabled={exportingPDF || exportingExcel}
+                color="success"
+              >
+                {exportingExcel ? 'Exporting...' : 'Export Excel'}
+              </Button>
+            </>
+          )}
+
+          <Button variant="outlined" onClick={() => navigate('/researcher/evaluation-tasks')}>
             Back to All Tasks
           </Button>
         </Stack>
@@ -191,11 +269,10 @@ const EvaluationTaskParticipants = () => {
         </Alert>
       )}
 
+      {/* Table */}
       {assignments.length === 0 ? (
         <Paper sx={{ p: 6, textAlign: 'center' }}>
-          <Typography variant="h6" color="text.secondary" gutterBottom>
-            No Participants Assigned
-          </Typography>
+          <Typography variant="h6" color="text.secondary">No Participants Assigned</Typography>
           <Typography variant="body2" color="text.secondary">
             This task has no participants assigned yet.
           </Typography>
@@ -208,86 +285,62 @@ const EvaluationTaskParticipants = () => {
                 <TableCell><strong>Participant</strong></TableCell>
                 <TableCell><strong>Email</strong></TableCell>
                 <TableCell align="center"><strong>Status</strong></TableCell>
-              <TableCell align="center"><strong>Assigned Date</strong></TableCell>
-              <TableCell align="center"><strong>Due Date</strong></TableCell>
-              <TableCell align="center"><strong>Completed Date</strong></TableCell>
-              <TableCell align="center"><strong>Progress</strong></TableCell>
-              <TableCell align="center"><strong>Actions</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {assignments.map((assignment) => (
-              <TableRow key={assignment.id} hover>
+                <TableCell align="center"><strong>Assigned</strong></TableCell>
+                <TableCell align="center"><strong>Due Date</strong></TableCell>
+                <TableCell align="center"><strong>Completed</strong></TableCell>
+                <TableCell align="center"><strong>Progress</strong></TableCell>
+                <TableCell align="center"><strong>Actions</strong></TableCell>
+              </TableRow>
+            </TableHead>
+
+            <TableBody>
+              {assignments.map((assignment) => (
+                <TableRow key={assignment.id} hover>
                   <TableCell>
-                    <Typography variant="body2" fontWeight={600}>
-                      {assignment.participantName}
-                    </Typography>
+                    <Typography fontWeight={600}>{assignment.participantName}</Typography>
                   </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" color="text.secondary">
-                      {assignment.participantEmail}
-                    </Typography>
-                  </TableCell>
+                  <TableCell>{assignment.participantEmail}</TableCell>
+
                   <TableCell align="center">
                     <Chip
                       label={assignment.status}
-                      color={getStatusColor(assignment.status)}
                       size="small"
+                      color={getStatusColor(assignment.status)}
                     />
                   </TableCell>
+
+                  <TableCell align="center">{formatDate(assignment.assignedAt)}</TableCell>
+                  <TableCell align="center">{formatDate(assignment.dueDate)}</TableCell>
+                  <TableCell align="center">{formatDate(assignment.completedAt)}</TableCell>
+
                   <TableCell align="center">
-                    <Typography variant="body2">
-                      {formatDate(assignment.assignedAt)}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="body2">
-                      {formatDate(assignment.dueDate)}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="body2">
-                      {formatDate(assignment.completedAt)}
-                    </Typography>
-                  </TableCell>
-                <TableCell align="center">
-                  <Typography variant="body2">
                     {assignment.completedCount || 0} / {assignment.totalCount || 0}
-                  </Typography>
-                </TableCell>
-                <TableCell align="center">
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<Visibility />}
-                    disabled={assignment.status !== 'COMPLETED' && assignment.status !== 'SUBMITTED'}
-                    onClick={() => navigate(`/researcher/evaluation-tasks/${id}/submissions/${assignment.id}`)}
-                  >
-                    Review
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
+                  </TableCell>
+
+                  <TableCell align="center">
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<Visibility />}
+                      disabled={assignment.status !== 'COMPLETED' && assignment.status !== 'SUBMITTED'}
+                      onClick={() => navigate(`/researcher/evaluation-tasks/${id}/submissions/${assignment.id}`)}
+                    >
+                      Review
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
           </Table>
         </TableContainer>
       )}
 
-      {assignments.length > 0 && (
-        <Box sx={{ mt: 2 }}>
-          <Typography variant="body2" color="text.secondary">
-            Showing {assignments.length} participant{assignments.length !== 1 ? 's' : ''}
-          </Typography>
-        </Box>
-      )}
-
+      {/* Add Participants Dialog */}
       <Dialog open={participantDialogOpen} onClose={() => setParticipantDialogOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Add Participants</DialogTitle>
         <DialogContent dividers>
           {availableParticipants.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
-              No available participants to add.
-            </Typography>
+            <Typography>No available participants.</Typography>
           ) : (
             <Stack spacing={2}>
               <FormControl fullWidth>
@@ -296,41 +349,40 @@ const EvaluationTaskParticipants = () => {
                   multiple
                   label="Select Participants"
                   value={selectedParticipants}
-                  onChange={(event) => {
+                  onChange={(e) => {
                     setDialogError('');
-                    setSelectedParticipants(event.target.value);
+                    setSelectedParticipants(e.target.value);
                   }}
                   renderValue={(selected) =>
                     selected
-                      .map((value) => {
-                        const participant = availableParticipants.find((p) => p.id === value);
-                        return participant ? participant.fullName || participant.email : value;
+                      .map((id) => {
+                        const p = availableParticipants.find((x) => x.id === id);
+                        return p?.fullName || p?.email;
                       })
                       .join(', ')
                   }
                 >
-                  {availableParticipants.map((participant) => (
-                    <MenuItem key={participant.id} value={participant.id}>
-                      {participant.fullName || participant.email} ({participant.email})
+                  {availableParticipants.map((p) => (
+                    <MenuItem key={p.id} value={p.id}>
+                      {p.fullName || p.email} ({p.email})
                     </MenuItem>
                   ))}
                 </Select>
               </FormControl>
+
               <TextField
                 label="Due Date"
                 type="datetime-local"
                 value={assignDueDate}
-                onChange={(event) => setAssignDueDate(event.target.value)}
+                onChange={(e) => setAssignDueDate(e.target.value)}
                 InputLabelProps={{ shrink: true }}
               />
-              {dialogError && (
-                <Alert severity="error" onClose={() => setDialogError('')}>
-                  {dialogError}
-                </Alert>
-              )}
+
+              {dialogError && <Alert severity="error">{dialogError}</Alert>}
             </Stack>
           )}
         </DialogContent>
+
         <DialogActions>
           <Button onClick={() => setParticipantDialogOpen(false)}>Cancel</Button>
           <Button
