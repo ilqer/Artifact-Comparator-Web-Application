@@ -239,7 +239,7 @@ const StudyPreview = () => {
             <IconButton
               edge="start"
               color="inherit"
-              onClick={() => navigate(-1)}
+              onClick={() => navigate('/dashboard')}
               sx={{ mr: 1 }}
             >
               <ArrowBackIcon />
@@ -668,7 +668,7 @@ const StudyPreview = () => {
                     Delete Study
                   </Button>
                 )}
-                <Button variant="outlined" onClick={() => navigate(-1)}>
+                <Button variant="outlined" onClick={() => navigate('/dashboard')}>
                   Back
                 </Button>
               </Stack>
