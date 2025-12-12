@@ -10,7 +10,7 @@ import {
 import {
   Add as AddIcon, Delete as DeleteIcon, ArrowUpward as ArrowUpIcon,
   ArrowDownward as ArrowDownIcon, Save as SaveIcon, Cancel as CancelIcon,
-  Upload as UploadIcon, Download as DownloadIcon, ArrowBack as ArrowBackIcon
+  Upload as UploadIcon, ArrowBack as ArrowBackIcon
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
 import QuestionnaireConfigForm from '../../../components/QuestionnaireConfigForm';
@@ -294,44 +294,6 @@ const QuestionnaireBuilder = () => {
     }
   };
 
-  const handleExportTemplate = () => {
-    const template = {
-      title: "Sample Questionnaire",
-      description: "Description of the questionnaire",
-      type: "COMPETENCY",
-      passingThreshold: 70,
-      timeLimitMinutes: 30,
-      showCorrectAnswers: true,
-      randomizeQuestions: false,
-      randomizeOptions: false,
-      allowReview: true,
-      gradingMethod: "AUTOMATIC",
-      questions: [
-        {
-          questionText: "What is 2 + 2?",
-          type: "MULTIPLE_CHOICE",
-          options: [
-            { optionText: "3", isCorrect: false, displayOrder: 0 },
-            { optionText: "4", isCorrect: true, displayOrder: 1 },
-            { optionText: "5", isCorrect: false, displayOrder: 2 }
-          ],
-          displayOrder: 0,
-          points: 1
-        }
-      ]
-    };
-    
-    const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'questionnaire-template.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
   if (loading) {
     return (
       <AppTheme>
@@ -400,16 +362,7 @@ const QuestionnaireBuilder = () => {
                   required
                   fullWidth
                 />
-                
-                <TextField
-                  label="Description"
-                  value={questionnaire.description}
-                  onChange={(e) => handleBasicInfoChange('description', e.target.value)}
-                  multiline
-                  rows={3}
-                  fullWidth
-                />
-                
+
                 <FormControl fullWidth required>
                   <InputLabel>Questionnaire Type</InputLabel>
                   <Select
@@ -421,6 +374,13 @@ const QuestionnaireBuilder = () => {
                     <MenuItem value="BACKGROUND">Background Survey</MenuItem>
                   </Select>
                 </FormControl>
+
+                <TextField
+                  label="Description"
+                  value={questionnaire.description}
+                  onChange={(e) => handleBasicInfoChange('description', e.target.value)}
+                  fullWidth
+                />
               </Stack>
             </CardContent>
           </Card>
@@ -443,13 +403,6 @@ const QuestionnaireBuilder = () => {
                 onClick={() => setImportDialogOpen(true)}
               >
                 Import from JSON
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<DownloadIcon />}
-                onClick={handleExportTemplate}
-              >
-                Download Template
               </Button>
               <Box sx={{ flexGrow: 1 }} />
               <Chip label={`Total Points: ${totalPoints}`} color="primary" />
@@ -508,8 +461,6 @@ const QuestionnaireBuilder = () => {
                         label="Question Text"
                         value={question.questionText}
                         onChange={(e) => updateQuestion(qIndex, 'questionText', e.target.value)}
-                        multiline
-                        rows={2}
                         required
                         fullWidth
                       />
