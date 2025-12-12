@@ -405,8 +405,6 @@ const QuestionnaireBuilder = () => {
                   label="Description"
                   value={questionnaire.description}
                   onChange={(e) => handleBasicInfoChange('description', e.target.value)}
-                  multiline
-                  rows={3}
                   fullWidth
                 />
                 
@@ -508,8 +506,6 @@ const QuestionnaireBuilder = () => {
                         label="Question Text"
                         value={question.questionText}
                         onChange={(e) => updateQuestion(qIndex, 'questionText', e.target.value)}
-                        multiline
-                        rows={2}
                         required
                         fullWidth
                       />
