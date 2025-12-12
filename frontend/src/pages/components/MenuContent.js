@@ -33,6 +33,7 @@ const getRoleSpecificItems = (role) => {
       return [
         { text: 'Overview', icon: <DashboardRoundedIcon /> },
         { text: 'Studies', icon: <FolderIcon /> },
+        { text: 'Artifacts', icon: <FolderIcon /> },
         { text: 'Questionnaires', icon: <QuizIcon /> },
         { text: 'AI Artifacts', icon: <AutoAwesomeIcon /> },
         { text: 'AI Questions', icon: <QuizIcon /> },
