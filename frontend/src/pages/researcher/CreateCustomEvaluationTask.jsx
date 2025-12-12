@@ -71,6 +71,7 @@ const CreateCustomEvaluationTask = () => {
   const [templates, setTemplates] = useState([]);
   const [templateDialog, setTemplateDialog] = useState(false);
   const [participants, setParticipants] = useState([]);
+  const [existingTasks, setExistingTasks] = useState([]);
 
   const [task, setTask] = useState({
     title: '',
@@ -95,11 +96,12 @@ const CreateCustomEvaluationTask = () => {
     }
     const init = async () => {
       try {
-        const [studyResp, artifactsResp, templatesResp, enrollmentsResp] = await Promise.all([
+        const [studyResp, artifactsResp, templatesResp, enrollmentsResp, tasksResp] = await Promise.all([
           studyService.getStudyById(studyId),
           studyService.getStudyArtifacts(studyId),
           researcherEvaluationService.getEvaluationTemplates(),
-          studyService.getStudyEnrollments(studyId)
+          studyService.getStudyEnrollments(studyId),
+          researcherEvaluationService.getMyTasks()
         ]);
         setStudy(studyResp.data);
         setArtifacts(artifactsResp.data || []);
@@ -117,6 +119,9 @@ const CreateCustomEvaluationTask = () => {
             email: enrollment.participantEmail || enrollment.email
           }));
         setParticipants(enrolledParticipants);
+        // Filter tasks for this study to check for duplicate titles
+        const studyTasks = (tasksResp.data || []).filter(task => task.studyId === parseInt(studyId));
+        setExistingTasks(studyTasks);
       } catch (err) {
         console.error(err);
         setError('Unable to load study resources.');
@@ -265,6 +270,14 @@ const CreateCustomEvaluationTask = () => {
     if (activeStep === 0) {
       if (!task.title.trim()) {
         setError('Task title is required.');
+        return false;
+      }
+      // Check for duplicate task titles in the same study
+      const duplicateTask = existingTasks.find(
+        existingTask => existingTask.title?.trim().toLowerCase() === task.title.trim().toLowerCase()
+      );
+      if (duplicateTask) {
+        setError('An evaluation task with this title already exists in this study. Please use a different title.');
         return false;
       }
       if (task.artifactReferences.length === 0) {
