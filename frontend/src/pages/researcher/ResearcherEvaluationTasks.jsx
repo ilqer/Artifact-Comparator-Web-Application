@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Chip, IconButton, Button, Alert, CircularProgress, Tooltip
+  TableHead, TableRow, Chip, IconButton, Button, Alert, CircularProgress, Tooltip,
+  AppBar, Toolbar, CssBaseline
 } from '@mui/material';
 import { ArrowBack, Visibility, Delete, People, Assessment } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const ResearcherEvaluationTasks = () => {
   const navigate = useNavigate();
@@ -76,23 +79,18 @@ const ResearcherEvaluationTasks = () => {
     });
   };
 
-  return (
+  const content = (
     <Container maxWidth="xl" sx={{ py: 4 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton onClick={() => studyId ? navigate(`/researcher/study/${studyId}`) : navigate('/dashboard')}>
-            <ArrowBack />
-          </IconButton>
-          <Box>
-            <Typography variant="h4" fontWeight={700}>
-              {studyId ? 'Study Evaluation Tasks' : 'My Evaluation Tasks'}
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            {studyId ? 'Study Evaluation Tasks' : 'My Evaluation Tasks'}
+          </Typography>
+          {studyId && (
+            <Typography variant="body2" color="text.secondary">
+              Showing tasks for Study #{studyId}
             </Typography>
-            {studyId && (
-              <Typography variant="body2" color="text.secondary">
-                Showing tasks for Study #{studyId}
-              </Typography>
-            )}
-          </Box>
+          )}
         </Box>
         <Button
           variant="contained"
@@ -226,6 +224,29 @@ const ResearcherEvaluationTasks = () => {
         </Box>
       )}
     </Container>
+  );
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => studyId ? navigate(`/researcher/study/${studyId}`) : navigate('/dashboard')} sx={{ mr: 1 }}>
+              <ArrowBack />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              {studyId ? 'Study Evaluation Tasks' : 'My Evaluation Tasks'}
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
 

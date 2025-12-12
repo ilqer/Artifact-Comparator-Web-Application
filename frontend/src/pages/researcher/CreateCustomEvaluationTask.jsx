@@ -337,7 +337,7 @@ const CreateCustomEvaluationTask = () => {
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
         <Box>
           <Typography variant="h4" fontWeight={700}>
-            Custom Evaluation Task
+            Create Evaluation Task
           </Typography>
           <Typography variant="body2" color="text.secondary">
             {study?.title}
@@ -828,7 +828,7 @@ const CreateCustomEvaluationTask = () => {
                 <ArrowBack />
               </IconButton>
               <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
-                Custom Evaluation Task
+                Create Evaluation Task
               </Typography>
               <ColorModeSelect />
             </Toolbar>
@@ -854,7 +854,7 @@ const CreateCustomEvaluationTask = () => {
               <ArrowBack />
             </IconButton>
             <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
-              Custom Evaluation Task
+              Create Evaluation Task
             </Typography>
             <ColorModeSelect />
           </Toolbar>
