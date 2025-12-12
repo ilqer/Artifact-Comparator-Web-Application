@@ -95,21 +95,28 @@ const CreateCustomEvaluationTask = () => {
     }
     const init = async () => {
       try {
-        const [studyResp, artifactsResp, templatesResp, availableResp] = await Promise.all([
+        const [studyResp, artifactsResp, templatesResp, enrollmentsResp] = await Promise.all([
           studyService.getStudyById(studyId),
           studyService.getStudyArtifacts(studyId),
           researcherEvaluationService.getEvaluationTemplates(),
-          studyService.getAvailableParticipants(studyId)
+          studyService.getStudyEnrollments(studyId)
         ]);
         setStudy(studyResp.data);
         setArtifacts(artifactsResp.data || []);
         setTemplates(templatesResp.data || []);
-        const participantUsers = (availableResp.data || []).map((participant) => ({
-          id: participant.participantId || participant.id,
-          fullName: participant.participantName || participant.fullName,
-          email: participant.participantEmail || participant.email
-        }));
-        setParticipants(participantUsers);
+        // Filter only enrolled participants (ENROLLED, IN_PROGRESS, COMPLETED status)
+        const enrolledParticipants = (enrollmentsResp.data || [])
+          .filter(enrollment => 
+            enrollment.status === 'ENROLLED' || 
+            enrollment.status === 'IN_PROGRESS' || 
+            enrollment.status === 'COMPLETED'
+          )
+          .map((enrollment) => ({
+            id: enrollment.participantId || enrollment.id,
+            fullName: enrollment.participantName || enrollment.fullName,
+            email: enrollment.participantEmail || enrollment.email
+          }));
+        setParticipants(enrolledParticipants);
       } catch (err) {
         console.error(err);
         setError('Unable to load study resources.');
