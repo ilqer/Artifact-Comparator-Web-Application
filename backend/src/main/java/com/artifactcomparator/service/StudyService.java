@@ -3,8 +3,11 @@ package com.artifactcomparator.service;
 import com.artifactcomparator.dto.*;
 import com.artifactcomparator.model.*;
 import com.artifactcomparator.model.Study.StudyStatus;
+import com.artifactcomparator.model.evaluation.ParticipantTaskAssignment;
 import com.artifactcomparator.repository.*;
+import com.artifactcomparator.repository.evaluation.ParticipantTaskAssignmentRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,7 @@ public class StudyService {
     private final StudyArtifactRepository studyArtifactRepository;
     private final ArtifactRepository artifactRepository;
     private final ParticipantEvaluationReviewRepository evaluationReviewRepository;
+    private final ParticipantTaskAssignmentRepository taskAssignmentRepository;
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -739,8 +743,31 @@ public class StudyService {
         dto.setParticipantEmail(enrollment.getParticipant().getEmail());
         dto.setParticipantUsername(enrollment.getParticipant().getUsername());
 
-        // Calculate progress (placeholder - can be enhanced with actual task completion)
-        dto.setProgress(enrollment.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED ? 100 : 50);
+        // Calculate actual progress based on task completion
+        int progress = 0;
+        if (enrollment.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED) {
+            progress = 100;
+        } else {
+            // Get all task assignments for this participant and filter by study
+            List<ParticipantTaskAssignment> allAssignments = taskAssignmentRepository
+                .findByParticipantId(enrollment.getParticipant().getId(), Pageable.unpaged())
+                .getContent();
+            
+            // Filter assignments that belong to this study
+            List<ParticipantTaskAssignment> studyAssignments = allAssignments.stream()
+                .filter(a -> a.getEvaluationTask().getStudy() != null && 
+                           a.getEvaluationTask().getStudy().getId().equals(enrollment.getStudy().getId()))
+                .collect(Collectors.toList());
+            
+            if (!studyAssignments.isEmpty()) {
+                long completedTasks = studyAssignments.stream()
+                    .filter(a -> a.getStatus() == ParticipantTaskAssignment.AssignmentStatus.SUBMITTED ||
+                               a.getStatus() == ParticipantTaskAssignment.AssignmentStatus.REVIEWED)
+                    .count();
+                progress = (int) ((completedTasks * 100.0) / studyAssignments.size());
+            }
+        }
+        dto.setProgress(progress);
 
         // Calculate days remaining
         LocalDate now = LocalDate.now();

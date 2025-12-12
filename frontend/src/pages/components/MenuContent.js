@@ -18,6 +18,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import HistoryIcon from '@mui/icons-material/History';
+import ChecklistIcon from '@mui/icons-material/Checklist';
 import { useAuth } from '../../context/AuthContext';
 
 const getRoleSpecificItems = (role) => {
@@ -42,6 +43,7 @@ const getRoleSpecificItems = (role) => {
       return [
         { text: 'Overview', icon: <DashboardRoundedIcon /> },
         { text: 'My Studies', icon: <AssignmentRoundedIcon /> },
+        { text: 'Tasks', icon: <ChecklistIcon /> },
         { text: 'Quizzes', icon: <QuizIcon /> },
         { text: 'History', icon: <HistoryIcon /> },
       ];

@@ -20,27 +20,28 @@ import {
 // Import MUI components
 import Typography from '@mui/material/Typography';
 import Grid from '@mui/material/Grid';
-import Paper from '@mui/material/Paper';
-import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import CardActions from '@mui/material/CardActions';
+import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import LinearProgress from '@mui/material/LinearProgress';
 import Divider from '@mui/material/Divider';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
-import ListItemAvatar from '@mui/material/ListItemAvatar';
 import Avatar from '@mui/material/Avatar';
+import CircularProgress from '@mui/material/CircularProgress';
+import Alert from '@mui/material/Alert';
 
 // Icons
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import PendingIcon from '@mui/icons-material/Pending';
 import WarningIcon from '@mui/icons-material/Warning';
-import PersonIcon from '@mui/icons-material/Person';
-import BarChartIcon from '@mui/icons-material/BarChart';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import FolderIcon from '@mui/icons-material/Folder';
 
 const xThemeComponents = {
   ...chartsCustomizations,
@@ -61,12 +62,9 @@ export default function ReviewerDashboard(props) {
     const load = async () => {
       try {
         setLoading(true);
-
-        // Tüm assignment'ları alalım (veya istersen pending+active ayrı da çekebilirsin)
         const res = await reviewerAssignmentService.getMyAssignments();
 
         const mapped = (res.data || []).map((a) => {
-          // Backend status: PENDING, ACCEPTED, IN_PROGRESS, COMPLETED
           let status;
           switch (a.status) {
             case 'PENDING':
@@ -78,7 +76,7 @@ export default function ReviewerDashboard(props) {
             case 'IN_PROGRESS':
             case 'ACCEPTED':
             default:
-              status = 'pending'; // dashboard'ta "pending reviews" kartına girsin
+              status = 'pending';
               break;
           }
 
@@ -91,23 +89,13 @@ export default function ReviewerDashboard(props) {
             studyId: a.studyId,
             id: a.id,
             studyName: a.studyTitle || 'Untitled study',
-
-            // Şimdilik participant yok, o yüzden assign eden researcher'ı burada gösteriyoruz
-            participantName: a.assignedByName || 'Study owner',
-
-            // Reviewer email'i varsa dursun, bazı yerlerde işine yarayabilir
-            participantEmail: a.reviewerEmail || '',
-
-            // AssignedAt tarihini "review görevinin başlangıç tarihi" gibi kullanıyoruz
-            evaluationDate: a.assignedAt,
-
+            assignedBy: a.assignedByName || 'Study owner',
+            assignedAt: a.assignedAt,
             status,
-            priority: 'medium', // istersen backend'e gerçek priority alanı eklersin
-
-            // İlerleme ve sayılar doğrudan ReviewerAssignmentDTO'dan:
-            completeness: a.progressPercentage ?? 0,
-            artifactsCount: a.totalEvaluations ?? 0,
-            issuesFound: flaggedCount,
+            progress: a.progressPercentage ?? 0,
+            totalEvaluations: a.totalEvaluations ?? 0,
+            reviewedEvaluations: a.reviewedEvaluations ?? 0,
+            flaggedCount,
           };
         });
 
@@ -121,8 +109,6 @@ export default function ReviewerDashboard(props) {
 
     load();
   }, []);
-
-
 
   const pendingReviews = reviews.filter(r => r.status === 'pending');
   const completedReviews = reviews.filter(r => r.status === 'completed');
@@ -153,259 +139,311 @@ export default function ReviewerDashboard(props) {
     }
   };
 
-  const getPriorityColor = (priority) => {
-    switch (priority) {
-      case 'high': return 'error';
-      case 'medium': return 'warning';
-      case 'low': return 'info';
-      default: return 'default';
-    }
-  };
-
   const renderReviewerContent = () => (
-    <Box sx={{ width: '100%', maxWidth: 1400, mx: 'auto' }}>
-      {/* Statistics Cards */}
+    <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1700px' }, pt: 3 }}>
+      {/* Stats Cards */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <Paper 
-            sx={{ 
-              p: 3, 
-              display: 'flex', 
-              flexDirection: 'column', 
-              alignItems: 'center',
-              background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
-              color: 'white'
-            }}
-          >
-            <AssignmentIcon sx={{ fontSize: 40, mb: 1 }} />
-            <Typography variant="h3">{stats.total}</Typography>
-            <Typography variant="body2">Total Reviews</Typography>
-          </Paper>
+          <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+            <CardContent sx={{ p: 3 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+                <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'primary.50', display: 'flex' }}>
+                  <AssignmentIcon sx={{ fontSize: 28, color: 'primary.main' }} />
+                </Box>
+                <Chip label="All" size="small" color="default" variant="outlined" />
+              </Stack>
+              <Typography variant="h3" fontWeight={700} mb={0.5}>
+                {stats.total}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                Total Assignments
+              </Typography>
+            </CardContent>
+          </Card>
         </Grid>
+
         <Grid item xs={12} sm={6} md={3}>
-          <Paper 
-            sx={{ 
-              p: 3, 
-              display: 'flex', 
-              flexDirection: 'column', 
-              alignItems: 'center',
-              background: (theme) => `linear-gradient(135deg, ${theme.palette.warning.main} 0%, ${theme.palette.warning.dark} 100%)`,
-              color: 'white'
-            }}
-          >
-            <PendingIcon sx={{ fontSize: 40, mb: 1 }} />
-            <Typography variant="h3">{stats.pending}</Typography>
-            <Typography variant="body2">Pending Reviews</Typography>
-          </Paper>
+          <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+            <CardContent sx={{ p: 3 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+                <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'warning.50', display: 'flex' }}>
+                  <PendingIcon sx={{ fontSize: 28, color: 'warning.main' }} />
+                </Box>
+                <Chip label="Active" size="small" color="warning" variant="outlined" />
+              </Stack>
+              <Typography variant="h3" fontWeight={700} mb={0.5}>
+                {stats.pending}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                Pending Reviews
+              </Typography>
+            </CardContent>
+          </Card>
         </Grid>
+
         <Grid item xs={12} sm={6} md={3}>
-          <Paper 
-            sx={{ 
-              p: 3, 
-              display: 'flex', 
-              flexDirection: 'column', 
-              alignItems: 'center',
-              background: (theme) => `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${theme.palette.success.dark} 100%)`,
-              color: 'white'
-            }}
-          >
-            <CheckCircleIcon sx={{ fontSize: 40, mb: 1 }} />
-            <Typography variant="h3">{stats.completed}</Typography>
-            <Typography variant="body2">Completed</Typography>
-          </Paper>
+          <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+            <CardContent sx={{ p: 3 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+                <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'success.50', display: 'flex' }}>
+                  <CheckCircleIcon sx={{ fontSize: 28, color: 'success.main' }} />
+                </Box>
+                <Chip label="Done" size="small" color="success" variant="outlined" />
+              </Stack>
+              <Typography variant="h3" fontWeight={700} mb={0.5}>
+                {stats.completed}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                Completed
+              </Typography>
+            </CardContent>
+          </Card>
         </Grid>
+
         <Grid item xs={12} sm={6} md={3}>
-          <Paper 
-            sx={{ 
-              p: 3, 
-              display: 'flex', 
-              flexDirection: 'column', 
-              alignItems: 'center',
-              background: (theme) => `linear-gradient(135deg, ${theme.palette.error.main} 0%, ${theme.palette.error.dark} 100%)`,
-              color: 'white'
-            }}
-          >
-            <WarningIcon sx={{ fontSize: 40, mb: 1 }} />
-            <Typography variant="h3">{stats.flagged}</Typography>
-            <Typography variant="body2">Flagged Issues</Typography>
-          </Paper>
+          <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+            <CardContent sx={{ p: 3 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+                <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'error.50', display: 'flex' }}>
+                  <WarningIcon sx={{ fontSize: 28, color: 'error.main' }} />
+                </Box>
+                <Chip label="Issues" size="small" color="error" variant="outlined" />
+              </Stack>
+              <Typography variant="h3" fontWeight={700} mb={0.5}>
+                {stats.flagged}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                Flagged Reviews
+              </Typography>
+            </CardContent>
+          </Card>
         </Grid>
       </Grid>
 
       {/* Quick Actions */}
-      <Paper sx={{ p: 3, mb: 3 }}>
-        <Typography variant="h6" sx={{ mb: 2 }}>Quick Actions</Typography>
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-          <Button 
-            variant="contained" 
-            onClick={() => navigate('/reviewer/reviews')}
-            startIcon={<AssignmentIcon />}
-          >
-            View All Reviews
-          </Button>
-          <Button 
-            variant="outlined" 
-            onClick={() => navigate('/reviewer/history')}
-            startIcon={<BarChartIcon />}
-          >
-            View History
-          </Button>
-          <Button 
-            variant="outlined" 
-            color="error"
-            onClick={() => {
-              const flagged = reviews.filter(r => r.status === 'flagged');
-              if (flagged.length > 0) {
-                navigate(`/reviewer/studies/${flagged[0].studyId}/reviewer-dashboard`);
-              }
-            }}
-            disabled={flaggedReviews.length === 0}
-          >
-            Review Flagged ({flaggedReviews.length})
-          </Button>
-        </Box>
-      </Paper>
+      <Card elevation={0} sx={{ mb: 4, border: 1, borderColor: 'divider' }}>
+        <CardContent sx={{ p: 3 }}>
+          <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
+            Quick Actions
+          </Typography>
+          <Divider sx={{ mb: 2 }} />
+          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<AssignmentIcon />}
+              onClick={() => navigate('/reviewer/reviews')}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600, px: 3 }}
+            >
+              View All Reviews
+            </Button>
+            <Button
+              variant="outlined"
+              size="large"
+              startIcon={<TrendingUpIcon />}
+              onClick={() => navigate('/reviewer/history')}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+            >
+              View History
+            </Button>
+            <Button
+              variant="outlined"
+              size="large"
+              color="error"
+              startIcon={<WarningIcon />}
+              onClick={() => {
+                const flagged = reviews.filter(r => r.status === 'flagged');
+                if (flagged.length > 0) {
+                  navigate(`/reviewer/studies/${flagged[0].studyId}/reviewer-dashboard`);
+                }
+              }}
+              disabled={flaggedReviews.length === 0}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+            >
+              Review Flagged ({flaggedReviews.length})
+            </Button>
+          </Stack>
+        </CardContent>
+      </Card>
 
       <Grid container spacing={3}>
         {/* Pending Reviews */}
         <Grid item xs={12} lg={8}>
-          <Card variant="outlined">
-            <CardContent>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                <Typography variant="h6">
+          <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+            <CardContent sx={{ p: 3 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+                <Typography variant="h6" fontWeight={600}>
                   Pending Reviews ({pendingReviews.length})
                 </Typography>
-                <Button 
-                  size="small" 
+                <Button
+                  size="small"
                   onClick={() => navigate('/reviewer/reviews')}
+                  sx={{ textTransform: 'none', fontWeight: 600 }}
                 >
                   View All
                 </Button>
-              </Box>
+              </Stack>
               <Divider sx={{ mb: 2 }} />
+
               {loading ? (
-                <Box sx={{ p: 2 }}>
-                  <LinearProgress />
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', p: 4 }}>
+                  <CircularProgress />
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
                     Loading reviews...
                   </Typography>
                 </Box>
               ) : pendingReviews.length === 0 ? (
-                <Box sx={{ p: 3, textAlign: 'center' }}>
+                <Box sx={{ textAlign: 'center', py: 6 }}>
                   <CheckCircleIcon sx={{ fontSize: 60, color: 'success.main', mb: 2 }} />
-                  <Typography variant="h6" gutterBottom>All Caught Up!</Typography>
+                  <Typography variant="h6" gutterBottom fontWeight={600}>
+                    All Caught Up!
+                  </Typography>
                   <Typography variant="body2" color="text.secondary">
                     No pending reviews at the moment.
                   </Typography>
                 </Box>
               ) : (
-                <List>
-                  {pendingReviews.slice(0, 5).map((review, index) => (
-                    <React.Fragment key={review.id}>
-                      <ListItem 
-                        alignItems="flex-start"
-                        secondaryAction={
-                          <Button 
-                            variant="contained" 
-                            size="small"
-                            disabled={!review.studyId}
-                            onClick={() =>
-                              navigate(`/reviewer/studies/${review.studyId}/reviewer-dashboard`)
-                            }
-                          >
-                            Open Workspace
-                          </Button>
-                        }
-                      >
-                        <ListItemAvatar>
-                          <Avatar>
-                            <PersonIcon />
-                          </Avatar>
-                        </ListItemAvatar>
-                        <ListItemText
-                          primary={
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                              <Typography variant="subtitle1">
+                <Stack spacing={2}>
+                  {pendingReviews.map((review) => (
+                    <Card key={review.id} variant="outlined" sx={{ transition: 'all 0.2s', '&:hover': { boxShadow: 2 } }}>
+                      <CardContent sx={{ p: 3 }}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="start" mb={2}>
+                          <Box sx={{ flex: 1 }}>
+                            <Stack direction="row" spacing={1} alignItems="center" mb={1}>
+                              <Typography variant="h6" fontWeight={600}>
                                 {review.studyName}
                               </Typography>
-                              <Chip 
-                                label={review.priority} 
-                                size="small" 
-                                color={getPriorityColor(review.priority)}
+                              <Chip
+                                label={review.status}
+                                size="small"
+                                color={getStatusColor(review.status)}
+                              />
+                            </Stack>
+                            <Typography variant="body2" color="text.secondary" mb={2}>
+                              Assigned by: {review.assignedBy}
+                            </Typography>
+
+                            <Grid container spacing={2}>
+                              <Grid item xs={6} sm={4}>
+                                <Typography variant="caption" color="text.secondary">
+                                  Total Evaluations
+                                </Typography>
+                                <Typography variant="body1" fontWeight={600}>
+                                  {review.totalEvaluations}
+                                </Typography>
+                              </Grid>
+                              <Grid item xs={6} sm={4}>
+                                <Typography variant="caption" color="text.secondary">
+                                  Reviewed
+                                </Typography>
+                                <Typography variant="body1" fontWeight={600}>
+                                  {review.reviewedEvaluations}
+                                </Typography>
+                              </Grid>
+                              <Grid item xs={6} sm={4}>
+                                <Typography variant="caption" color="text.secondary">
+                                  Progress
+                                </Typography>
+                                <Typography variant="body1" fontWeight={600}>
+                                  {review.progress}%
+                                </Typography>
+                              </Grid>
+                            </Grid>
+
+                            <Box sx={{ mt: 2 }}>
+                              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                                <Typography variant="caption" color="text.secondary">
+                                  Review Progress
+                                </Typography>
+                                <Typography variant="caption" fontWeight={600}>
+                                  {review.progress}%
+                                </Typography>
+                              </Box>
+                              <LinearProgress
+                                variant="determinate"
+                                value={review.progress}
+                                sx={{ height: 6, borderRadius: 3 }}
                               />
                             </Box>
+
+                            {review.flaggedCount > 0 && (
+                              <Alert severity="warning" sx={{ mt: 2 }}>
+                                {review.flaggedCount} evaluation(s) flagged for review
+                              </Alert>
+                            )}
+                          </Box>
+                        </Stack>
+                      </CardContent>
+                      <CardActions sx={{ p: 2, pt: 0, justifyContent: 'flex-end' }}>
+                        <Button
+                          variant="contained"
+                          disabled={!review.studyId}
+                          onClick={() =>
+                            navigate(`/reviewer/studies/${review.studyId}/reviewer-dashboard`)
                           }
-                          secondary={
-                            <React.Fragment>
-                              <Typography variant="body2" color="text.primary">
-                                Participant: {review.participantName}
-                              </Typography>
-                              <Typography variant="body2" color="text.secondary">
-                                Date: {new Date(review.evaluationDate).toLocaleDateString()} • 
-                                Artifacts: {review.artifactsCount} • 
-                                Completeness: {review.completeness}%
-                              </Typography>
-                              {review.issuesFound > 0 && (
-                                <Typography variant="body2" color="warning.main">
-                                  ⚠️ {review.issuesFound} potential issue(s) detected
-                                </Typography>
-                              )}
-                            </React.Fragment>
-                          }
-                        />
-                      </ListItem>
-                      {index < pendingReviews.slice(0, 5).length - 1 && <Divider variant="inset" component="li" />}
-                    </React.Fragment>
+                          sx={{ textTransform: 'none', fontWeight: 600 }}
+                        >
+                          Open Workspace
+                        </Button>
+                      </CardActions>
+                    </Card>
                   ))}
-                </List>
+                </Stack>
               )}
             </CardContent>
           </Card>
         </Grid>
 
-        {/* Recent Activity & Stats */}
+        {/* Sidebar - Stats & Quick Info */}
         <Grid item xs={12} lg={4}>
           <Stack spacing={3}>
             {/* Flagged Reviews */}
             {flaggedReviews.length > 0 && (
-              <Card variant="outlined" sx={{ borderColor: 'error.main' }}>
-                <CardContent>
-                  <Typography variant="h6" color="error" gutterBottom>
+              <Card elevation={0} sx={{ border: 1, borderColor: 'error.main' }}>
+                <CardContent sx={{ p: 3 }}>
+                  <Typography variant="h6" color="error" gutterBottom fontWeight={600}>
                     Flagged Reviews
                   </Typography>
                   <Divider sx={{ mb: 2 }} />
-                  <List dense>
+                  <Stack spacing={2}>
                     {flaggedReviews.map((review) => (
-                      <ListItem 
-                        key={review.id}
-                        secondaryAction={
-                          <Button 
-                            size="small" 
+                      <Card key={review.id} variant="outlined">
+                        <CardContent sx={{ p: 2 }}>
+                          <Typography variant="subtitle2" fontWeight={600} mb={0.5}>
+                            {review.studyName}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" display="block" mb={1}>
+                            {review.assignedBy}
+                          </Typography>
+                          <Chip
+                            label={`${review.flaggedCount} issues`}
+                            size="small"
+                            color="error"
+                            sx={{ mr: 1 }}
+                          />
+                          <Button
+                            size="small"
                             color="error"
                             disabled={!review.studyId}
                             onClick={() =>
                               navigate(`/reviewer/studies/${review.studyId}/reviewer-dashboard`)
                             }
+                            sx={{ textTransform: 'none', fontWeight: 600 }}
                           >
-                            Open Workspace
+                            Review
                           </Button>
-                        }
-                      >
-                        <ListItemText
-                          primary={review.studyName}
-                          secondary={`${review.participantName} - ${review.issuesFound} issues`}
-                        />
-                      </ListItem>
+                        </CardContent>
+                      </Card>
                     ))}
-                  </List>
+                  </Stack>
                 </CardContent>
               </Card>
             )}
 
-            {/* Completed Today */}
-            <Card variant="outlined">
-              <CardContent>
-                <Typography variant="h6" gutterBottom>
+            {/* Recent Completions */}
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+              <CardContent sx={{ p: 3 }}>
+                <Typography variant="h6" gutterBottom fontWeight={600}>
                   Recent Completions
                 </Typography>
                 <Divider sx={{ mb: 2 }} />
@@ -414,30 +452,37 @@ export default function ReviewerDashboard(props) {
                     No completed reviews yet.
                   </Typography>
                 ) : (
-                  <List dense>
+                  <List dense disablePadding>
                     {completedReviews.slice(0, 3).map((review) => (
-                      <ListItem key={review.id}>
-                        <ListItemText
-                          primary={review.studyName}
-                          secondary={
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <CheckCircleIcon fontSize="small" color="success" />
-                              <Typography variant="caption">
-                                {review.participantName}
+                      <ListItem key={review.id} disablePadding sx={{ mb: 1.5 }}>
+                        <Stack direction="row" spacing={1.5} alignItems="center" width="100%">
+                          <Avatar sx={{ width: 32, height: 32, bgcolor: 'success.main' }}>
+                            <CheckCircleIcon sx={{ fontSize: 18 }} />
+                          </Avatar>
+                          <ListItemText
+                            primary={
+                              <Typography variant="body2" fontWeight={600}>
+                                {review.studyName}
                               </Typography>
-                            </Box>
-                          }
-                        />
+                            }
+                            secondary={
+                              <Typography variant="caption" color="text.secondary">
+                                {review.assignedBy}
+                              </Typography>
+                            }
+                          />
+                        </Stack>
                       </ListItem>
                     ))}
                   </List>
                 )}
               </CardContent>
               <CardActions>
-                <Button 
-                  size="small" 
+                <Button
+                  size="small"
                   onClick={() => navigate('/reviewer/history')}
                   fullWidth
+                  sx={{ textTransform: 'none', fontWeight: 600 }}
                 >
                   View All History
                 </Button>
@@ -445,36 +490,50 @@ export default function ReviewerDashboard(props) {
             </Card>
 
             {/* Performance Stats */}
-            <Card variant="outlined">
-              <CardContent>
-                <Typography variant="h6" gutterBottom>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+              <CardContent sx={{ p: 3 }}>
+                <Typography variant="h6" gutterBottom fontWeight={600}>
                   Your Performance
                 </Typography>
                 <Divider sx={{ mb: 2 }} />
-                <Stack spacing={2}>
+                <Stack spacing={3}>
                   <Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                      <Typography variant="body2">Reviews Completed</Typography>
-                      <Typography variant="body2" fontWeight="bold">
+                      <Typography variant="body2" color="text.secondary">
+                        Reviews Completed
+                      </Typography>
+                      <Typography variant="body2" fontWeight={600}>
                         {completedReviews.length}/{reviews.length}
                       </Typography>
                     </Box>
-                    <LinearProgress 
-                      variant="determinate" 
-                      value={reviews.length > 0 ? (completedReviews.length / reviews.length) * 100 : 0} 
+                    <LinearProgress
+                      variant="determinate"
+                      value={reviews.length > 0 ? (completedReviews.length / reviews.length) * 100 : 0}
                       sx={{ height: 8, borderRadius: 1 }}
                     />
                   </Box>
+
                   <Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                      <Typography variant="body2">Average Quality Score</Typography>
-                      <Typography variant="body2" fontWeight="bold">
-                        92%
+                      <Typography variant="body2" color="text.secondary">
+                        Overall Progress
+                      </Typography>
+                      <Typography variant="body2" fontWeight={600}>
+                        {reviews.length > 0
+                          ? Math.round(
+                              reviews.reduce((sum, r) => sum + r.progress, 0) / reviews.length
+                            )
+                          : 0}
+                        %
                       </Typography>
                     </Box>
-                    <LinearProgress 
-                      variant="determinate" 
-                      value={92} 
+                    <LinearProgress
+                      variant="determinate"
+                      value={
+                        reviews.length > 0
+                          ? reviews.reduce((sum, r) => sum + r.progress, 0) / reviews.length
+                          : 0
+                      }
                       color="success"
                       sx={{ height: 8, borderRadius: 1 }}
                     />
@@ -492,12 +551,12 @@ export default function ReviewerDashboard(props) {
     <AppTheme {...props} themeComponents={xThemeComponents}>
       <CssBaseline enableColorScheme />
       <Box sx={{ display: 'flex' }}>
-        <SideMenu 
-          currentTab={currentTab} 
-          onTabChange={setCurrentTab} 
-          onLogout={handleLogout} 
-          onProfileClick={handleProfileClick} 
-          user={user} 
+        <SideMenu
+          currentTab={currentTab}
+          onTabChange={setCurrentTab}
+          onLogout={handleLogout}
+          onProfileClick={handleProfileClick}
+          user={user}
         />
         <AppNavbar />
         <Box

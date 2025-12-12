@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { alpha } from '@mui/material/styles';
+import CssBaseline from '@mui/material/CssBaseline';
 import {
   Alert,
   Box,
@@ -8,13 +10,11 @@ import {
   CardContent,
   Chip,
   CircularProgress,
-  Container,
   Divider,
   FormControl,
   Grid,
   InputLabel,
   MenuItem,
-  Paper,
   Select,
   Stack,
   TextField,
@@ -27,15 +27,42 @@ import {
   List,
   ListItem,
   ListItemText,
-  IconButton
+  IconButton,
+  Avatar,
+  LinearProgress,
 } from '@mui/material';
 import { BarChart } from '@mui/x-charts';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import AssignmentIcon from '@mui/icons-material/Assignment';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import WarningIcon from '@mui/icons-material/Warning';
+import ErrorIcon from '@mui/icons-material/Error';
+import SpeedIcon from '@mui/icons-material/Speed';
+import StarIcon from '@mui/icons-material/Star';
+import AppNavbar from '../components/AppNavbar';
+import Header from '../components/Header';
+import SideMenu from '../components/SideMenu';
+import AppTheme from '../../shared-theme/AppTheme';
+import { useAuth } from '../../context/AuthContext';
+import {
+  chartsCustomizations,
+  dataGridCustomizations,
+  datePickersCustomizations,
+  treeViewCustomizations,
+} from '../theme/customizations';
 import { reviewerEvaluationService } from '../../services/api';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 
 dayjs.extend(relativeTime);
+
+const xThemeComponents = {
+  ...chartsCustomizations,
+  ...dataGridCustomizations,
+  ...datePickersCustomizations,
+  ...treeViewCustomizations,
+};
 
 const initialFilters = {
   participantId: '',
@@ -56,9 +83,19 @@ const formatDateTime = (value) => {
   return new Date(value).toLocaleString();
 };
 
-const ReviewerStudyDashboard = () => {
+const formatDuration = (seconds) => {
+  if (seconds === null || seconds === undefined) return '—';
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const remaining = seconds % 60;
+  return `${minutes}m ${remaining.toString().padStart(2, '0')}s`;
+};
+
+const ReviewerStudyDashboard = (props) => {
   const { studyId } = useParams();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const [currentTab, setCurrentTab] = useState('Reviewer Workspace');
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -117,6 +154,15 @@ const ReviewerStudyDashboard = () => {
     loadDashboard(initialFilters, fastThreshold);
   };
 
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  const handleProfileClick = () => {
+    navigate('/dashboard');
+  };
+
   const qualitySeries = useMemo(() => {
     if (!dashboard?.qualityDistribution) return [];
     return Object.entries(dashboard.qualityDistribution).map(([score, count]) => ({
@@ -125,60 +171,183 @@ const ReviewerStudyDashboard = () => {
     }));
   }, [dashboard]);
 
-  if (loading) {
-    return (
-      <Container maxWidth="xl" sx={{ py: 6 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 10 }}>
-          <CircularProgress />
-        </Box>
-      </Container>
-    );
-  }
-
-  if (error && !dashboard) {
-    return (
-      <Container maxWidth="md" sx={{ py: 6 }}>
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </Alert>
-        <Button variant="outlined" onClick={() => loadDashboard()}>
-          Retry
-        </Button>
-      </Container>
-    );
-  }
-
-  return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>
-            Reviewer Dashboard
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Study #{dashboard?.studyId} — {dashboard?.studyTitle || 'Untitled study'}
+  const renderContent = () => {
+    if (loading) {
+      return (
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 10 }}>
+          <CircularProgress size={60} />
+          <Typography variant="body1" color="text.secondary" sx={{ mt: 3 }}>
+            Loading dashboard data...
           </Typography>
         </Box>
-        <Box sx={{ flexGrow: 1 }} />
-        <IconButton onClick={() => loadDashboard()}>
-          <RefreshIcon />
-        </IconButton>
-      </Stack>
+      );
+    }
 
-      {error && (
-        <Alert severity="warning" sx={{ mb: 3 }} onClose={() => setError('')}>
-          {error}
-        </Alert>
-      )}
+    if (error && !dashboard) {
+      return (
+        <Box sx={{ maxWidth: 600, mx: 'auto', py: 6 }}>
+          <Alert severity="error" sx={{ mb: 3 }}>
+            {error}
+          </Alert>
+          <Button variant="contained" onClick={() => loadDashboard()}>
+            Retry
+          </Button>
+        </Box>
+      );
+    }
 
-      <Grid container spacing={3}>
-        <Grid item xs={12} lg={8}>
-          <Paper sx={{ p: 3 }} elevation={0}>
+    return (
+      <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1700px' }, pt: 3 }}>
+        {/* Header Section */}
+        <Card elevation={0} sx={{ mb: 4, border: 1, borderColor: 'divider' }}>
+          <CardContent sx={{ p: 3 }}>
+            <Stack direction="row" alignItems="center" spacing={2}>
+              <IconButton onClick={() => navigate('/dashboard')} size="large">
+                <ArrowBackIcon />
+              </IconButton>
+              <Box sx={{ flex: 1 }}>
+                <Typography variant="h4" fontWeight={700} gutterBottom>
+                  {dashboard?.studyTitle || 'Study Review Dashboard'}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Study #{studyId} • Review and analyze participant evaluations
+                </Typography>
+              </Box>
+              <IconButton onClick={() => loadDashboard()} color="primary">
+                <RefreshIcon />
+              </IconButton>
+            </Stack>
+          </CardContent>
+        </Card>
+
+        {error && (
+          <Alert severity="warning" sx={{ mb: 3 }} onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
+
+        {/* Stats Cards Row */}
+        <Grid container spacing={3} sx={{ mb: 4 }}>
+          <Grid item xs={12} sm={6} md={4} lg={2}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+              <CardContent sx={{ p: 2.5 }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
+                  <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: 'primary.50', display: 'flex' }}>
+                    <AssignmentIcon sx={{ fontSize: 20, color: 'primary.main' }} />
+                  </Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                    Total Evaluations
+                  </Typography>
+                </Stack>
+                <Typography variant="h4" fontWeight={700}>
+                  {dashboard?.stats?.totalEvaluations || 0}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4} lg={2}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+              <CardContent sx={{ p: 2.5 }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
+                  <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: 'success.50', display: 'flex' }}>
+                    <CheckCircleIcon sx={{ fontSize: 20, color: 'success.main' }} />
+                  </Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                    Valid
+                  </Typography>
+                </Stack>
+                <Typography variant="h4" fontWeight={700} color="success.main">
+                  {dashboard?.stats?.validEvaluations || 0}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4} lg={2}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+              <CardContent sx={{ p: 2.5 }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
+                  <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: 'warning.50', display: 'flex' }}>
+                    <WarningIcon sx={{ fontSize: 20, color: 'warning.main' }} />
+                  </Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                    Suspicious
+                  </Typography>
+                </Stack>
+                <Typography variant="h4" fontWeight={700} color="warning.main">
+                  {dashboard?.stats?.suspiciousEvaluations || 0}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4} lg={2}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+              <CardContent sx={{ p: 2.5 }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
+                  <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: 'error.50', display: 'flex' }}>
+                    <ErrorIcon sx={{ fontSize: 20, color: 'error.main' }} />
+                  </Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                    Incomplete
+                  </Typography>
+                </Stack>
+                <Typography variant="h4" fontWeight={700} color="error.main">
+                  {dashboard?.stats?.incompleteEvaluations || 0}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4} lg={2}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+              <CardContent sx={{ p: 2.5 }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
+                  <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: 'info.50', display: 'flex' }}>
+                    <SpeedIcon sx={{ fontSize: 20, color: 'info.main' }} />
+                  </Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                    Fast Evals
+                  </Typography>
+                </Stack>
+                <Typography variant="h4" fontWeight={700} color="info.main">
+                  {dashboard?.stats?.fastEvaluations || 0}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4} lg={2}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%' }}>
+              <CardContent sx={{ p: 2.5 }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
+                  <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: 'warning.50', display: 'flex' }}>
+                    <StarIcon sx={{ fontSize: 20, color: 'warning.main' }} />
+                  </Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                    Avg. Quality
+                  </Typography>
+                </Stack>
+                <Typography variant="h4" fontWeight={700}>
+                  {dashboard?.stats?.averageQualityScore
+                    ? dashboard.stats.averageQualityScore.toFixed(2)
+                    : '—'}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+
+        {/* Filters Section */}
+        <Card elevation={0} sx={{ mb: 4, border: 1, borderColor: 'divider' }}>
+          <CardContent sx={{ p: 3 }}>
             <Typography variant="h6" fontWeight={600} gutterBottom>
               Filters
             </Typography>
+            <Divider sx={{ mb: 3 }} />
             <Grid container spacing={2}>
-              <Grid item xs={12} sm={6} md={4}>
+              <Grid item xs={12} sm={6} md={3}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Participant</InputLabel>
                   <Select
@@ -197,7 +366,7 @@ const ReviewerStudyDashboard = () => {
                   </Select>
                 </FormControl>
               </Grid>
-              <Grid item xs={12} sm={6} md={4}>
+              <Grid item xs={12} sm={6} md={3}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Status</InputLabel>
                   <Select
@@ -216,7 +385,7 @@ const ReviewerStudyDashboard = () => {
                   </Select>
                 </FormControl>
               </Grid>
-              <Grid item xs={12} sm={6} md={4}>
+              <Grid item xs={12} sm={6} md={3}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Task</InputLabel>
                   <Select
@@ -235,7 +404,7 @@ const ReviewerStudyDashboard = () => {
                   </Select>
                 </FormControl>
               </Grid>
-              <Grid item xs={12} sm={6} md={4}>
+              <Grid item xs={12} sm={6} md={3}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Task Type</InputLabel>
                   <Select
@@ -254,7 +423,7 @@ const ReviewerStudyDashboard = () => {
                   </Select>
                 </FormControl>
               </Grid>
-              <Grid item xs={12} sm={6} md={4}>
+              <Grid item xs={12} sm={6} md={3}>
                 <TextField
                   label="Submitted From"
                   type="datetime-local"
@@ -265,7 +434,7 @@ const ReviewerStudyDashboard = () => {
                   InputLabelProps={{ shrink: true }}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} md={4}>
+              <Grid item xs={12} sm={6} md={3}>
                 <TextField
                   label="Submitted To"
                   type="datetime-local"
@@ -343,284 +512,396 @@ const ReviewerStudyDashboard = () => {
                 />
               </Grid>
             </Grid>
-            <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+            <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
               <Button
                 variant="contained"
                 onClick={handleApplyFilters}
                 disabled={applyingFilters}
+                sx={{ textTransform: 'none', fontWeight: 600 }}
               >
                 {applyingFilters ? 'Applying...' : 'Apply Filters'}
               </Button>
-              <Button variant="text" onClick={handleClearFilters}>
+              <Button 
+                variant="outlined" 
+                onClick={handleClearFilters}
+                sx={{ textTransform: 'none', fontWeight: 600 }}
+              >
                 Clear Filters
               </Button>
             </Stack>
-          </Paper>
-        </Grid>
-        <Grid item xs={12} lg={4}>
-          <Stack spacing={2}>
-            <StatsCard
-              title="Total Evaluations"
-              value={dashboard?.stats?.totalEvaluations || 0}
-            />
-            <StatsCard
-              title="Valid"
-              value={dashboard?.stats?.validEvaluations || 0}
-              color="success.main"
-            />
-            <StatsCard
-              title="Suspicious"
-              value={dashboard?.stats?.suspiciousEvaluations || 0}
-              color="warning.main"
-            />
-            <StatsCard
-              title="Incomplete"
-              value={dashboard?.stats?.incompleteEvaluations || 0}
-              color="error.main"
-            />
-            <StatsCard
-              title="Fast Evaluations"
-              value={dashboard?.stats?.fastEvaluations || 0}
-            />
-            <StatsCard
-              title="Avg. Quality Score"
-              value={
-                dashboard?.stats?.averageQualityScore
-                  ? dashboard.stats.averageQualityScore.toFixed(2)
-                  : '—'
-              }
-            />
-          </Stack>
-        </Grid>
-      </Grid>
+          </CardContent>
+        </Card>
 
-      <Grid container spacing={3} sx={{ mt: 1 }}>
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 3 }} elevation={0}>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Suspicious Evaluations
-            </Typography>
-            <EvaluationList
-              evaluations={dashboard?.suspiciousEvaluations || []}
-              emptyMessage="No suspicious evaluations."
-              onOpen={(assignmentId) => navigate(`/reviewer/studies/${studyId}/evaluations/${assignmentId}`)}
-            />
-          </Paper>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 3 }} elevation={0}>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Incomplete Evaluations
-            </Typography>
-            <EvaluationList
-              evaluations={dashboard?.incompleteEvaluations || []}
-              emptyMessage="No incomplete evaluations."
-              onOpen={(assignmentId) => navigate(`/reviewer/studies/${studyId}/evaluations/${assignmentId}`)}
-            />
-          </Paper>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 3 }} elevation={0}>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Unusually Fast Evaluations
-            </Typography>
-            <EvaluationList
-              evaluations={dashboard?.fastEvaluations || []}
-              emptyMessage="No unusually fast evaluations."
-              onOpen={(assignmentId) => navigate(`/reviewer/studies/${studyId}/evaluations/${assignmentId}`)}
-            />
-          </Paper>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 3, height: '100%' }} elevation={0}>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Quality Score Distribution
-            </Typography>
-            {qualitySeries.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                No reviewer quality scores recorded yet.
-              </Typography>
-            ) : (
-              <BarChart
-                height={250}
-                series={[{ data: qualitySeries.map((item) => item.count), label: 'Evaluations' }]}
-                xAxis={[
-                  {
-                    scaleType: 'band',
-                    data: qualitySeries.map((item) => item.score),
-                    label: 'Score'
-                  }
-                ]}
-              />
-            )}
-          </Paper>
-        </Grid>
-      </Grid>
+        {/* Alert Lists */}
+        <Grid container spacing={3} sx={{ mb: 4 }}>
+          <Grid item xs={12} md={4}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'warning.main', height: '100%' }}>
+              <CardContent sx={{ p: 3 }}>
+                <Stack direction="row" alignItems="center" spacing={1.5} mb={2}>
+                  <WarningIcon sx={{ color: 'warning.main' }} />
+                  <Typography variant="h6" fontWeight={600}>
+                    Suspicious Evaluations
+                  </Typography>
+                  <Chip 
+                    label={dashboard?.suspiciousEvaluations?.length || 0} 
+                    size="small" 
+                    color="warning" 
+                  />
+                </Stack>
+                <Divider sx={{ mb: 2 }} />
+                <EvaluationList
+                  evaluations={dashboard?.suspiciousEvaluations || []}
+                  emptyMessage="No suspicious evaluations."
+                  onOpen={(assignmentId) => navigate(`/reviewer/studies/${studyId}/evaluations/${assignmentId}`)}
+                />
+              </CardContent>
+            </Card>
+          </Grid>
 
-      <Grid container spacing={3} sx={{ mt: 1 }}>
-        <Grid item xs={12} md={8}>
-          <Paper sx={{ p: 3 }} elevation={0}>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-              <Typography variant="h6" fontWeight={600}>
-                Evaluations
-              </Typography>
-              <Button
-                size="small"
-                onClick={() => navigate(`/reviewer/studies/${studyId}/comparison`)}
-              >
-                Compare by Task
-              </Button>
-            </Stack>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Participant</TableCell>
-                  <TableCell>Task</TableCell>
-                  <TableCell>Submitted</TableCell>
-                  <TableCell>Time Spent</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Quality</TableCell>
-                  <TableCell align="right">Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {(dashboard?.evaluations || []).map((item) => (
-                  <TableRow key={item.assignmentId}>
-                    <TableCell>{item.participantName}</TableCell>
-                    <TableCell>{item.taskTitle}</TableCell>
-                    <TableCell>
-                      {formatDateTime(item.submittedAt)}
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        {item.submittedAt ? dayjs(item.submittedAt).fromNow() : '—'}
+          <Grid item xs={12} md={4}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'error.main', height: '100%' }}>
+              <CardContent sx={{ p: 3 }}>
+                <Stack direction="row" alignItems="center" spacing={1.5} mb={2}>
+                  <ErrorIcon sx={{ color: 'error.main' }} />
+                  <Typography variant="h6" fontWeight={600}>
+                    Incomplete Evaluations
+                  </Typography>
+                  <Chip 
+                    label={dashboard?.incompleteEvaluations?.length || 0} 
+                    size="small" 
+                    color="error" 
+                  />
+                </Stack>
+                <Divider sx={{ mb: 2 }} />
+                <EvaluationList
+                  evaluations={dashboard?.incompleteEvaluations || []}
+                  emptyMessage="No incomplete evaluations."
+                  onOpen={(assignmentId) => navigate(`/reviewer/studies/${studyId}/evaluations/${assignmentId}`)}
+                />
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} md={4}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'info.main', height: '100%' }}>
+              <CardContent sx={{ p: 3 }}>
+                <Stack direction="row" alignItems="center" spacing={1.5} mb={2}>
+                  <SpeedIcon sx={{ color: 'info.main' }} />
+                  <Typography variant="h6" fontWeight={600}>
+                    Unusually Fast
+                  </Typography>
+                  <Chip 
+                    label={dashboard?.fastEvaluations?.length || 0} 
+                    size="small" 
+                    color="info" 
+                  />
+                </Stack>
+                <Divider sx={{ mb: 2 }} />
+                <EvaluationList
+                  evaluations={dashboard?.fastEvaluations || []}
+                  emptyMessage="No unusually fast evaluations."
+                  onOpen={(assignmentId) => navigate(`/reviewer/studies/${studyId}/evaluations/${assignmentId}`)}
+                />
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+
+        {/* Main Content Grid */}
+        <Grid container spacing={3}>
+          {/* Evaluations Table */}
+          <Grid item xs={12} lg={8}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+              <CardContent sx={{ p: 3 }}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2}>
+                  <Typography variant="h6" fontWeight={600}>
+                    All Evaluations ({dashboard?.evaluations?.length || 0})
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => navigate(`/reviewer/studies/${studyId}/comparison`)}
+                    sx={{ textTransform: 'none', fontWeight: 600 }}
+                  >
+                    Compare by Task
+                  </Button>
+                </Stack>
+                <Divider sx={{ mb: 2 }} />
+                <Box sx={{ overflowX: 'auto' }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell><strong>Participant</strong></TableCell>
+                        <TableCell><strong>Task</strong></TableCell>
+                        <TableCell><strong>Submitted</strong></TableCell>
+                        <TableCell><strong>Time Spent</strong></TableCell>
+                        <TableCell><strong>Status</strong></TableCell>
+                        <TableCell><strong>Quality</strong></TableCell>
+                        <TableCell align="right"><strong>Actions</strong></TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {(dashboard?.evaluations || []).map((item) => (
+                        <TableRow key={item.assignmentId} hover>
+                          <TableCell>{item.participantName}</TableCell>
+                          <TableCell>{item.taskTitle}</TableCell>
+                          <TableCell>
+                            <Typography variant="body2">
+                              {formatDateTime(item.submittedAt)}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {item.submittedAt ? dayjs(item.submittedAt).fromNow() : '—'}
+                            </Typography>
+                          </TableCell>
+                          <TableCell>{formatDuration(item.timeSpentSeconds)}</TableCell>
+                          <TableCell>
+                            {item.reviewerStatus ? (
+                              <Chip
+                                label={item.reviewerStatus}
+                                color={
+                                  item.reviewerStatus === 'VALID'
+                                    ? 'success'
+                                    : item.reviewerStatus === 'SUSPICIOUS'
+                                      ? 'warning'
+                                      : 'default'
+                                }
+                                size="small"
+                              />
+                            ) : (
+                              <Chip label="UNREVIEWED" size="small" variant="outlined" />
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {item.reviewerQualityScore ? (
+                              <Chip 
+                                label={item.reviewerQualityScore} 
+                                size="small" 
+                                icon={<StarIcon />}
+                                color="warning"
+                              />
+                            ) : (
+                              '—'
+                            )}
+                          </TableCell>
+                          <TableCell align="right">
+                            <Button
+                              variant="outlined"
+                              size="small"
+                              onClick={() =>
+                                navigate(`/reviewer/studies/${studyId}/evaluations/${item.assignmentId}`)
+                              }
+                              sx={{ textTransform: 'none', fontWeight: 600 }}
+                            >
+                              Review
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Sidebar */}
+          <Grid item xs={12} lg={4}>
+            <Stack spacing={3}>
+              {/* Quality Distribution Chart */}
+              <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+                <CardContent sx={{ p: 3 }}>
+                  <Typography variant="h6" fontWeight={600} gutterBottom>
+                    Quality Score Distribution
+                  </Typography>
+                  <Divider sx={{ mb: 3 }} />
+                  {qualitySeries.length === 0 ? (
+                    <Box sx={{ textAlign: 'center', py: 4 }}>
+                      <StarIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1 }} />
+                      <Typography variant="body2" color="text.secondary">
+                        No quality scores recorded yet.
                       </Typography>
-                    </TableCell>
-                    <TableCell>{formatDuration(item.timeSpentSeconds)}</TableCell>
-                    <TableCell>
-                      {item.reviewerStatus ? (
-                        <Chip
-                          label={item.reviewerStatus}
-                          color={
-                            item.reviewerStatus === 'VALID'
-                              ? 'success'
-                              : item.reviewerStatus === 'SUSPICIOUS'
-                                ? 'warning'
-                                : 'default'
-                          }
-                          size="small"
-                        />
-                      ) : (
-                        <Chip label="UNREVIEWED" size="small" />
-                      )}
-                    </TableCell>
-                    <TableCell>{item.reviewerQualityScore || '—'}</TableCell>
-                    <TableCell align="right">
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() =>
-                          navigate(`/reviewer/studies/${studyId}/evaluations/${item.assignmentId}`)
+                    </Box>
+                  ) : (
+                    <BarChart
+                      height={250}
+                      series={[{ data: qualitySeries.map((item) => item.count), label: 'Evaluations' }]}
+                      xAxis={[
+                        {
+                          scaleType: 'band',
+                          data: qualitySeries.map((item) => item.score),
+                          label: 'Score'
                         }
-                      >
-                        Open
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Paper>
+                      ]}
+                    />
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Participant Summary */}
+              <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+                <CardContent sx={{ p: 3 }}>
+                  <Typography variant="h6" fontWeight={600} gutterBottom>
+                    Participant Summary
+                  </Typography>
+                  <Divider sx={{ mb: 2 }} />
+                  <Box sx={{ overflowY: 'auto', maxHeight: 400 }}>
+                    <Table size="small">
+                      <TableHead>
+                        <TableRow>
+                          <TableCell><strong>Participant</strong></TableCell>
+                          <TableCell align="right"><strong>Count</strong></TableCell>
+                          <TableCell align="right"><strong>Avg</strong></TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {(dashboard?.participantSummaries || []).map((summary) => (
+                          <TableRow key={summary.participantId} hover>
+                            <TableCell>
+                              <Typography variant="body2" fontWeight={600}>
+                                {summary.participantName}
+                              </Typography>
+                              <Stack direction="row" spacing={0.5} mt={0.5}>
+                                {summary.suspiciousCount > 0 && (
+                                  <Chip 
+                                    label={`⚠ ${summary.suspiciousCount}`} 
+                                    size="small" 
+                                    color="warning"
+                                    sx={{ height: 18, fontSize: '0.7rem' }}
+                                  />
+                                )}
+                                {summary.incompleteCount > 0 && (
+                                  <Chip 
+                                    label={`✕ ${summary.incompleteCount}`} 
+                                    size="small" 
+                                    color="error"
+                                    sx={{ height: 18, fontSize: '0.7rem' }}
+                                  />
+                                )}
+                              </Stack>
+                            </TableCell>
+                            <TableCell align="right">
+                              <Typography variant="body2" fontWeight={600}>
+                                {summary.evaluationCount}
+                              </Typography>
+                            </TableCell>
+                            <TableCell align="right">
+                              <Chip
+                                label={summary.averageQualityScore ? summary.averageQualityScore.toFixed(2) : '—'}
+                                size="small"
+                                icon={<StarIcon />}
+                                color={summary.averageQualityScore >= 4 ? 'success' : 'default'}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </Box>
+                </CardContent>
+              </Card>
+            </Stack>
+          </Grid>
         </Grid>
-        <Grid item xs={12} md={4}>
-          <Paper sx={{ p: 3 }} elevation={0}>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Participant Summary
-            </Typography>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Participant</TableCell>
-                  <TableCell align="right">Evaluations</TableCell>
-                  <TableCell align="right">Avg. Score</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {(dashboard?.participantSummaries || []).map((summary) => (
-                  <TableRow key={summary.participantId}>
-                    <TableCell>
-                      <Typography variant="subtitle2">{summary.participantName}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        Suspicious {summary.suspiciousCount} · Incomplete {summary.incompleteCount}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">{summary.evaluationCount}</TableCell>
-                    <TableCell align="right">
-                      {summary.averageQualityScore ? summary.averageQualityScore.toFixed(2) : '—'}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Paper>
-        </Grid>
-      </Grid>
-    </Container>
+      </Box>
+    );
+  };
+
+  return (
+    <AppTheme {...props} themeComponents={xThemeComponents}>
+      <CssBaseline enableColorScheme />
+      <Box sx={{ display: 'flex' }}>
+        <SideMenu
+          currentTab={currentTab}
+          onTabChange={setCurrentTab}
+          onLogout={handleLogout}
+          onProfileClick={handleProfileClick}
+          user={user}
+        />
+        <AppNavbar />
+        <Box
+          component="main"
+          sx={(theme) => ({
+            flexGrow: 1,
+            backgroundColor: theme.vars
+              ? `rgba(${theme.vars.palette.background.defaultChannel} / 1)`
+              : alpha(theme.palette.background.default, 1),
+            overflow: 'auto',
+            minHeight: '100vh',
+          })}
+        >
+          <Stack
+            spacing={2}
+            sx={{
+              alignItems: 'center',
+              mx: 3,
+              pb: 5,
+              mt: { xs: 8, md: 0 },
+            }}
+          >
+            <Header currentTab={currentTab} />
+            {renderContent()}
+          </Stack>
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
-
-const StatsCard = ({ title, value, color }) => (
-  <Card variant="outlined" sx={{ borderColor: color ? color : 'divider' }}>
-    <CardContent>
-      <Typography variant="subtitle2" color="text.secondary">
-        {title}
-      </Typography>
-      <Typography variant="h4" fontWeight={700} color={color ? color : 'text.primary'}>
-        {value}
-      </Typography>
-    </CardContent>
-  </Card>
-);
 
 const EvaluationList = ({ evaluations, emptyMessage, onOpen }) => {
   if (!evaluations || evaluations.length === 0) {
     return (
-      <Typography variant="body2" color="text.secondary">
-        {emptyMessage}
-      </Typography>
+      <Box sx={{ textAlign: 'center', py: 3 }}>
+        <CheckCircleIcon sx={{ fontSize: 40, color: 'success.main', mb: 1 }} />
+        <Typography variant="body2" color="text.secondary">
+          {emptyMessage}
+        </Typography>
+      </Box>
     );
   }
 
   return (
-    <List dense>
-      {evaluations.map((item) => (
+    <List dense sx={{ maxHeight: 300, overflowY: 'auto' }}>
+      {evaluations.slice(0, 5).map((item) => (
         <ListItem
           key={item.assignmentId}
           divider
+          sx={{
+            px: 0,
+            '&:hover': { bgcolor: 'action.hover' },
+            borderRadius: 1,
+          }}
           secondaryAction={
-            <Button variant="text" size="small" onClick={() => onOpen(item.assignmentId)}>
+            <Button 
+              variant="text" 
+              size="small" 
+              onClick={() => onOpen(item.assignmentId)}
+              sx={{ textTransform: 'none', fontWeight: 600 }}
+            >
               View
             </Button>
           }
         >
           <ListItemText
-            primary={`${item.participantName} • ${item.taskTitle}`}
+            primary={
+              <Typography variant="body2" fontWeight={600}>
+                {item.participantName} • {item.taskTitle}
+              </Typography>
+            }
             secondary={
-              <>
-                Submitted {formatDateTime(item.submittedAt)} • Time {formatDuration(item.timeSpentSeconds)}
-              </>
+              <Typography variant="caption" color="text.secondary">
+                {formatDateTime(item.submittedAt)} • {formatDuration(item.timeSpentSeconds)}
+              </Typography>
             }
           />
         </ListItem>
       ))}
+      {evaluations.length > 5 && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1, textAlign: 'center' }}>
+          + {evaluations.length - 5} more
+        </Typography>
+      )}
     </List>
   );
-};
-
-const formatDuration = (seconds) => {
-  if (seconds === null || seconds === undefined) return '—';
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  const remaining = seconds % 60;
-  return `${minutes}m ${remaining.toString().padStart(2, '0')}s`;
 };
 
 export default ReviewerStudyDashboard;

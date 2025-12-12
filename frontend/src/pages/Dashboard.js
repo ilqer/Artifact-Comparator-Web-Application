@@ -70,6 +70,18 @@ export default function Dashboard(props) {
   const { user, logout, updateUserData } = useAuth();
   // Tab state - default to 'Overview' to show role-specific dashboard
   const [currentTab, setCurrentTab] = React.useState('Overview');
+
+  // Handle tab changes with navigation for certain tabs
+  const handleTabChange = (newTab) => {
+    // Navigate to specific routes for these tabs
+    if (newTab === 'Tasks' && user?.role === 'PARTICIPANT') {
+      navigate('/participant/evaluation-tasks');
+      return;
+    }
+    
+    // For other tabs, just update the state (Quizzes shows on Overview dashboard)
+    setCurrentTab(newTab);
+  };
   
   // Profile editing state
   const [isEditing, setIsEditing] = React.useState(false);
@@ -576,7 +588,7 @@ export default function Dashboard(props) {
     <AppTheme {...props} themeComponents={xThemeComponents}>
       <CssBaseline enableColorScheme />
       <Box sx={{ display: 'flex' }}>
-        <SideMenu currentTab={currentTab} onTabChange={setCurrentTab} onLogout={handleLogout} onProfileClick={handleProfileClick} user={user} />
+        <SideMenu currentTab={currentTab} onTabChange={handleTabChange} onLogout={handleLogout} onProfileClick={handleProfileClick} user={user} />
         <AppNavbar />
         {/* Main content */}
         <Box

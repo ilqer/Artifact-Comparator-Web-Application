@@ -244,9 +244,9 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                   <Box sx={{ mb: 2 }}>
                     <Stack direction="row" justifyContent="space-between" mb={1}>
                       <Typography variant="caption" color="text.secondary">Progress</Typography>
-                      <Typography variant="caption" fontWeight={600}>{study.progress}%</Typography>
+                      <Typography variant="caption" fontWeight={600}>{study.progress ?? 0}%</Typography>
                     </Stack>
-                    <LinearProgress variant="determinate" value={study.progress} sx={{ height: 6, borderRadius: 1 }} />
+                    <LinearProgress variant="determinate" value={study.progress ?? 0} sx={{ height: 6, borderRadius: 1 }} />
                   </Box>
                   <Stack direction="row" spacing={1}>
                     <Button 
@@ -321,6 +321,14 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                       </Box>
                     </Stack>
                     <Stack direction="row" spacing={2}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<Visibility />}
+                        onClick={() => navigate(`/participant/study/${invitation.studyId}`)}
+                      >
+                        View Details
+                      </Button>
                       <Button
                         size="small"
                         variant="contained"
