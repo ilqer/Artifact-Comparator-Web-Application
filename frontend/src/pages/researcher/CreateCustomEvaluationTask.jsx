@@ -24,12 +24,17 @@ import {
   Stepper,
   Switch,
   TextField,
-  Typography
+  Typography,
+  AppBar,
+  Toolbar,
+  CssBaseline
 } from '@mui/material';
 import { Add, Delete, ArrowUpward, ArrowDownward, Upload, ArrowBack } from '@mui/icons-material';
 import { useNavigate, useParams } from 'react-router-dom';
 import { researcherEvaluationService, studyService } from '../../services/api';
 import { artifactService as artifactUploadService } from '../../services/artifactService';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 
 const steps = ['Select Artifacts', 'Define Criteria', 'Configure Settings', 'Review & Create'];
@@ -83,6 +88,11 @@ const CreateCustomEvaluationTask = () => {
   });
 
   useEffect(() => {
+    if (!studyId) {
+      setError('Study ID is required. Please create evaluation tasks from within a study.');
+      setLoading(false);
+      return;
+    }
     const init = async () => {
       try {
         const [studyResp, artifactsResp, templatesResp, availableResp] = await Promise.all([
@@ -281,6 +291,10 @@ const CreateCustomEvaluationTask = () => {
   };
 
   const submitTask = async () => {
+    if (!studyId) {
+      setError('Study ID is required to create evaluation task.');
+      return;
+    }
     try {
       setSaving(true);
       const payload = {
@@ -297,26 +311,8 @@ const CreateCustomEvaluationTask = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <Container maxWidth="md" sx={{ py: 6 }}>
-        <Typography>Loading...</Typography>
-      </Container>
-    );
-  }
-
-  return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      {/* Üst sol geri tuşu */}
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
-        <IconButton onClick={() => navigate(-1)}>
-          <ArrowBack />
-        </IconButton>
-        <Typography variant="body2" color="text.secondary">
-          Back
-        </Typography>
-      </Stack>
-
+  const content = (
+    <Container maxWidth="lg">
       {/* Başlık ve Load Template butonu */}
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
         <Box>
@@ -354,6 +350,7 @@ const CreateCustomEvaluationTask = () => {
             <TextField
               label="Task Title"
               required
+              fullWidth
               value={task.title}
               onChange={(e) => updateTask({ title: e.target.value })}
             />
@@ -361,15 +358,33 @@ const CreateCustomEvaluationTask = () => {
               label="Description"
               multiline
               minRows={2}
+              fullWidth
               value={task.description}
               onChange={(e) => updateTask({ description: e.target.value })}
+              InputProps={{
+                sx: {
+                  '& textarea': {
+                    paddingTop: 0,
+                    marginTop: '14px',
+                  }
+                }
+              }}
             />
             <TextField
               label="Instructions"
               multiline
-              minRows={3}
+              minRows={2}
+              fullWidth
               value={task.instructions}
               onChange={(e) => updateTask({ instructions: e.target.value })}
+              InputProps={{
+                sx: {
+                  '& textarea': {
+                    paddingTop: 0,
+                    marginTop: '14px',
+                  }
+                }
+              }}
             />
 
             <Box>
@@ -496,8 +511,17 @@ const CreateCustomEvaluationTask = () => {
                     label="Description"
                     multiline
                     minRows={2}
+                    fullWidth
                     value={criterion.description || ''}
                     onChange={(e) => updateCriterion(index, 'description', e.target.value)}
+                    InputProps={{
+                      sx: {
+                        '& textarea': {
+                          paddingTop: 0,
+                          marginTop: '14px',
+                        }
+                      }
+                    }}
                   />
                   <FormControlLabel
                     control={
@@ -771,6 +795,56 @@ const CreateCustomEvaluationTask = () => {
         </DialogActions>
       </Dialog>
     </Container>
+  );
+
+  if (loading) {
+    return (
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Custom Evaluation Task
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Container maxWidth="md" sx={{ py: 6 }}>
+              <Typography>Loading...</Typography>
+            </Container>
+          </Box>
+        </Box>
+      </AppTheme>
+    );
+  }
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
+              <ArrowBack />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              Custom Evaluation Task
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
 
