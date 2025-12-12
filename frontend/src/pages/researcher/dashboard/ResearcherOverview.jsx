@@ -20,7 +20,6 @@ import { artifactService } from '../../../services/artifactService';
 import { tagService } from '../../../services/tagService';
 import ArtifactUploader from '../../../components/ArtifactUploader';
 import ArtifactList from '../../../components/ArtifactList';
-import TagManager from '../../../components/TagManager';
 import MyStudies from './MyStudies';
 import QuestionnaireList from '../questionnaires/QuestionnaireList';
 import AIArtifactApproval from '../AIArtifactApproval';
@@ -45,7 +44,6 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
   const [loadingArtifacts, setLoadingArtifacts] = useState(false);
 
   // UC2-5: Tag and search states
-  const [tagManagerOpen, setTagManagerOpen] = useState(false);
   const [availableTags, setAvailableTags] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTags, setSelectedTags] = useState([]);
@@ -255,15 +253,6 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
                 <Button
                   variant="outlined"
                   size="large"
-                  startIcon={<LabelIcon />}
-                  onClick={() => setTagManagerOpen(true)}
-                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
-                >
-                  Manage Tags
-                </Button>
-                <Button
-                  variant="outlined"
-                  size="large"
                   onClick={() => navigate('/researcher/ai-generator')}
                   sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
                 >
@@ -396,13 +385,6 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
             open={uploadOpen}
             onClose={() => setUploadOpen(false)}
             onUploaded={() => loadArtifacts()}
-          />
-
-          {/* UC2-5: Tag Manager */}
-          <TagManager
-            open={tagManagerOpen}
-            onClose={() => setTagManagerOpen(false)}
-            onTagsUpdated={loadTags}
           />
 
           {/* UC2-5: Uploaded artifacts section with search and filtering */}

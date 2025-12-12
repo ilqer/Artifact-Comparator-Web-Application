@@ -15,6 +15,7 @@ import ResearcherOverview from './researcher/dashboard/ResearcherOverview';
 import AdminOverview from './admin/dashboard/AdminOverview';
 import ParticipantOverview from './participant/dashboard/ParticipantOverview';
 import ReviewerOverview from './reviewer/dashboard/ReviewerOverview';
+import ResearcherArtifacts from './researcher/dashboard/ResearcherArtifacts';
 import {
   chartsCustomizations,
   dataGridCustomizations,
@@ -67,7 +68,6 @@ const xThemeComponents = {
 export default function Dashboard(props) {
   const navigate = useNavigate();
   const { user, logout, updateUserData } = useAuth();
-  
   // Tab state - default to 'Overview' to show role-specific dashboard
   const [currentTab, setCurrentTab] = React.useState('Overview');
   
@@ -565,6 +565,8 @@ export default function Dashboard(props) {
             </Alert>
           </Box>
         );
+      case 'Artifacts':
+        return <ResearcherArtifacts />;
       default:
         return <MainGrid />;
     }
