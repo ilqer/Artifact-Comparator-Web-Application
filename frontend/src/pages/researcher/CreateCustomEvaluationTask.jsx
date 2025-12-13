@@ -130,10 +130,6 @@ const CreateCustomEvaluationTask = () => {
     }
     const init = async () => {
       try {
-        const [studyResp, artifactsResp, templatesResp] = await Promise.all([
-          studyService.getStudyById(studyId),
-          studyService.getStudyArtifacts(studyId),
-          researcherEvaluationService.getEvaluationTemplates()
         const [studyResp, artifactsResp, templatesResp, enrollmentsResp, tasksResp] = await Promise.all([
           studyService.getStudyById(studyId),
           studyService.getStudyArtifacts(studyId),
@@ -141,25 +137,35 @@ const CreateCustomEvaluationTask = () => {
           studyService.getStudyEnrollments(studyId),
           researcherEvaluationService.getMyTasks()
         ]);
+
         setStudy(studyResp.data);
         setArtifacts(artifactsResp.data || []);
         setTemplates(templatesResp.data || []);
-        await loadParticipants();
-        // Filter only enrolled participants (ENROLLED, IN_PROGRESS, COMPLETED status)
-        const enrolledParticipants = (enrollmentsResp.data || [])
-          .filter(enrollment => 
-            enrollment.status === 'ENROLLED' || 
-            enrollment.status === 'IN_PROGRESS' || 
-            enrollment.status === 'COMPLETED'
-          )
+
+        const activeStatuses = new Set(['ENROLLED', 'IN_PROGRESS', 'COMPLETED']);
+        const participantUsers = (enrollmentsResp.data || [])
+          .filter((enrollment) => activeStatuses.has(enrollment.status))
           .map((enrollment) => ({
             id: enrollment.participantId || enrollment.id,
             fullName: enrollment.participantName || enrollment.fullName,
-            email: enrollment.participantEmail || enrollment.email
+            email: enrollment.participantEmail || enrollment.email,
+            quizPassed: Boolean(enrollment.quizPassed),
+            quizCompleted: Boolean(enrollment.quizCompleted),
+            quizScore: enrollment.quizScore,
           }));
-        setParticipants(enrolledParticipants);
-        // Filter tasks for this study to check for duplicate titles
-        const studyTasks = (tasksResp.data || []).filter(task => task.studyId === parseInt(studyId));
+
+        setParticipants(participantUsers);
+        setTask((prev) => {
+          if (!prev.participantIds?.length) return prev;
+          const eligible = prev.participantIds.filter((id) =>
+            participantUsers.some((participant) => participant.id === id && participant.quizPassed)
+          );
+          return eligible.length === prev.participantIds.length ? prev : { ...prev, participantIds: eligible };
+        });
+
+        const studyTasks = (tasksResp.data || []).filter(
+          (taskItem) => taskItem.studyId === Number(studyId)
+        );
         setExistingTasks(studyTasks);
       } catch (err) {
         console.error(err);
