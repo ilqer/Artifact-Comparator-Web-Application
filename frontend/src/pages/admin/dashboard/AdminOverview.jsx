@@ -17,15 +17,18 @@ import { userService, studyService } from '../../../services/api';
 import UserManagement from './UserManagement';
 import MonitorStudies from '../MonitorStudies';
 import SystemSettings from './SystemSettings';
+import ArtifactManagement from './ArtifactManagement'; 
+
 
 const AdminOverview = ({ user, initialTab = 0 }) => {
   const [currentTab, setCurrentTab] = useState(initialTab);
 
-  const tabTitles = ['Overview', 'Users', 'Studies', 'Settings'];
+  const tabTitles = ['Overview', 'Users', 'Studies', 'Artifacts', 'Settings'];
   const tabSubtitles = [
     'System summary and pending approvals',
     'Manage users and requests',
     'Monitor studies and progress',
+    'Manage all artifacts',
     'System configuration',
   ];
 
@@ -140,7 +143,9 @@ const AdminOverview = ({ user, initialTab = 0 }) => {
       {currentTab === 0 && renderOverviewTab()}
       {currentTab === 1 && <UserManagement />}
       {currentTab === 2 && <MonitorStudies embedded={true} />}
-      {currentTab === 3 && <SystemSettings />}
+      {currentTab === 3 && <ArtifactManagement />}
+      {currentTab === 4 && <SystemSettings />}
+
     </Container>
   );
 

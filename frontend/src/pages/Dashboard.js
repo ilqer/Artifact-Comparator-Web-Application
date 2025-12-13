@@ -16,6 +16,8 @@ import AdminOverview from './admin/dashboard/AdminOverview';
 import ParticipantOverview from './participant/dashboard/ParticipantOverview';
 import ReviewerOverview from './reviewer/dashboard/ReviewerOverview';
 import ResearcherArtifacts from './researcher/dashboard/ResearcherArtifacts';
+import ArtifactManagement from './admin/dashboard/ArtifactManagement';
+
 import {
   chartsCustomizations,
   dataGridCustomizations,
@@ -60,7 +62,7 @@ import CheckIcon from '@mui/icons-material/Check';
 
 const ROLE_TAB_MAPPING = {
   RESEARCHER: ['Overview', 'Studies', 'Artifacts', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
-  ADMIN: ['Overview', 'Users', 'Studies', 'System Settings'],
+  ADMIN: ['Overview', 'Users', 'Studies', 'Artifacts', 'System Settings'],
   PARTICIPANT: ['Overview', 'My Studies', 'Quizzes', 'History'],
   REVIEWER: ['Overview', 'Assigned Reviews', 'History'],
 };
@@ -601,6 +603,9 @@ export default function Dashboard(props) {
           </Box>
         );
       case 'Artifacts':
+        if (user?.role === 'ADMIN') {
+          return <ArtifactManagement />;
+        }
         return <ResearcherArtifacts />;
       default:
         return <MainGrid />;
