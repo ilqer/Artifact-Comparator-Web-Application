@@ -72,6 +72,9 @@ public class User {
         updatedAt = LocalDateTime.now();
     }
     
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+
     public enum Role {
         ADMIN,
         RESEARCHER,

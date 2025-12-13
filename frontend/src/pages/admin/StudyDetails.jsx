@@ -75,6 +75,10 @@ const AdminStudyDetails = () => {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [enrollments, setEnrollments] = useState([]);
+  const [enrollLoading, setEnrollLoading] = useState(false);
+  const [enrollError, setEnrollError] = useState('');
+
 
   useEffect(() => {
     loadStudyDetails();
@@ -90,6 +94,25 @@ const AdminStudyDetails = () => {
       setError('Failed to load study details: ' + (err.response?.data?.message || err.message));
     } finally {
       setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 3) loadEnrollments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, studyId]);
+
+  const loadEnrollments = async () => {
+    try {
+      setEnrollLoading(true);
+      setEnrollError('');
+      const res = await studyService.getStudyEnrollments(studyId);
+      setEnrollments(res.data || []);
+    } catch (err) {
+      console.error('Error loading enrollments:', err);
+      setEnrollError(err.response?.data?.message || err.message || 'Failed to load participants');
+    } finally {
+      setEnrollLoading(false);
     }
   };
 
@@ -532,20 +555,48 @@ const AdminStudyDetails = () => {
 
               {/* Participants Tab */}
               <TabPanel value={activeTab} index={3}>
-                <Alert severity="info" icon={<PeopleIcon />}>
-                  <Typography variant="body2" fontWeight={600} gutterBottom>
-                    Participant Management Coming Soon
-                  </Typography>
-                  <Typography variant="body2">
-                    This section will display:
-                  </Typography>
-                  <ul style={{ marginTop: 8, marginBottom: 0 }}>
-                    <li>List of enrolled participants</li>
-                    <li>Completion status per participant</li>
-                    <li>Evaluation progress and timestamps</li>
-                    <li>Quality control indicators</li>
-                  </ul>
-                </Alert>
+                {enrollLoading ? (
+                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                    <CircularProgress />
+                  </Box>
+                ) : enrollError ? (
+                  <Alert severity="error">{enrollError}</Alert>
+                ) : enrollments.length === 0 ? (
+                  <Alert severity="info">No participants enrolled in this study.</Alert>
+                ) : (
+                  <TableContainer component={Paper} variant="outlined">
+                    <Table>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Participant</TableCell>
+                          <TableCell>Email</TableCell>
+                          <TableCell>Status</TableCell>
+                          <TableCell>Enrolled At</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {enrollments.map((e) => (
+                          <TableRow key={e.id} hover>
+                            <TableCell>
+                              <Typography variant="body2" fontWeight={600}>
+                                {e.participantName || e.participant?.name || 'N/A'}
+                              </Typography>
+                            </TableCell>
+                            <TableCell>
+                              {e.participantEmail || e.participant?.email || 'N/A'}
+                            </TableCell>
+                            <TableCell>
+                              <Chip label={e.status || 'N/A'} size="small" />
+                            </TableCell>
+                            <TableCell>
+                              {formatDateTime(e.createdAt || e.enrolledAt)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                )}
               </TabPanel>
             </Paper>
 

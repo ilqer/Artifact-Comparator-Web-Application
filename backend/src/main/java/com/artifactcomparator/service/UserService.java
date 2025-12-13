@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -312,5 +313,12 @@ public class UserService {
         }
         User saved = userRepository.save(user);
         return UserDTO.fromEntity(saved);
+    }
+
+    public void updateLastLogin(String username) {
+        User u = userRepository.findByUsername(username)
+            .orElseThrow(() -> new RuntimeException("User not found"));
+        u.setLastLoginAt(LocalDateTime.now());
+        userRepository.save(u);
     }
 }
