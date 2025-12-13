@@ -16,6 +16,8 @@ public interface StudyEnrollmentRepository extends JpaRepository<StudyEnrollment
     List<StudyEnrollment> findByParticipantIdAndStatus(Long participantId, EnrollmentStatus status);
     
     List<StudyEnrollment> findByStudyId(Long studyId);
+
+    List<StudyEnrollment> findByStudyIdIn(List<Long> studyIds);
     
     Optional<StudyEnrollment> findByStudyIdAndParticipantId(Long studyId, Long participantId);
 }

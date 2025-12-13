@@ -278,6 +278,14 @@ function App() {
               }
             />
             <Route
+              path="/researcher/statistics"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <StudyStatistics />
+                </PrivateRoute>
+              }
+            />
+            <Route
               path="/researcher/study/:studyId/results"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>

@@ -229,9 +229,11 @@ function AIQuestionGeneration({ embedded = false, onNavigateToProfile }) {
                                 <MenuItem key={q.id} value={q.id}>
                                   <Box>
                                     <Typography variant="body1">{q.title}</Typography>
-                                    <Typography variant="caption" color="text.secondary">
-                                      {q.skillDomain || 'No domain specified'}
-                                    </Typography>
+                                    {q.skillDomain && (
+                                      <Typography variant="caption" color="text.secondary">
+                                        {q.skillDomain}
+                                      </Typography>
+                                    )}
                                   </Box>
                                 </MenuItem>
                               ))}
@@ -246,7 +248,6 @@ function AIQuestionGeneration({ embedded = false, onNavigateToProfile }) {
                             required
                             fullWidth
                             placeholder="e.g., Java Programming, Database Design, Software Testing"
-                            helperText="Enter the specific topic or subject for the questions"
                           />
 
                           <FormControl fullWidth required>
@@ -260,25 +261,16 @@ function AIQuestionGeneration({ embedded = false, onNavigateToProfile }) {
                               <MenuItem value="EASY">
                                 <Box>
                                   <Typography>Easy</Typography>
-                                  <Typography variant="caption" color="text.secondary">
-                                    Basic concepts and fundamentals
-                                  </Typography>
                                 </Box>
                               </MenuItem>
                               <MenuItem value="MEDIUM">
                                 <Box>
                                   <Typography>Medium</Typography>
-                                  <Typography variant="caption" color="text.secondary">
-                                    Intermediate knowledge required
-                                  </Typography>
                                 </Box>
                               </MenuItem>
                               <MenuItem value="HARD">
                                 <Box>
                                   <Typography>Hard</Typography>
-                                  <Typography variant="caption" color="text.secondary">
-                                    Advanced concepts and problem-solving
-                                  </Typography>
                                 </Box>
                               </MenuItem>
                             </Select>
@@ -307,14 +299,6 @@ function AIQuestionGeneration({ embedded = false, onNavigateToProfile }) {
                             >
                               {submitting ? 'Generating...' : 'Generate Questions'}
                             </Button>
-                            <Button
-                              variant="outlined"
-                              size="large"
-                              onClick={() => navigate('/researcher/ai-questions/approval')}
-                              sx={{ minWidth: 160 }}
-                            >
-                              View Pending
-                            </Button>
                           </Stack>
                         </Stack>
                       </Box>
@@ -331,4 +315,3 @@ function AIQuestionGeneration({ embedded = false, onNavigateToProfile }) {
 }
 
 export default AIQuestionGeneration;
-
