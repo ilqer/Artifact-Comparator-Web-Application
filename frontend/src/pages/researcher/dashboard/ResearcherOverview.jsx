@@ -1,31 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Box, Typography, Container, Grid, Card, CardContent, CardActions,
-  Button, Chip, Stack, Divider, LinearProgress, CircularProgress, Alert,
-  TextField, InputAdornment, Autocomplete
+  Alert,
+  Box, Typography, Grid, Card, CardContent, CardActions,
+  Button, Chip, Stack, Divider, CircularProgress, Container,
+  LinearProgress,
 } from '@mui/material';
 import {
   Add as AddIcon, Assessment as AssessmentIcon, People as PeopleIcon,
-  Folder as FolderIcon, TrendingUp as TrendingUpIcon, Edit as EditIcon,
-  Visibility as VisibilityIcon, BarChart as BarChartIcon,
-  Search as SearchIcon, FilterList as FilterListIcon,
-  Label as LabelIcon, Dashboard as DashboardIcon, 
-  Quiz as QuizIcon, AutoAwesome as AutoAwesomeIcon
+  Folder as FolderIcon, TrendingUp as TrendingUpIcon,
+  BarChart as BarChartIcon, AutoAwesome as AutoAwesomeIcon, Quiz as QuizIcon,
 } from '@mui/icons-material';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 
 import { studyService } from '../../../services/api';
 import { artifactService } from '../../../services/artifactService';
-import { tagService } from '../../../services/tagService';
 import ArtifactUploader from '../../../components/ArtifactUploader';
-import ArtifactList from '../../../components/ArtifactList';
 import MyStudies from './MyStudies';
 import QuestionnaireList from '../questionnaires/QuestionnaireList';
 import AIArtifactApproval from '../AIArtifactApproval';
 import AIQuestionApproval from '../AIQuestionApproval';
 
-const ResearcherOverview = ({ user, initialTab = 0 }) => {
+const ResearcherOverview = ({ user, initialTab = 0, onTabChange }) => {
   const navigate = useNavigate();
   const [currentTab, setCurrentTab] = useState(initialTab);
   const [studies, setStudies] = useState([]);
@@ -43,16 +39,9 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
   const [artifacts, setArtifacts] = useState([]);
   const [loadingArtifacts, setLoadingArtifacts] = useState(false);
 
-  // UC2-5: Tag and search states
-  const [availableTags, setAvailableTags] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedTags, setSelectedTags] = useState([]);
-  const [searching, setSearching] = useState(false);
-
   useEffect(() => {
     loadDashboardData();
     loadArtifacts();
-    loadTags();
   }, []);
 
   const loadDashboardData = async () => {
@@ -94,40 +83,6 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
     }
   };
 
-  // UC2-5: Load available tags
-  const loadTags = async () => {
-    try {
-      const res = await tagService.getAllTags();
-      setAvailableTags(res.data || []);
-    } catch (e) {
-      console.error('Error loading tags:', e);
-    }
-  };
-
-  // UC2-5: Search artifacts with filters
-  const handleSearch = async () => {
-    try {
-      setSearching(true);
-      const tagIds = selectedTags.map(t => t.id);
-      const res = await tagService.searchArtifacts(
-        searchTerm.trim() || null,
-        tagIds.length > 0 ? tagIds : null
-      );
-      setArtifacts(res.data || []);
-    } catch (e) {
-      console.error('Error searching artifacts:', e);
-      setError('Failed to search artifacts');
-    } finally {
-      setSearching(false);
-    }
-  };
-
-  // UC2-5: Clear filters
-  const handleClearFilters = async () => {
-    setSearchTerm('');
-    setSelectedTags([]);
-    await loadArtifacts();
-  };
 
   const handleArtifactDeleted = (id) => {
     setArtifacts((list) => list.filter((a) => a.id !== id));
@@ -271,9 +226,23 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
             </CardContent>
           </Card>
 
-          <Typography variant="h5" sx={{ fontWeight: 600, mb: 2 }}>
-            {activeStudies.length > 0 ? 'Active Studies' : 'Your Studies'}
-          </Typography>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+              {activeStudies.length > 0 ? 'Active Studies' : 'Your Studies'}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              {onTabChange && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => onTabChange('Studies')}
+                  sx={{ textTransform: 'none', fontWeight: 600 }}
+                >
+                  Go to Studies
+                </Button>
+              )}
+            </Stack>
+          </Stack>
 
           {studies.length === 0 ? (
             <Card elevation={0} sx={{ border: 1, borderColor: 'divider', p: 4, textAlign: 'center' }}>
@@ -289,18 +258,20 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
             </Card>
           ) : (
             <Grid container spacing={3}>
-              {(activeStudies.length > 0 ? activeStudies : studies).slice(0, 6).map((study) => {
+              {(activeStudies.length > 0 ? activeStudies : studies).slice(0, 3).map((study) => {
                 const progress = calculateProgress(study);
                 return (
                   <Grid item xs={12} md={6} lg={4} key={study.id}>
                     <Card
                       elevation={0}
+                      onClick={() => navigate(`/researcher/study/${study.id}`)}
                       sx={{
                         height: '100%',
                         border: 1,
                         borderColor: 'divider',
+                        cursor: 'pointer',
                         transition: 'all 0.3s',
-                        '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' }
+                        '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'primary.main' }
                       }}
                     >
                       <CardContent sx={{ p: 3 }}>
@@ -348,35 +319,39 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
                           {study.objective || study.description || 'No description'}
                         </Typography>
                       </CardContent>
-                      <Divider />
-                      <CardActions sx={{ p: 2, justifyContent: 'space-between' }}>
-                        <Button
-                          size="small"
-                          startIcon={<VisibilityIcon />}
-                          onClick={() => navigate(`/researcher/study/${study.id}`)}
-                          sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
-                          View
-                        </Button>
-                        <Button
-                          size="small"
-                          startIcon={<EditIcon />}
-                          onClick={() => navigate(`/researcher/study/${study.id}/edit`)}
-                          sx={{ textTransform: 'none', fontWeight: 600 }}
-                          disabled={study.status === 'COMPLETED' || study.status === 'CANCELLED'}
-                          title={
-                            study.status === 'COMPLETED' || study.status === 'CANCELLED' 
-                              ? `Cannot edit ${study.status.toLowerCase()} studies` 
-                              : ''
-                          }
-                        >
-                          Edit
-                        </Button>
-                      </CardActions>
                     </Card>
                   </Grid>
                 );
               })}
+              {studies.length > 3 && (
+                <Grid item xs={12} md={6} lg={4}>
+                  <Card
+                    elevation={0}
+                    onClick={() => onTabChange ? onTabChange('Studies') : navigate('/researcher/studies')}
+                    sx={{
+                      height: '100%',
+                      border: 1,
+                      borderColor: 'divider',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: 200,
+                      transition: 'all 0.3s',
+                      '&:hover': { boxShadow: 4, borderColor: 'primary.main' }
+                    }}
+                  >
+                    <CardContent sx={{ textAlign: 'center' }}>
+                      <Typography variant="h4" color="primary" fontWeight={700}>
+                        +{studies.length - 3}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                        more studies
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              )}
             </Grid>
           )}
 
@@ -387,112 +362,153 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
             onUploaded={() => loadArtifacts()}
           />
 
-          {/* UC2-5: Uploaded artifacts section with search and filtering */}
-          <Box sx={{ mt: 6 }}>
+          {/* Uploaded artifacts section - detailed grid layout */}
+          <Box sx={{ mt: 4 }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Typography variant="h5" sx={{ fontWeight: 600 }}>
                 Uploaded Artifacts
               </Typography>
-            </Stack>
-
-            {/* UC2-5: Search and filter controls */}
-            <Card elevation={0} sx={{ mb: 3, border: 1, borderColor: 'divider', p: 2 }}>
-              <Grid container spacing={2} alignItems="center">
-                <Grid item xs={12} md={5}>
-                  <TextField
-                    fullWidth
-                    placeholder="Search by filename or content type..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+              <Stack direction="row" spacing={1}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<CloudUploadIcon />}
+                  onClick={() => setUploadOpen(true)}
+                  sx={{ textTransform: 'none', fontWeight: 600 }}
+                >
+                  Upload
+                </Button>
+                {onTabChange && (
+                  <Button
                     size="small"
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <SearchIcon />
-                        </InputAdornment>
-                      )
-                    }}
-                  />
-                </Grid>
-                <Grid item xs={12} md={5}>
-                  <Autocomplete
-                    multiple
-                    options={availableTags}
-                    value={selectedTags}
-                    onChange={(e, newValue) => setSelectedTags(newValue)}
-                    getOptionLabel={(option) => option.name}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        placeholder="Filter by tags..."
-                        size="small"
-                        InputProps={{
-                          ...params.InputProps,
-                          startAdornment: (
-                            <>
-                              <InputAdornment position="start">
-                                <FilterListIcon />
-                              </InputAdornment>
-                              {params.InputProps.startAdornment}
-                            </>
-                          )
-                        }}
-                      />
-                    )}
-                    renderTags={(value, getTagProps) =>
-                      value.map((option, index) => (
-                        <Chip
-                          {...getTagProps({ index })}
-                          key={option.id}
-                          label={option.name}
-                          size="small"
-                          sx={{
-                            bgcolor: option.color || '#3f51b5',
-                            color: '#fff',
-                            fontWeight: 600
-                          }}
-                        />
-                      ))
-                    }
-                  />
-                </Grid>
-                <Grid item xs={12} md={2}>
-                  <Stack direction="row" spacing={1}>
-                    <Button
-                      variant="contained"
-                      onClick={handleSearch}
-                      disabled={searching}
-                      startIcon={searching ? <CircularProgress size={16} /> : <SearchIcon />}
-                      sx={{ textTransform: 'none', fontWeight: 600 }}
-                      fullWidth
-                    >
-                      Search
-                    </Button>
-                    {(searchTerm || selectedTags.length > 0) && (
-                      <Button
-                        variant="outlined"
-                        onClick={handleClearFilters}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                      >
-                        Clear
-                      </Button>
-                    )}
-                  </Stack>
-                </Grid>
-              </Grid>
-            </Card>
+                    variant="outlined"
+                    onClick={() => onTabChange('AI Artifacts')}
+                    sx={{ textTransform: 'none', fontWeight: 600 }}
+                  >
+                    Go to Artifacts
+                  </Button>
+                )}
+              </Stack>
+            </Stack>
 
             {loadingArtifacts ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', my: 3 }}>
                 <CircularProgress />
               </Box>
+            ) : artifacts.length === 0 ? (
+              <Card elevation={0} sx={{ border: 1, borderColor: 'divider', p: 4, textAlign: 'center' }}>
+                <Typography variant="h6" color="text.secondary" mb={2}>
+                  No artifacts yet
+                </Typography>
+                <Typography variant="body2" color="text.secondary" mb={3}>
+                  Upload your first artifact to get started
+                </Typography>
+                <Button variant="contained" startIcon={<CloudUploadIcon />} onClick={() => setUploadOpen(true)}>
+                  Upload Artifact
+                </Button>
+              </Card>
             ) : (
-              <ArtifactList 
-                artifacts={artifacts} 
-                onDeleted={loadArtifacts}
-                embedded 
-              />
+              <Grid container spacing={3}>
+                {artifacts.slice(0, 3).map((artifact) => {
+                  const fileSize = artifact.fileSize
+                    ? artifact.fileSize > 1024 * 1024
+                      ? `${(artifact.fileSize / (1024 * 1024)).toFixed(1)} MB`
+                      : `${(artifact.fileSize / 1024).toFixed(1)} KB`
+                    : 'Unknown size';
+                  const uploadDate = artifact.createdAt
+                    ? new Date(artifact.createdAt).toLocaleDateString()
+                    : 'Unknown date';
+                  return (
+                    <Grid item xs={12} md={6} lg={4} key={artifact.id}>
+                      <Card
+                        elevation={0}
+                        onClick={() => navigate(`/researcher/artifact/${artifact.id}`)}
+                        sx={{
+                          height: '100%',
+                          border: 1,
+                          borderColor: 'divider',
+                          cursor: 'pointer',
+                          transition: 'all 0.3s',
+                          '&:hover': { boxShadow: 4, transform: 'translateY(-4px)', borderColor: 'primary.main' }
+                        }}
+                      >
+                        <CardContent sx={{ p: 3 }}>
+                          <Typography variant="h6" gutterBottom fontWeight={600} noWrap title={artifact.originalFilename || artifact.displayLabel}>
+                            {artifact.originalFilename || artifact.displayLabel || 'Untitled'}
+                          </Typography>
+                          <Stack direction="row" spacing={1} sx={{ my: 2 }}>
+                            <Chip
+                              label={artifact.contentType?.split('/')[1]?.toUpperCase() || 'FILE'}
+                              color="primary"
+                              size="small"
+                              variant="outlined"
+                              sx={{ fontWeight: 600 }}
+                            />
+                            <Chip
+                              label={fileSize}
+                              variant="outlined"
+                              size="small"
+                            />
+                          </Stack>
+                          <Box sx={{ mb: 2 }}>
+                            <Stack direction="row" justifyContent="space-between" mb={0.5}>
+                              <Typography variant="caption" color="text.secondary" fontWeight={500}>
+                                Uploaded
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                                {uploadDate}
+                              </Typography>
+                            </Stack>
+                          </Box>
+                          <Divider sx={{ my: 2 }} />
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical'
+                            }}
+                          >
+                            {artifact.description || artifact.contentType || 'No description'}
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                  );
+                })}
+                {artifacts.length > 3 && (
+                  <Grid item xs={12} md={6} lg={4}>
+                    <Card
+                      elevation={0}
+                      onClick={() => onTabChange ? onTabChange('AI Artifacts') : null}
+                      sx={{
+                        height: '100%',
+                        border: 1,
+                        borderColor: 'divider',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: 200,
+                        transition: 'all 0.3s',
+                        '&:hover': { boxShadow: 4, borderColor: 'primary.main' }
+                      }}
+                    >
+                      <CardContent sx={{ textAlign: 'center' }}>
+                        <Typography variant="h4" color="primary" fontWeight={700}>
+                          +{artifacts.length - 3}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                          more artifacts
+                        </Typography>
+                      </CardContent>
+                    </Card>
+                  </Grid>
+                )}
+              </Grid>
             )}
           </Box>
         </>

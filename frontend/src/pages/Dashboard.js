@@ -549,7 +549,7 @@ export default function Dashboard(props) {
       const tabIndex = currentRoleTabs.indexOf(currentTab);
       
       if (user?.role === 'RESEARCHER') {
-        return <ResearcherOverview user={user} initialTab={tabIndex} />;
+        return <ResearcherOverview user={user} initialTab={tabIndex} onTabChange={handleTabChange} />;
       } else if (user?.role === 'ADMIN') {
         return <AdminOverview user={user} initialTab={tabIndex} />;
       } else if (user?.role === 'PARTICIPANT') {
