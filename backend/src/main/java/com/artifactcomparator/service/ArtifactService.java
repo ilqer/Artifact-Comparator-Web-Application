@@ -364,14 +364,15 @@ public class ArtifactService {
         Artifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
 
-        //ADMIN her artifact'ı indirebilsin
-        boolean isAdmin = user.getRole() == User.Role.ADMIN; // role enum sende nasıl ise ona göre düzelt
-        if (!isAdmin) {
-            // Security check: ensure user owns this artifact
-            if (artifact.getUploadedBy() == null || artifact.getUploadedBy().getId() == null
-                    || !artifact.getUploadedBy().getId().equals(user.getId())) {
-                throw new AccessDeniedException("Access denied");
-            }
+        // Security check: allow owner, admin, or any participant role
+        boolean isOwner = artifact.getUploadedBy() != null 
+                && artifact.getUploadedBy().getId() != null
+                && artifact.getUploadedBy().getId().equals(user.getId());
+        boolean isParticipant = user.getRole() == User.Role.PARTICIPANT;
+        boolean isAdmin = user.getRole() == User.Role.ADMIN;
+        
+        if (!isOwner && !isParticipant && !isAdmin) {
+            throw new AccessDeniedException("Access denied");
         }
 
         Path filePath = Path.of(storageDir).resolve(artifact.getStoredFilename());
