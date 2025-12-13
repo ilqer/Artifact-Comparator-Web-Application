@@ -32,7 +32,7 @@ import {
   CssBaseline
 } from '@mui/material';
 
-import { ArrowBack, Visibility, PictureAsPdf, TableChart } from '@mui/icons-material';
+import { ArrowBack, Visibility, PictureAsPdf, TableChart, Delete } from '@mui/icons-material';
 import { researcherEvaluationService, studyService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
@@ -57,6 +57,9 @@ const EvaluationTaskParticipants = () => {
   // From main branch
   const [exportingPDF, setExportingPDF] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -213,6 +216,32 @@ const EvaluationTaskParticipants = () => {
     }
   };
 
+  const handleOpenDeleteDialog = (assignment) => {
+    setSelectedAssignment(assignment);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleCloseDeleteDialog = () => {
+    setDeleteDialogOpen(false);
+    setSelectedAssignment(null);
+  };
+
+  const handleDeleteParticipant = async () => {
+    if (!selectedAssignment) return;
+
+    try {
+      setDeleting(true);
+      await researcherEvaluationService.removeTaskParticipant(id, selectedAssignment.id);
+      await loadData();
+      handleCloseDeleteDialog();
+    } catch (err) {
+      console.error('Failed to remove participant', err);
+      setError(err.response?.data?.message || 'Unable to remove participant.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const content = (
     <Container maxWidth="xl">
       {/* Header */}
@@ -336,11 +365,11 @@ const EvaluationTaskParticipants = () => {
                     <Button
                       size="small"
                       variant="outlined"
-                      startIcon={<Visibility />}
-                      disabled={assignment.status !== 'COMPLETED' && assignment.status !== 'SUBMITTED'}
-                      onClick={() => navigate(`/researcher/evaluation-tasks/${id}/submissions/${assignment.id}`)}
+                      color="error"
+                      startIcon={<Delete />}
+                      onClick={() => handleOpenDeleteDialog(assignment)}
                     >
-                      Review
+                      Remove
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -449,6 +478,32 @@ const EvaluationTaskParticipants = () => {
             disabled={availableParticipants.length === 0 || addingParticipants}
           >
             {addingParticipants ? 'Adding...' : 'Add Participants'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onClose={handleCloseDeleteDialog}>
+        <DialogTitle>Remove Participant from Task?</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Are you sure you want to remove <strong>{selectedAssignment?.participantName}</strong> from this task?
+          </Typography>
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            This action will permanently delete all their submissions, answers, annotations, and scores. This cannot be undone.
+          </Alert>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseDeleteDialog} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleDeleteParticipant}
+            color="error"
+            variant="contained"
+            disabled={deleting}
+          >
+            {deleting ? 'Removing...' : 'Remove Participant'}
           </Button>
         </DialogActions>
       </Dialog>
