@@ -139,6 +139,7 @@ export const quizAssignmentService = {
   getAssignmentsByStatus: (status) => api.get(`/api/quiz-assignments/status/${status}`),
   getAssignmentById: (id) => api.get(`/api/quiz-assignments/${id}`),
   getAssignmentsByQuestionnaire: (questionnaireId) => api.get(`/api/quiz-assignments/questionnaire/${questionnaireId}`),
+  getAssignmentsByStudy: (studyId) => api.get(`/api/quiz-assignments/study/${studyId}`),
   acceptAssignment: (id) => api.put(`/api/quiz-assignments/${id}/accept`),
   declineAssignment: (id, reason) => api.put(`/api/quiz-assignments/${id}/decline`, { reason }),
   deleteAssignment: (id) => api.delete(`/api/quiz-assignments/${id}`),

@@ -40,7 +40,7 @@ const QuestionnaireBuilder = () => {
     type: 'COMPETENCY',
     questions: [],
     // UC4-2: Scoring configuration
-    passingThreshold: null,
+    passingThreshold: 70,
     timeLimitMinutes: null,
     showCorrectAnswers: true,
     randomizeQuestions: false,
@@ -235,9 +235,16 @@ const QuestionnaireBuilder = () => {
       }
       
       // Validate scoring configuration
-      if (questionnaire.passingThreshold !== null && (questionnaire.passingThreshold < 0 || questionnaire.passingThreshold > 100)) {
-        setError('Passing threshold must be between 0 and 100');
-        setCurrentTab(0); // Switch to config tab
+      if (questionnaire.passingThreshold === null || questionnaire.passingThreshold === undefined) {
+        setError('Passing threshold is required');
+        setCurrentTab(2);
+        return;
+      }
+      if (Number.isNaN(Number(questionnaire.passingThreshold)) ||
+          questionnaire.passingThreshold < 1 ||
+          questionnaire.passingThreshold > 100) {
+        setError('Passing threshold must be between 1 and 100');
+        setCurrentTab(2);
         return;
       }
       
@@ -250,7 +257,7 @@ const QuestionnaireBuilder = () => {
       if (isEditMode) {
         await questionnaireService.updateQuestionnaire(id, questionnaire);
         setSuccess('Questionnaire updated successfully');
-        setTimeout(() => navigate('/dashboard?tab=Questionnaires'), 1500);
+        setTimeout(() => navigate('/dashboard'), 1500);
       } else {
         const response = await questionnaireService.createQuestionnaire(questionnaire);
         const createdQuestionnaire = response.data;
@@ -278,7 +285,7 @@ const QuestionnaireBuilder = () => {
             return;
           }
         } else {
-          setTimeout(() => navigate('/dashboard?tab=Questionnaires'), 1500);
+          setTimeout(() => navigate('/dashboard'), 1500);
         }
       }
     } catch (err) {
@@ -343,7 +350,7 @@ const QuestionnaireBuilder = () => {
       <CssBaseline />
       <AppBar position="fixed" color="default" elevation={0}>
         <Toolbar>
-          <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard?tab=Questionnaires')} sx={{ mr: 1 }}>
+          <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard')} sx={{ mr: 1 }}>
             <ArrowBackIcon />
           </IconButton>
           <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
@@ -582,7 +589,7 @@ const QuestionnaireBuilder = () => {
           <Button
             variant="outlined"
             startIcon={<CancelIcon />}
-            onClick={() => navigate('/dashboard?tab=Questionnaires')}
+            onClick={() => navigate('/dashboard')}
           >
             Cancel
           </Button>

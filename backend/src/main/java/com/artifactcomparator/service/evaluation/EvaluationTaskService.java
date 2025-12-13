@@ -3,10 +3,13 @@ package com.artifactcomparator.service.evaluation;
 import com.artifactcomparator.dto.evaluation.*;
 import com.artifactcomparator.dto.evaluation.EvaluationTaskDetailResponseDTO;
 import com.artifactcomparator.model.Artifact;
+import com.artifactcomparator.model.QuizAssignment;
+import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.model.evaluation.*;
 import com.artifactcomparator.model.evaluation.artifact.*;
 import com.artifactcomparator.repository.ArtifactRepository;
+import com.artifactcomparator.repository.QuizAssignmentRepository;
 import com.artifactcomparator.repository.UserRepository;
 import com.artifactcomparator.repository.evaluation.*;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -53,6 +56,7 @@ public class EvaluationTaskService {
     private final ArtifactRepository studyArtifactRepository;
     private final com.artifactcomparator.repository.StudyRepository studyRepository;
     private final com.artifactcomparator.service.NotificationService notificationService;
+    private final QuizAssignmentRepository quizAssignmentRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${app.artifacts.storage-dir}")
@@ -462,6 +466,7 @@ public class EvaluationTaskService {
             .orElseThrow(() -> new IllegalArgumentException("Participant not found"));
         User assignedBy = userRepository.findById(assignedById)
             .orElseThrow(() -> new IllegalArgumentException("Assigner not found"));
+        enforceParticipantEligibility(task.getStudy(), participant);
 
         ParticipantTaskAssignment assignment = new ParticipantTaskAssignment();
         assignment.setEvaluationTask(task);
@@ -497,6 +502,24 @@ public class EvaluationTaskService {
         } catch (Exception e) {
             System.err.println("Failed to create notification: " + e.getMessage());
             e.printStackTrace();
+        }
+    }
+
+    private void enforceParticipantEligibility(Study study, User participant) {
+        if (study == null || participant == null) {
+            return;
+        }
+        boolean hasPassed = quizAssignmentRepository.existsByStudyIdAndParticipantIdAndStatusAndPassed(
+                study.getId(),
+                participant.getId(),
+                QuizAssignment.AssignmentStatus.COMPLETED,
+                Boolean.TRUE
+        );
+        if (!hasPassed) {
+            String displayName = participant.getFullName() != null ? participant.getFullName() : participant.getEmail();
+            throw new IllegalStateException(
+                    String.format("%s must complete and pass the study quiz before receiving evaluation tasks",
+                            displayName != null ? displayName : "This participant"));
         }
     }
 

@@ -92,9 +92,10 @@ export default function Dashboard(props) {
       const decodedTab = decodeURIComponent(tabParam);
       if (allowedQueryTabs.has(decodedTab) && decodedTab !== currentTab) {
         setCurrentTab(decodedTab);
+        navigate('/dashboard', { replace: true });
       }
     }
-  }, [location.search, allowedQueryTabs, currentTab]);
+  }, [location.search, allowedQueryTabs, navigate]);
 
   // Handle tab changes with navigation for certain tabs
   const handleTabChange = (newTab) => {

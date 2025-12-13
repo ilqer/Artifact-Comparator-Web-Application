@@ -24,8 +24,17 @@ const QuestionnaireConfigForm = ({ config, onChange }) => {
           <TextField
             label="Passing Threshold"
             type="number"
-            value={config.passingThreshold || ''}
-            onChange={(e) => handleChange('passingThreshold', parseFloat(e.target.value) || null)}
+            required
+            value={config.passingThreshold ?? ''}
+            onChange={(e) => {
+              const { value } = e.target;
+              if (value === '') {
+                handleChange('passingThreshold', null);
+                return;
+              }
+              const parsed = parseFloat(value);
+              handleChange('passingThreshold', Number.isNaN(parsed) ? null : parsed);
+            }}
             placeholder="e.g., 70"
             InputProps={{
               startAdornment: (
@@ -36,11 +45,11 @@ const QuestionnaireConfigForm = ({ config, onChange }) => {
               endAdornment: <InputAdornment position="end">%</InputAdornment>,
             }}
             inputProps={{
-              min: 0,
+              min: 1,
               max: 100,
               step: 0.1
             }}
-            helperText="Minimum percentage required to pass (0-100). Leave empty for no threshold."
+            helperText="Required. Minimum passing percentage between 1 and 100."
             fullWidth
           />
 

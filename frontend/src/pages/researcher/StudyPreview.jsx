@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { studyService, reviewerAssignmentService } from '../../services/api';
+import { studyService, reviewerAssignmentService, quizAssignmentService } from '../../services/api';
 import { questionnaireService } from '../../services/questionnaireService';
 import { useAuth } from '../../context/AuthContext';
 import AppTheme from '../../shared-theme/AppTheme';
@@ -38,6 +38,12 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import EditIcon from '@mui/icons-material/Edit';
@@ -51,12 +57,25 @@ import ExportModal from '../../components/ExportModal';
 import AnalyticsIcon from '@mui/icons-material/Analytics';
 import QuizIcon from '@mui/icons-material/Quiz';
 import LinkIcon from '@mui/icons-material/Link';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CancelIcon from '@mui/icons-material/Cancel';
 
 const StudyPreview = () => {
   const { studyId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const { user: currentUser } = useAuth();
+
+  const assignmentStatusColor = {
+    PENDING: 'warning',
+    ACCEPTED: 'info',
+    DECLINED: 'default',
+    IN_PROGRESS: 'primary',
+    COMPLETED: 'success',
+    EXPIRED: 'default'
+  };
 
   const [study, setStudy] = useState(null);
   const [reviewerAssignments, setReviewerAssignments] = useState([]);
@@ -78,6 +97,10 @@ const StudyPreview = () => {
   const [attachError, setAttachError] = useState('');
   const [availableQuestionnaires, setAvailableQuestionnaires] = useState([]);
   const [selectedQuestionnaireId, setSelectedQuestionnaireId] = useState('');
+  const [quizResults, setQuizResults] = useState([]);
+  const [quizResultsLoading, setQuizResultsLoading] = useState(false);
+  const [quizResultsError, setQuizResultsError] = useState('');
+  const [quizResultsRefreshing, setQuizResultsRefreshing] = useState(false);
   const [quizToRemove, setQuizToRemove] = useState(null);
   const [removingQuiz, setRemovingQuiz] = useState(false);
 
@@ -100,6 +123,12 @@ const StudyPreview = () => {
     }
   }, [studyId]);
 
+  useEffect(() => {
+    if (activeTab === 'quizzes' && studyId) {
+      fetchQuizResults();
+    }
+  }, [activeTab, studyId]);
+
   const fetchStudyQuizzes = async () => {
     try {
       setQuizLoading(true);
@@ -111,6 +140,63 @@ const StudyPreview = () => {
       setQuizError('Failed to load study quizzes');
     } finally {
       setQuizLoading(false);
+    }
+  };
+
+  const aggregateQuizResultsFromQuestionnaires = async (quizzesOverride = null) => {
+    const source = Array.isArray(quizzesOverride) ? quizzesOverride : studyQuizzes;
+    const hadQuizzes = Array.isArray(source) && source.length > 0;
+
+    if (!hadQuizzes) {
+      setQuizResults([]);
+      return { results: [], hadQuizzes };
+    }
+
+    const aggregated = [];
+    await Promise.all(
+      source.map(async (quiz) => {
+        try {
+          const res = await quizAssignmentService.getAssignmentsByQuestionnaire(quiz.questionnaireId);
+          (res.data || [])
+            .filter((assignment) => assignment.studyId && String(assignment.studyId) === String(studyId))
+            .forEach((assignment) => {
+              aggregated.push({
+                ...assignment,
+                questionnaireTitle: quiz.questionnaireTitle || assignment.questionnaireTitle,
+              });
+            });
+        } catch (err) {
+          console.warn('Failed to load assignments for questionnaire', quiz.questionnaireId, err);
+        }
+      })
+    );
+
+    setQuizResults(aggregated);
+    return { results: aggregated, hadQuizzes };
+  };
+
+  const fetchQuizResults = async (silent = false) => {
+    try {
+      if (!silent) {
+        setQuizResultsLoading(true);
+      } else {
+        setQuizResultsRefreshing(true);
+      }
+      setQuizResultsError('');
+      const response = await quizAssignmentService.getAssignmentsByStudy(studyId);
+      setQuizResults(response.data || []);
+      setQuizResultsError('');
+    } catch (err) {
+      console.error('Failed to load quiz results:', err);
+      const { results: aggregated, hadQuizzes } = await aggregateQuizResultsFromQuestionnaires();
+      if (!aggregated.length && hadQuizzes) {
+        setQuizResultsError(err.response?.data?.message || 'Failed to load quiz results');
+      } else {
+        setQuizResultsError('');
+      }
+    } finally {
+      setQuizResultsLoading(false);
+      setQuizResultsRefreshing(false);
     }
   };
 
@@ -339,6 +425,111 @@ const StudyPreview = () => {
           ))}
         </Stack>
       )}
+
+      <Box sx={{ mt: 4 }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1}
+          justifyContent="space-between"
+          alignItems={{ xs: 'flex-start', sm: 'center' }}
+          sx={{ mb: 2 }}
+        >
+          <Typography variant="h6" fontWeight={600}>
+            Quiz Results
+          </Typography>
+          <Stack direction="row" spacing={1}>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<RefreshIcon />}
+              onClick={() => fetchQuizResults(true)}
+              disabled={quizResultsRefreshing}
+            >
+              {quizResultsRefreshing ? 'Refreshing…' : 'Refresh'}
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<AssessmentIcon />}
+              onClick={() => navigate(`/researcher/study/${studyId}/quiz-results`)}
+            >
+              Full Page
+            </Button>
+          </Stack>
+        </Stack>
+
+        {quizResultsLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : quizResultsError ? (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setQuizResultsError('')}>
+            {quizResultsError}
+          </Alert>
+        ) : quizResults.length === 0 ? (
+          <Alert severity="info">No quiz assignments yet. Assign quizzes to participants to see results.</Alert>
+        ) : (
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Questionnaire</TableCell>
+                  <TableCell>Participant</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell>Score</TableCell>
+                  <TableCell>Passed</TableCell>
+                  <TableCell>Due Date</TableCell>
+                  <TableCell>Completed</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {quizResults.map((assignment) => (
+                  <TableRow key={assignment.id} hover>
+                    <TableCell>{assignment.questionnaireTitle || 'Questionnaire'}</TableCell>
+                    <TableCell>
+                      <Typography fontWeight={600}>{assignment.participantName}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {assignment.participantEmail}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={assignment.status}
+                        size="small"
+                        color={assignmentStatusColor[assignment.status] || 'default'}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {assignment.score !== null ? `${assignment.score.toFixed(1)}%` : '—'}
+                    </TableCell>
+                    <TableCell>
+                      {assignment.passed === null ? (
+                        <Chip label="Pending" size="small" />
+                      ) : assignment.passed ? (
+                        <Chip
+                          icon={<CheckCircleIcon />}
+                          color="success"
+                          size="small"
+                          label="Passed"
+                        />
+                      ) : (
+                        <Chip
+                          icon={<CancelIcon />}
+                          color="error"
+                          size="small"
+                          label="Failed"
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell>{assignment.dueDate ? formatDate(assignment.dueDate) : '—'}</TableCell>
+                    <TableCell>{assignment.completedAt ? formatDate(assignment.completedAt) : '—'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Box>
     </Box>
   );
 

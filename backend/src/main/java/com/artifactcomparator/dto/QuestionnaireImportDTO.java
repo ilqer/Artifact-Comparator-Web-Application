@@ -1,6 +1,8 @@
 package com.artifactcomparator.dto;
 
 import com.artifactcomparator.model.Questionnaire;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -25,4 +27,16 @@ public class QuestionnaireImportDTO {
     
     @NotEmpty(message = "Questions array cannot be empty")
     private List<QuestionImportDTO> questions;
+
+    @NotNull(message = "Passing threshold is required")
+    @DecimalMin(value = "1.0", message = "Passing threshold must be at least 1%")
+    @DecimalMax(value = "100.0", message = "Passing threshold cannot exceed 100%")
+    private Double passingThreshold;
+
+    private Integer timeLimitMinutes;
+    private Boolean showCorrectAnswers = true;
+    private Boolean randomizeQuestions = false;
+    private Boolean randomizeOptions = false;
+    private Boolean allowReview = true;
+    private Questionnaire.GradingMethod gradingMethod = Questionnaire.GradingMethod.AUTOMATIC;
 }

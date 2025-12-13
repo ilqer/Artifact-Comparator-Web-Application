@@ -268,6 +268,26 @@ public class QuizAssignmentService {
         quizAssignmentRepository.delete(assignment);
     }
 
+    @Transactional(readOnly = true)
+    public List<QuizAssignmentDTO> getAssignmentsByStudy(Long studyId) {
+        User currentUser = getCurrentUser();
+
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+
+        boolean isOwner = study.getResearcher().getId().equals(currentUser.getId());
+        boolean isAdmin = currentUser.getRole() == User.Role.ADMIN;
+
+        if (!isOwner && !isAdmin) {
+            throw new IllegalStateException("You don't have permission to view assignments for this study");
+        }
+
+        return quizAssignmentRepository.findByStudyId(studyId)
+                .stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+
     // Helper methods
 
     private String buildQuizInvitationMessage(Questionnaire questionnaire, QuizAssignmentCreateDTO dto, Study study) {

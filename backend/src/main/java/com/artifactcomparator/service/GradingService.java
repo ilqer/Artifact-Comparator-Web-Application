@@ -122,6 +122,8 @@ public class GradingService {
 
         if (!requiresManualGrading) {
             submission.markAsGraded();
+            QuizAssignment assignment = submission.getQuizAssignment();
+            assignment.complete(submission.getFinalScore(), submission.getPassed());
         }
 
         submissionRepository.save(submission);

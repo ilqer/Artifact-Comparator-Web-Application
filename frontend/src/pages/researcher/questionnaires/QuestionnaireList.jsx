@@ -116,14 +116,16 @@ const QuestionnaireList = ({ embedded = false }) => {
             </Typography>
           </Box>
         </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => navigate('/researcher/questionnaires/create')}
-          size="large"
-        >
-          Create Questionnaire
-        </Button>
+        {!embedded && (
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => navigate('/researcher/questionnaires/create')}
+            size="large"
+          >
+            Create Questionnaire
+          </Button>
+        )}
       </Box>
 
       {error && (
@@ -141,13 +143,15 @@ const QuestionnaireList = ({ embedded = false }) => {
           <Typography variant="body2" color="text.secondary" mb={3}>
             Create your first questionnaire to assess participant competency and background
           </Typography>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => navigate('/researcher/questionnaires/create')}
-          >
-            Create Questionnaire
-          </Button>
+          {!embedded && (
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => navigate('/researcher/questionnaires/create')}
+            >
+              Create Questionnaire
+            </Button>
+          )}
         </Card>
       ) : (
         <Grid container spacing={3}>

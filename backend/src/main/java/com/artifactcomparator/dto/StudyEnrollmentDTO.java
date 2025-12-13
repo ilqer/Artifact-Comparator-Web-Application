@@ -31,4 +31,12 @@ public class StudyEnrollmentDTO {
     private String participantName;
     private String participantEmail;
     private String participantUsername;
+
+    // Quiz progress
+    private Boolean quizCompleted;
+    private Boolean quizPassed;
+    private Double quizScore;
+    private LocalDateTime quizCompletedAt;
+    private String quizTitle;
+    private Long quizAssignmentId;
 }

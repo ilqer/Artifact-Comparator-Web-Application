@@ -119,7 +119,7 @@ const QuestionnaireView = () => {
       <CssBaseline />
       <AppBar position="fixed" color="default" elevation={0}>
         <Toolbar>
-          <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard?tab=Questionnaires')} sx={{ mr: 1 }}>
+          <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard')} sx={{ mr: 1 }}>
             <ArrowBackIcon />
           </IconButton>
           <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
@@ -332,8 +332,16 @@ const QuestionnaireView = () => {
                           icon={<CheckCircleIcon />}
                           label={`Score: ${assignment.score.toFixed(1)}%`}
                           size="small"
-                          color={assignment.passed ? 'success' : 'default'}
+                          color={assignment.passed ? 'success' : 'error'}
                           variant="outlined"
+                        />
+                      )}
+                      {assignment.status === 'COMPLETED' && assignment.passed !== null && (
+                        <Chip
+                          icon={assignment.passed ? <CheckCircleIcon /> : <CancelIcon />}
+                          label={assignment.passed ? 'Passed' : 'Failed'}
+                          size="small"
+                          color={assignment.passed ? 'success' : 'error'}
                         />
                       )}
                     </Stack>

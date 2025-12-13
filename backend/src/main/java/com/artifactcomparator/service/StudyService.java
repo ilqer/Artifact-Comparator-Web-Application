@@ -2,6 +2,7 @@ package com.artifactcomparator.service;
 
 import com.artifactcomparator.dto.*;
 import com.artifactcomparator.model.*;
+import com.artifactcomparator.model.QuizAssignment;
 import com.artifactcomparator.model.Study.StudyStatus;
 import com.artifactcomparator.model.evaluation.ParticipantTaskAssignment;
 import com.artifactcomparator.repository.*;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -33,6 +35,7 @@ public class StudyService {
     private final ParticipantEvaluationReviewRepository evaluationReviewRepository;
     private final ParticipantTaskAssignmentRepository taskAssignmentRepository;
     private final StudyQuizRepository studyQuizRepository;
+    private final QuizAssignmentRepository quizAssignmentRepository;
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -801,6 +804,30 @@ public class StudyService {
         if (enrollment.getStudy().getEndDate() != null) {
             long daysRemaining = ChronoUnit.DAYS.between(now, enrollment.getStudy().getEndDate());
             dto.setDaysRemaining(daysRemaining);
+        }
+
+        List<QuizAssignment> quizAssignments = quizAssignmentRepository
+                .findByStudyIdAndParticipantIdOrderByAssignedAtDesc(
+                        enrollment.getStudy().getId(),
+                        enrollment.getParticipant().getId());
+
+        QuizAssignment latestCompleted = quizAssignments.stream()
+                .filter(a -> a.getStatus() == QuizAssignment.AssignmentStatus.COMPLETED)
+                .max(Comparator.comparing(
+                        QuizAssignment::getCompletedAt,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .orElse(null);
+
+        if (latestCompleted != null) {
+            dto.setQuizCompleted(true);
+            dto.setQuizPassed(Boolean.TRUE.equals(latestCompleted.getPassed()));
+            dto.setQuizScore(latestCompleted.getScore());
+            dto.setQuizCompletedAt(latestCompleted.getCompletedAt());
+            dto.setQuizTitle(latestCompleted.getQuestionnaire().getTitle());
+            dto.setQuizAssignmentId(latestCompleted.getId());
+        } else {
+            dto.setQuizCompleted(false);
+            dto.setQuizPassed(false);
         }
 
         return dto;

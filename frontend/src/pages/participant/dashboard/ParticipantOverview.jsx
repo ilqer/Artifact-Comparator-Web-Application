@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Button, Chip, Stack, LinearProgress, Divider, CircularProgress, Alert } from '@mui/material';
-import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime, Mail, Dashboard, History } from '@mui/icons-material';
+import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime, Mail, Dashboard, History, Cancel } from '@mui/icons-material';
 import { studyService, quizAssignmentService } from '../../../services/api';
 import ParticipantHistory from './ParticipantHistory';
 
@@ -243,9 +243,17 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
             <Chip
               icon={<CheckCircle />}
               label={`Score: ${assignment.score ? assignment.score.toFixed(1) : 'N/A'}%`}
-              color={assignment.passed ? 'success' : 'default'}
+              color={assignment.passed ? 'success' : 'error'}
               variant="outlined"
             />
+            {assignment.passed !== null && (
+              <Chip
+                icon={assignment.passed ? <CheckCircle /> : <Cancel />}
+                label={assignment.passed ? 'Passed' : 'Failed'}
+                color={assignment.passed ? 'success' : 'error'}
+                variant="outlined"
+              />
+            )}
             {assignment.canRetake && (
               <Button
                 size="small"

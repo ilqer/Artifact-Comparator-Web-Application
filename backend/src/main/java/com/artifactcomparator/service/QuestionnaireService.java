@@ -34,7 +34,8 @@ public class QuestionnaireService {
             throw new IllegalStateException("Only researchers can create questionnaires");
         }
 
-        // Validate questions before creating
+        // Validate scoring configuration and questions before creating
+        validateScoringConfiguration(dto.getPassingThreshold());
         validateQuestions(dto.getQuestions());
 
         Questionnaire questionnaire = Questionnaire.builder()
@@ -85,6 +86,9 @@ public class QuestionnaireService {
             throw new IllegalStateException("You can only update your own questionnaires");
         }
     
+        // Validate scoring configuration
+        validateScoringConfiguration(dto.getPassingThreshold());
+
         // Update basic info
         questionnaire.setTitle(dto.getTitle());
         questionnaire.setDescription(dto.getDescription());
@@ -135,8 +139,9 @@ public class QuestionnaireService {
             throw new IllegalStateException("Only researchers can import questionnaires");
         }
         
-        // Validate the import data
+        // Validate the import data and scoring configuration
         validateImportData(importDTO);
+        validateScoringConfiguration(importDTO.getPassingThreshold());
         
         Questionnaire questionnaire = Questionnaire.builder()
                 .title(importDTO.getTitle())
@@ -146,6 +151,20 @@ public class QuestionnaireService {
                 .version(1)
                 .isActive(true)
                 .build();
+
+        questionnaire.setPassingThreshold(importDTO.getPassingThreshold());
+        questionnaire.setTimeLimitMinutes(importDTO.getTimeLimitMinutes());
+        questionnaire.setShowCorrectAnswers(
+                importDTO.getShowCorrectAnswers() != null ? importDTO.getShowCorrectAnswers() : Boolean.TRUE);
+        questionnaire.setRandomizeQuestions(
+                importDTO.getRandomizeQuestions() != null ? importDTO.getRandomizeQuestions() : Boolean.FALSE);
+        questionnaire.setRandomizeOptions(
+                importDTO.getRandomizeOptions() != null ? importDTO.getRandomizeOptions() : Boolean.FALSE);
+        questionnaire.setAllowReview(importDTO.getAllowReview() != null ? importDTO.getAllowReview() : Boolean.TRUE);
+        questionnaire.setGradingMethod(
+                importDTO.getGradingMethod() != null
+                        ? importDTO.getGradingMethod()
+                        : Questionnaire.GradingMethod.AUTOMATIC);
         
         // Import questions
         for (int i = 0; i < importDTO.getQuestions().size(); i++) {
@@ -410,6 +429,15 @@ public class QuestionnaireService {
                     throw new IllegalArgumentException("Short answer questions must have a correct answer");
                 }
             }
+        }
+    }
+
+    private void validateScoringConfiguration(Double passingThreshold) {
+        if (passingThreshold == null) {
+            throw new IllegalArgumentException("Passing threshold is required");
+        }
+        if (passingThreshold < 1 || passingThreshold > 100) {
+            throw new IllegalArgumentException("Passing threshold must be between 1 and 100");
         }
     }
     

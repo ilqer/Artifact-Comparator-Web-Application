@@ -225,7 +225,7 @@ const AssignQuiz = () => {
     } else if (questionnaire?.id || questionnaireId) {
       navigate(`/researcher/questionnaires/${questionnaire?.id || questionnaireId}`);
     } else {
-      navigate('/dashboard?tab=Questionnaires');
+      navigate('/dashboard');
     }
   };
 
