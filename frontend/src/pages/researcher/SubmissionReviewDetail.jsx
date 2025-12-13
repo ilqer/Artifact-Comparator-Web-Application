@@ -89,6 +89,16 @@ const SubmissionReviewDetail = () => {
       setLoading(true);
       setError('');
       const response = await researcherEvaluationService.getSubmissionDetail(taskId, assignmentId);
+      console.log('Submission Detail Response:', response.data);
+      console.log('Criteria:', response.data?.criteria);
+      console.log('Scores:', response.data?.scores);
+      console.log('Dynamic Criteria:', response.data?.dynamicCriteria);
+      console.log('Participant Answers:', {
+        snapshotDecision: response.data?.snapshotDecision,
+        cloneRelationship: response.data?.cloneRelationship,
+        bugSeverity: response.data?.bugSeverity,
+        solidViolatedPrinciple: response.data?.solidViolatedPrinciple
+      });
       setDetail(response.data);
     } catch (err) {
       console.error('Failed to load submission detail', err);
@@ -98,26 +108,57 @@ const SubmissionReviewDetail = () => {
     }
   };
 
-  const criteriaMap = useMemo(() => {
-    if (!detail?.criteria) return new Map();
+  // Map for dynamic criteria (task creation step 2 questions)
+  const dynamicCriteriaMap = useMemo(() => {
+    if (!detail?.dynamicCriteria) return new Map();
     const map = new Map();
-    detail.criteria.forEach((criteria) => {
+    detail.dynamicCriteria.forEach((criteria) => {
       map.set(criteria.id, criteria);
     });
     return map;
-  }, [detail?.criteria]);
+  }, [detail?.dynamicCriteria]);
 
-  const formatScoreValue = (value) => {
+  // Map for scores by criteria ID
+  const scoresMap = useMemo(() => {
+    if (!detail?.scores) return new Map();
+    const map = new Map();
+    detail.scores.forEach((score) => {
+      map.set(score.criteriaItemId, score);
+    });
+    return map;
+  }, [detail?.scores]);
+
+  const formatScoreValue = (value, criterion) => {
     if (value === null || value === undefined) return '—';
     if (typeof value === 'object') {
       if (Array.isArray(value)) {
         return value.join(', ');
       }
       if (value.value !== undefined) {
-        return formatScoreValue(value.value);
+        return formatScoreValue(value.value, criterion);
       }
       return JSON.stringify(value);
     }
+    
+    // Format based on criterion type if available
+    if (criterion) {
+      if (criterion.type === 'FIVE_STAR' || criterion.type === 'TEN_POINT') {
+        const num = Number(value);
+        if (!isNaN(num)) {
+          if (criterion.type === 'FIVE_STAR') {
+            return `${value} / 5 ⭐`;
+          } else if (criterion.type === 'TEN_POINT') {
+            return `${value} / 10`;
+          }
+        }
+      } else if (criterion.type === 'BINARY') {
+        return value === true || value === 'true' || value === 'YES' ? 'Yes' : 'No';
+      } else if (criterion.type === 'MULTIPLE_CHOICE' && criterion.options) {
+        // Return as-is for multiple choice
+        return String(value);
+      }
+    }
+    
     return String(value);
   };
 
@@ -185,6 +226,19 @@ const SubmissionReviewDetail = () => {
   const isBugTask = detail.taskType?.artifactType === 'BUG_REPORT';
   const isSolidTask = detail.taskType?.artifactType === 'SOLID_VIOLATION';
   const layoutMode = detail.assignment?.layoutMode || detail.taskType?.layoutMode || 'SINGLE_PANEL';
+
+  console.log('Task Type Debug:', {
+    artifactType: detail.taskType?.artifactType,
+    isSnapshotTask,
+    isCloneTask,
+    isBugTask,
+    isSolidTask,
+    hasSubmission: !!detail.submission,
+    snapshotDecision: detail.snapshotDecision,
+    cloneRelationship: detail.cloneRelationship,
+    bugSeverity: detail.bugSeverity,
+    solidViolatedPrinciple: detail.solidViolatedPrinciple
+  });
 
   const { assignment, submission } = detail;
   const annotationSnapshot = submission?.annotationsSnapshot;
@@ -275,73 +329,6 @@ const SubmissionReviewDetail = () => {
 
             <Paper sx={{ p: 2 }} elevation={0}>
               <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Participant Answer
-              </Typography>
-              {isSnapshotTask ? (
-                <Stack spacing={1}>
-                  <Typography variant="h6" fontWeight={600}>
-                    {decisionLabels[detail.snapshotDecision] || 'No decision'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Confidence: {detail.snapshotConfidence || '—'}
-                  </Typography>
-                  <Typography variant="body2">
-                    {detail.snapshotExplanation || 'No explanation provided.'}
-                  </Typography>
-                </Stack>
-              ) : isCloneTask ? (
-                <Stack spacing={1}>
-                  <Typography variant="h6" fontWeight={600}>
-                    {cloneRelationshipLabels[detail.cloneRelationship] || detail.cloneRelationship || 'No relationship selected'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Similarity: {detail.cloneSimilarity !== undefined && detail.cloneSimilarity !== null
-                      ? `${detail.cloneSimilarity}%`
-                      : '—'}
-                  </Typography>
-                  <Typography variant="body2">
-                    {detail.cloneNotes || 'No additional notes were provided.'}
-                  </Typography>
-                </Stack>
-              ) : isBugTask ? (
-                <Stack spacing={1}>
-                  <Typography variant="h6" fontWeight={600}>
-                    {detail.bugSeverity || 'No severity selected'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Reproducible: {detail.bugReproducible ? bugReproLabels[detail.bugReproducible] || detail.bugReproducible : '—'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Category: {detail.bugCategory || '—'}
-                  </Typography>
-                  <Typography variant="body2">
-                    {detail.bugNotes || 'No notes were provided.'}
-                  </Typography>
-                </Stack>
-              ) : isSolidTask ? (
-                <Stack spacing={1}>
-                  <Typography variant="h6" fontWeight={600}>
-                    {detail.solidViolatedPrinciple || 'No principle selected'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Severity: {detail.solidViolationSeverity || '—'}
-                  </Typography>
-                  <Typography variant="body2">
-                    {detail.solidExplanation || 'No explanation was provided.'}
-                  </Typography>
-                  <Typography variant="body2">
-                    Suggested Fix: {detail.solidSuggestedFix || '—'}
-                  </Typography>
-                </Stack>
-              ) : (
-                <Typography variant="body2" color="text.secondary">
-                  This task does not have snapshot-specific answers.
-                </Typography>
-              )}
-            </Paper>
-
-            <Paper sx={{ p: 2 }} elevation={0}>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                 Submission Metadata
               </Typography>
               <Stack spacing={1}>
@@ -381,23 +368,43 @@ const SubmissionReviewDetail = () => {
         <Grid item xs={12} md={6}>
           <Paper sx={{ p: 2 }} elevation={0}>
             <Typography variant="h6" fontWeight={600} gutterBottom>
-              Evaluation Criteria
+              Participant Answers
             </Typography>
-            {detail.scores && detail.scores.length > 0 ? (
+            {!submission ? (
+              <Typography variant="body2" color="text.secondary">
+                This assignment has not been submitted yet.
+              </Typography>
+            ) : detail.dynamicCriteria && detail.dynamicCriteria.length > 0 ? (
               <Stack spacing={2}>
-                {detail.scores.map((score) => {
-                  const criteria = criteriaMap.get(score.criteriaItemId);
+                {detail.dynamicCriteria.map((criterion) => {
+                  const score = scoresMap.get(criterion.id);
                   return (
-                    <Box key={score.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
-                      <Typography variant="subtitle2" fontWeight={600}>
-                        {criteria?.name || `Criteria ${score.criteriaItemId}`}
+                    <Box key={criterion.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
+                      <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+                        {criterion.name || `Criteria ${criterion.id}`}
+                        {criterion.required && (
+                          <Chip label="Required" size="small" color="primary" sx={{ ml: 1 }} />
+                        )}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {formatScoreValue(score.value)}
-                      </Typography>
-                      {score.notes && (
-                        <Typography variant="body2" sx={{ mt: 1 }}>
-                          Notes: {score.notes}
+                      {criterion.description && (
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                          {criterion.description}
+                        </Typography>
+                      )}
+                      {score ? (
+                        <Box sx={{ mt: 1 }}>
+                          <Typography variant="body1" sx={{ mb: 1 }}>
+                            {formatScoreValue(score.value, criterion)}
+                          </Typography>
+                          {score.notes && (
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontStyle: 'italic' }}>
+                              Notes: {score.notes}
+                            </Typography>
+                          )}
+                        </Box>
+                      ) : (
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontStyle: 'italic' }}>
+                          No answer provided
                         </Typography>
                       )}
                     </Box>
@@ -406,7 +413,7 @@ const SubmissionReviewDetail = () => {
               </Stack>
             ) : (
               <Typography variant="body2" color="text.secondary">
-                No structured criteria responses were recorded for this submission.
+                No evaluation criteria were defined for this task.
               </Typography>
             )}
           </Paper>
