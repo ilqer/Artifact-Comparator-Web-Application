@@ -223,6 +223,15 @@ const ResearcherOverview = ({ user, initialTab = 0, onTabChange }) => {
                 >
                   Manage Questionnaires
                 </Button>
+                <Button
+                  variant="outlined"
+                  size="large"
+                  startIcon={<BarChartIcon />}
+                  onClick={() => navigate('/researcher/statistics')}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+                >
+                  View Statistics
+                </Button>
               </Stack>
             </CardContent>
           </Card>

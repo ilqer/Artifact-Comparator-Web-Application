@@ -232,6 +232,16 @@ public class StudyController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
     }
+
+    @GetMapping("/statistics/researcher")
+    public ResponseEntity<com.artifactcomparator.dto.ResearcherStatisticsDTO> getResearcherStatistics() {
+        try {
+            com.artifactcomparator.dto.ResearcherStatisticsDTO statistics = studyService.getResearcherStatistics();
+            return ResponseEntity.ok(statistics);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
     
     @GetMapping("/{studyId}/statistics")
     public ResponseEntity<com.artifactcomparator.dto.StudyStatisticsDTO> getStudyStatistics(@PathVariable Long studyId) {

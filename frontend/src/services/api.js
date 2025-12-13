@@ -102,6 +102,7 @@ export const studyService = {
   // Dashboard and statistics
   getDashboardOverview: () => api.get('/api/studies/dashboard/overview'),
   getStudyStatistics: (studyId) => api.get(`/api/studies/${studyId}/statistics`),
+  getResearcherStatistics: () => api.get('/api/studies/statistics/researcher'),
 };
 
 export const artifactService = {

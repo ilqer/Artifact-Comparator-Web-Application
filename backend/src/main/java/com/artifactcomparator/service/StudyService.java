@@ -4,8 +4,10 @@ import com.artifactcomparator.dto.*;
 import com.artifactcomparator.model.*;
 import com.artifactcomparator.model.QuizAssignment;
 import com.artifactcomparator.model.Study.StudyStatus;
+import com.artifactcomparator.model.evaluation.EvaluationTask;
 import com.artifactcomparator.model.evaluation.ParticipantTaskAssignment;
 import com.artifactcomparator.repository.*;
+import com.artifactcomparator.repository.evaluation.EvaluationTaskRepository;
 import com.artifactcomparator.repository.evaluation.ParticipantTaskAssignmentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -17,9 +19,16 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -34,6 +43,7 @@ public class StudyService {
     private final ArtifactRepository artifactRepository;
     private final ParticipantEvaluationReviewRepository evaluationReviewRepository;
     private final ParticipantTaskAssignmentRepository taskAssignmentRepository;
+    private final EvaluationTaskRepository evaluationTaskRepository;
     private final StudyQuizRepository studyQuizRepository;
     private final QuizAssignmentRepository quizAssignmentRepository;
     
@@ -941,7 +951,207 @@ public class StudyService {
                 .studyStats(studyStats)
                 .build();
     }
+
+    @Transactional(readOnly = true)
+    public ResearcherStatisticsDTO getResearcherStatistics() {
+        User currentUser = getCurrentUser();
+        DashboardOverviewDTO dashboard = getDashboardOverview();
+
+        List<Study> myStudies = studyRepository.findByResearcherId(currentUser.getId());
+        List<Long> studyIds = myStudies.stream()
+                .map(Study::getId)
+                .collect(Collectors.toList());
+
+        List<StudyEnrollment> enrollments = studyIds.isEmpty()
+                ? List.of()
+                : enrollmentRepository.findByStudyIdIn(studyIds);
+
+        EnumMap<StudyEnrollment.EnrollmentStatus, Long> enrollmentCounts = new EnumMap<>(StudyEnrollment.EnrollmentStatus.class);
+        enrollments.forEach(enrollment ->
+                enrollmentCounts.merge(enrollment.getStatus(), 1L, Long::sum)
+        );
+
+        ResearcherStatisticsDTO.ParticipantStats participantStats = ResearcherStatisticsDTO.ParticipantStats.builder()
+                .invited(enrollmentCounts.getOrDefault(StudyEnrollment.EnrollmentStatus.INVITED, 0L).intValue())
+                .enrolled(enrollmentCounts.getOrDefault(StudyEnrollment.EnrollmentStatus.ENROLLED, 0L).intValue())
+                .inProgress(enrollmentCounts.getOrDefault(StudyEnrollment.EnrollmentStatus.IN_PROGRESS, 0L).intValue())
+                .completed(enrollmentCounts.getOrDefault(StudyEnrollment.EnrollmentStatus.COMPLETED, 0L).intValue())
+                .dropped(enrollmentCounts.getOrDefault(StudyEnrollment.EnrollmentStatus.DROPPED, 0L).intValue())
+                .build();
+
+        List<StudyArtifact> studyArtifacts = studyIds.isEmpty()
+                ? List.of()
+                : studyArtifactRepository.findByStudyIdIn(studyIds);
+
+        Set<UUID> uniqueArtifactIds = new HashSet<>();
+        Map<String, Long> artifactTypeCounts = new HashMap<>();
+        Map<Long, Long> artifactsPerStudy = new HashMap<>();
+
+        for (StudyArtifact studyArtifact : studyArtifacts) {
+            if (studyArtifact.getArtifact() == null) {
+                continue;
+            }
+            uniqueArtifactIds.add(studyArtifact.getArtifact().getId());
+            if (studyArtifact.getStudy() != null) {
+                artifactsPerStudy.merge(studyArtifact.getStudy().getId(), 1L, Long::sum);
+            }
+            String type = classifyContentType(studyArtifact.getArtifact().getContentType());
+            artifactTypeCounts.merge(type, 1L, Long::sum);
+        }
+
+        List<ResearcherStatisticsDTO.CategoryValue> topArtifactTypes = artifactTypeCounts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .limit(5)
+                .map(entry -> ResearcherStatisticsDTO.CategoryValue.builder()
+                        .label(entry.getKey())
+                        .value(entry.getValue())
+                        .build())
+                .collect(Collectors.toList());
+
+        ResearcherStatisticsDTO.ArtifactStats artifactStats = ResearcherStatisticsDTO.ArtifactStats.builder()
+                .totalStudyArtifacts(studyArtifacts.size())
+                .uniqueArtifacts(uniqueArtifactIds.size())
+                .topTypes(topArtifactTypes)
+                .build();
+
+        List<EvaluationTask> evaluationTasks = evaluationTaskRepository.findByCreatedById(currentUser.getId());
+        Map<EvaluationTask.TaskStatus, Long> taskStatusCounts = new EnumMap<>(EvaluationTask.TaskStatus.class);
+        Map<Long, Long> activeTasksPerStudy = new HashMap<>();
+
+        for (EvaluationTask task : evaluationTasks) {
+            taskStatusCounts.merge(task.getStatus(), 1L, Long::sum);
+            if (task.getStudy() != null && task.getStatus() == EvaluationTask.TaskStatus.ACTIVE) {
+                activeTasksPerStudy.merge(task.getStudy().getId(), 1L, Long::sum);
+            }
+        }
+
+        List<ParticipantTaskAssignment> assignments =
+                taskAssignmentRepository.findByEvaluationTaskCreatedById(currentUser.getId());
+        Map<ParticipantTaskAssignment.AssignmentStatus, Long> assignmentStatusCounts =
+                new EnumMap<>(ParticipantTaskAssignment.AssignmentStatus.class);
+        assignments.forEach(assignment ->
+                assignmentStatusCounts.merge(assignment.getStatus(), 1L, Long::sum)
+        );
+
+        int totalAssignments = assignments.size();
+        int pendingAssignments = assignmentStatusCounts.getOrDefault(ParticipantTaskAssignment.AssignmentStatus.PENDING, 0L).intValue();
+        int inProgressAssignments = assignmentStatusCounts.getOrDefault(ParticipantTaskAssignment.AssignmentStatus.IN_PROGRESS, 0L).intValue();
+        int submittedAssignments = assignmentStatusCounts.getOrDefault(ParticipantTaskAssignment.AssignmentStatus.SUBMITTED, 0L).intValue();
+        int reviewedAssignments = assignmentStatusCounts.getOrDefault(ParticipantTaskAssignment.AssignmentStatus.REVIEWED, 0L).intValue();
+        double assignmentCompletionRate = totalAssignments > 0
+                ? Math.round(((submittedAssignments + reviewedAssignments) * 1000.0 / totalAssignments)) / 10.0
+                : 0.0;
+
+        ResearcherStatisticsDTO.EvaluationStats evaluationStats = ResearcherStatisticsDTO.EvaluationStats.builder()
+                .totalTasks(evaluationTasks.size())
+                .activeTasks(taskStatusCounts.getOrDefault(EvaluationTask.TaskStatus.ACTIVE, 0L).intValue())
+                .completedTasks(taskStatusCounts.getOrDefault(EvaluationTask.TaskStatus.COMPLETED, 0L).intValue())
+                .draftTasks(taskStatusCounts.getOrDefault(EvaluationTask.TaskStatus.DRAFT, 0L).intValue())
+                .totalAssignments(totalAssignments)
+                .pendingAssignments(pendingAssignments)
+                .inProgressAssignments(inProgressAssignments)
+                .submittedAssignments(submittedAssignments)
+                .reviewedAssignments(reviewedAssignments)
+                .completionRate(assignmentCompletionRate)
+                .build();
+
+        List<ResearcherStatisticsDTO.StudyPerformanceDTO> topStudies = (dashboard != null && dashboard.getStudyStats() != null)
+                ? dashboard.getStudyStats().stream()
+                    .sorted(Comparator.comparingDouble(DashboardOverviewDTO.StudyStatDTO::getCompletionPercentage).reversed())
+                    .limit(4)
+                    .map(stat -> ResearcherStatisticsDTO.StudyPerformanceDTO.builder()
+                            .studyId(stat.getStudyId())
+                            .title(stat.getStudyTitle())
+                            .status(stat.getStatus())
+                            .participants(stat.getParticipantCount())
+                            .completionRate(stat.getCompletionPercentage())
+                            .averageRating(stat.getAverageRating())
+                            .activeTasks(activeTasksPerStudy.getOrDefault(stat.getStudyId(), 0L).intValue())
+                            .artifactCount(artifactsPerStudy.getOrDefault(stat.getStudyId(), 0L).intValue())
+                            .build())
+                    .collect(Collectors.toList())
+                : List.of();
+
+        List<ResearcherStatisticsDTO.ActivityDTO> activityFeed = buildRecentActivityFeed(myStudies, evaluationTasks);
+
+        return ResearcherStatisticsDTO.builder()
+                .overview(buildOverviewStats(dashboard))
+                .participantStats(participantStats)
+                .artifactStats(artifactStats)
+                .evaluationStats(evaluationStats)
+                .topStudies(topStudies)
+                .recentActivity(activityFeed)
+                .build();
+    }
     
+    private ResearcherStatisticsDTO.OverviewStats buildOverviewStats(DashboardOverviewDTO dashboard) {
+        if (dashboard == null) {
+            return ResearcherStatisticsDTO.OverviewStats.builder().build();
+        }
+        return ResearcherStatisticsDTO.OverviewStats.builder()
+                .totalStudies(dashboard.getTotalStudies())
+                .activeStudies(dashboard.getActiveStudies())
+                .draftStudies(dashboard.getDraftStudies())
+                .completedStudies(dashboard.getCompletedStudies())
+                .totalParticipants(dashboard.getTotalParticipants())
+                .totalArtifacts(dashboard.getTotalArtifacts())
+                .averageCompletionRate(dashboard.getAverageCompletionRate())
+                .averageRating(dashboard.getAverageRating())
+                .build();
+    }
+
+    private String classifyContentType(String contentType) {
+        if (contentType == null) {
+            return "Other";
+        }
+        String lowered = contentType.toLowerCase();
+        if (lowered.startsWith("image/")) {
+            return "Images";
+        }
+        if (lowered.contains("pdf") || lowered.contains("word") || lowered.contains("officedocument")) {
+            return "Documents";
+        }
+        if (lowered.contains("json") || lowered.contains("yaml")) {
+            return "Data";
+        }
+        if (lowered.contains("text") || lowered.contains("javascript") || lowered.contains("java") || lowered.contains("python")) {
+            return "Code & Text";
+        }
+        if (lowered.contains("zip")) {
+            return "Archives";
+        }
+        return "Other";
+    }
+
+    private List<ResearcherStatisticsDTO.ActivityDTO> buildRecentActivityFeed(List<Study> studies, List<EvaluationTask> tasks) {
+        List<ResearcherStatisticsDTO.ActivityDTO> activities = new ArrayList<>();
+
+        for (Study study : studies) {
+            LocalDateTime timestamp = study.getUpdatedAt() != null ? study.getUpdatedAt() : study.getCreatedAt();
+            activities.add(ResearcherStatisticsDTO.ActivityDTO.builder()
+                    .type("Study")
+                    .title(study.getTitle())
+                    .description("Status: " + study.getStatus().name())
+                    .timestamp(timestamp)
+                    .build());
+        }
+
+        for (EvaluationTask task : tasks) {
+            activities.add(ResearcherStatisticsDTO.ActivityDTO.builder()
+                    .type("Evaluation Task")
+                    .title(task.getTitle())
+                    .description("Status: " + task.getStatus().name())
+                    .timestamp(task.getUpdatedAt() != null ? task.getUpdatedAt() : task.getCreatedAt())
+                    .build());
+        }
+
+        return activities.stream()
+                .filter(activity -> activity.getTimestamp() != null)
+                .sorted(Comparator.comparing(ResearcherStatisticsDTO.ActivityDTO::getTimestamp).reversed())
+                .limit(6)
+                .collect(Collectors.toList());
+    }
+
     /**
      * Get detailed statistics for a specific study
      */
