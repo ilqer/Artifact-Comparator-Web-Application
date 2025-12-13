@@ -12,6 +12,9 @@ import com.artifactcomparator.repository.ArtifactRepository;
 import com.artifactcomparator.repository.QuizAssignmentRepository;
 import com.artifactcomparator.repository.UserRepository;
 import com.artifactcomparator.repository.evaluation.*;
+import com.artifactcomparator.repository.evaluation.EvaluationSubmissionRepository;
+import com.artifactcomparator.repository.evaluation.ScoreEntryRepository;
+import com.artifactcomparator.repository.evaluation.EvaluationAnnotationRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -57,6 +60,9 @@ public class EvaluationTaskService {
     private final com.artifactcomparator.repository.StudyRepository studyRepository;
     private final com.artifactcomparator.service.NotificationService notificationService;
     private final QuizAssignmentRepository quizAssignmentRepository;
+    private final EvaluationSubmissionRepository submissionRepository;
+    private final ScoreEntryRepository scoreEntryRepository;
+    private final EvaluationAnnotationRepository annotationRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${app.artifacts.storage-dir}")
@@ -573,6 +579,33 @@ public class EvaluationTaskService {
         return assignmentRepository.findByEvaluationTaskId(taskId).stream()
             .map(this::convertAssignmentToDTO)
             .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void removeTaskParticipant(Long taskId, Long assignmentId, Long researcherId) {
+        EvaluationTask task = taskRepository.findById(taskId)
+            .orElseThrow(() -> new IllegalArgumentException("Evaluation task not found"));
+
+        // Verify that the researcher owns the task
+        if (task.getCreatedBy() == null || !task.getCreatedBy().getId().equals(researcherId)) {
+            throw new IllegalStateException("Only the task owner can remove participants");
+        }
+
+        ParticipantTaskAssignment assignment = assignmentRepository.findById(assignmentId)
+            .orElseThrow(() -> new IllegalArgumentException("Assignment not found"));
+
+        // Verify that the assignment belongs to this task
+        if (!assignment.getEvaluationTask().getId().equals(taskId)) {
+            throw new IllegalArgumentException("Assignment does not belong to this task");
+        }
+
+        // Delete related data: submission, scores, annotations
+        submissionRepository.findByAssignmentId(assignmentId).ifPresent(submissionRepository::delete);
+        scoreEntryRepository.findByAssignmentId(assignmentId).forEach(scoreEntryRepository::delete);
+        annotationRepository.findByAssignmentId(assignmentId).forEach(annotationRepository::delete);
+
+        // Delete the assignment (this will cascade delete the submission if cascade is configured)
+        assignmentRepository.delete(assignment);
     }
 
     @Transactional(readOnly = true)

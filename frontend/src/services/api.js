@@ -313,6 +313,8 @@ export const researcherEvaluationService = {
 
   getTaskParticipants: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/participants`),
+  removeTaskParticipant: (taskId, assignmentId) =>
+    api.delete(`/api/researcher/evaluations/tasks/${taskId}/participants/${assignmentId}`),
   exportTaskParticipantsAsPDF: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/participants/export/pdf`, { responseType: 'blob' }),
   exportTaskParticipantsAsExcel: (taskId) =>
