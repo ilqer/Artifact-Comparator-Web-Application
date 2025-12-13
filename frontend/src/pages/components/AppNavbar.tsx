@@ -6,11 +6,25 @@ import Stack from '@mui/material/Stack';
 import MuiToolbar from '@mui/material/Toolbar';
 import { tabsClasses } from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
+
+import IconButton from '@mui/material/IconButton';
+import Badge from '@mui/material/Badge';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import ListItemText from '@mui/material/ListItemText';
+import Divider from '@mui/material/Divider';
+import Tooltip from '@mui/material/Tooltip';
+
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
+import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
+
 import SideMenuMobile from './SideMenuMobile';
 import MenuButton from './MenuButton';
 import ColorModeIconDropdown from '../../shared-theme/ColorModeIconDropdown';
+
+import { useNavigate } from 'react-router-dom';
+import { notificationService } from '../../services/api'; // path sende farklıysa düzelt
 
 const Toolbar = styled(MuiToolbar)({
   width: '100%',
@@ -29,17 +43,59 @@ const Toolbar = styled(MuiToolbar)({
 });
 
 export default function AppNavbar() {
+  const navigate = useNavigate();
+
   const [open, setOpen] = React.useState(false);
 
-  const toggleDrawer = (newOpen: boolean) => () => {
+  // 🔔 state’leri
+  const [notifAnchor, setNotifAnchor] = React.useState(null);
+  const [topNotifications, setTopNotifications] = React.useState([]);
+  const [unreadCount, setUnreadCount] = React.useState(0);
+  const [notifLoading, setNotifLoading] = React.useState(false);
+
+  const toggleDrawer = (newOpen /*: boolean*/) => () => {
     setOpen(newOpen);
+  };
+
+  const loadNotificationsForDropdown = async () => {
+    setNotifLoading(true);
+    try {
+      const res = await notificationService.getMyNotifications();
+      const all = res.data || [];
+      setUnreadCount(all.filter(n => !n.read).length);
+      setTopNotifications(all.slice(0, 6)); // dropdown’da 6 tane göster
+    } catch (e) {
+      console.error('Failed to load notifications:', e);
+    } finally {
+      setNotifLoading(false);
+    }
+  };
+
+  const handleOpenNotifMenu = async (event) => {
+    setNotifAnchor(event.currentTarget);
+    await loadNotificationsForDropdown(); // menü açılırken güncelle
+  };
+
+  const handleCloseNotifMenu = () => setNotifAnchor(null);
+
+  const handleClickNotification = async (n) => {
+    try {
+      if (!n.read) {
+        await notificationService.markAsRead(n.id);
+      }
+    } catch (e) {
+      console.error('Failed to mark as read:', e);
+    } finally {
+      handleCloseNotifMenu();
+      navigate('/notifications'); // tek yerden detay sayfaya
+    }
   };
 
   return (
     <AppBar
       position="fixed"
       sx={{
-        display: { xs: 'auto', md: 'none' },
+        display: { xs: 'auto', md: 'none' }, // mobil bar
         boxShadow: 0,
         bgcolor: 'background.paper',
         backgroundImage: 'none',
@@ -58,23 +114,72 @@ export default function AppNavbar() {
             gap: 1,
           }}
         >
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ justifyContent: 'center', mr: 'auto' }}
-          >
+          <Stack direction="row" spacing={1} sx={{ justifyContent: 'center', mr: 'auto' }}>
             <CustomIcon />
             <Typography variant="h4" component="h1" sx={{ color: 'text.primary' }}>
               Dashboard
             </Typography>
           </Stack>
+
           <ColorModeIconDropdown />
+
+          {/* 🔔 Notification bell */}
+          <Tooltip title="Notifications">
+            <IconButton color="inherit" onClick={handleOpenNotifMenu} aria-label="notifications">
+              <Badge badgeContent={unreadCount} color="error" max={99}>
+                <NotificationsNoneRoundedIcon />
+              </Badge>
+            </IconButton>
+          </Tooltip>
+
           <MenuButton aria-label="menu" onClick={toggleDrawer(true)}>
             <MenuRoundedIcon />
           </MenuButton>
+
           <SideMenuMobile open={open} toggleDrawer={toggleDrawer} />
         </Stack>
       </Toolbar>
+
+      {/* 🔔 Dropdown menu */}
+      <Menu
+        anchorEl={notifAnchor}
+        open={Boolean(notifAnchor)}
+        onClose={handleCloseNotifMenu}
+        PaperProps={{ sx: { width: 340 } }}
+      >
+        <MenuItem disabled sx={{ opacity: 1, fontWeight: 700 }}>
+          Notifications {unreadCount > 0 ? `(${unreadCount} unread)` : ''}
+        </MenuItem>
+        <Divider />
+
+        {notifLoading ? (
+          <MenuItem disabled>Loading…</MenuItem>
+        ) : topNotifications.length === 0 ? (
+          <MenuItem disabled>No notifications</MenuItem>
+        ) : (
+          topNotifications.map((n) => (
+            <MenuItem key={n.id} onClick={() => handleClickNotification(n)}>
+              <ListItemText
+                primary={n.title}
+                secondary={n.message}
+                primaryTypographyProps={{ fontWeight: n.read ? 400 : 700 }}
+                secondaryTypographyProps={{ sx: { whiteSpace: 'pre-line' } }}
+              />
+            </MenuItem>
+          ))
+        )}
+
+        <Divider />
+        <MenuItem
+          onClick={() => {
+            handleCloseNotifMenu();
+            navigate('/notifications');
+          }}
+          sx={{ justifyContent: 'center', fontWeight: 700 }}
+        >
+          View all
+        </MenuItem>
+      </Menu>
     </AppBar>
   );
 }

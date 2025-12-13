@@ -583,13 +583,14 @@ function App() {
               }
             />
             <Route
-              path="/admin/studies/:studyId"
+              path="/admin/artifact/:artifactId"
               element={
                 <PrivateRoute allowedRoles={['ADMIN']}>
-                  <AdminStudyDetails />
+                  <ArtifactDetails />
                 </PrivateRoute>
               }
             />
+
 
             {/* ==================== SHARED ROUTES ==================== */}
             <Route

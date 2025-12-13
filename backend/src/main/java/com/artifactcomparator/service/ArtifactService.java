@@ -26,6 +26,7 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.security.access.AccessDeniedException;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -283,10 +284,18 @@ public class ArtifactService {
         Artifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
 
+        // ADMIN her artifact'ı görebilsin
+        if (user.getRole() == User.Role.ADMIN) {
+            return toDto(artifact);
+        }
+
         // Security check:
         // - Artifact owner (researcher) can always view
         // - Participants can view artifacts that are in studies they're enrolled in
-        boolean isOwner = artifact.getUploadedBy().getId().equals(user.getId());
+        boolean isOwner = artifact.getUploadedBy() != null
+                && artifact.getUploadedBy().getId() != null
+                && artifact.getUploadedBy().getId().equals(user.getId());
+
         boolean isParticipantInStudy = false;
 
         if (!isOwner && user.getRole() == User.Role.PARTICIPANT) {
@@ -297,8 +306,8 @@ public class ArtifactService {
             List<StudyEnrollment> enrollments = studyEnrollmentRepository.findByParticipantId(user.getId());
             List<Long> enrolledStudyIds = enrollments.stream()
                     .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
-                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
-                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                                e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
                     .map(e -> e.getStudy().getId())
                     .collect(Collectors.toList());
 
@@ -308,7 +317,7 @@ public class ArtifactService {
         }
 
         if (!isOwner && !isParticipantInStudy) {
-            throw new IllegalArgumentException("Access denied: You don't have permission to view this artifact");
+            throw new AccessDeniedException("Access denied: You don't have permission to view this artifact");
         }
 
         return toDto(artifact);
@@ -318,9 +327,14 @@ public class ArtifactService {
         Artifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
 
-        // Security check: ensure user owns this artifact
-        if (!artifact.getUploadedBy().getId().equals(user.getId())) {
-            throw new IllegalArgumentException("Access denied");
+        //ADMIN her artifact'ı indirebilsin
+        boolean isAdmin = user.getRole() == User.Role.ADMIN; // role enum sende nasıl ise ona göre düzelt
+        if (!isAdmin) {
+            // Security check: ensure user owns this artifact
+            if (artifact.getUploadedBy() == null || artifact.getUploadedBy().getId() == null
+                    || !artifact.getUploadedBy().getId().equals(user.getId())) {
+                throw new AccessDeniedException("Access denied");
+            }
         }
 
         Path filePath = Path.of(storageDir).resolve(artifact.getStoredFilename());
@@ -546,6 +560,13 @@ public class ArtifactService {
         return artifacts.stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
+    }
+
+    public List<ArtifactResponseDTO> listAll(User user) {
+        return artifactRepository.findAll()
+                .stream()
+                .map(this::toDto)
+                .toList();
     }
 
     // UC2-6: Assign artifact to study

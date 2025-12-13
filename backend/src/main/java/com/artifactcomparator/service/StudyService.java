@@ -2,8 +2,6 @@ package com.artifactcomparator.service;
 
 import com.artifactcomparator.dto.*;
 import com.artifactcomparator.model.*;
-import com.artifactcomparator.model.QuizAssignment;
-import com.artifactcomparator.model.Study.StudyStatus;
 import com.artifactcomparator.model.evaluation.ParticipantTaskAssignment;
 import com.artifactcomparator.repository.*;
 import com.artifactcomparator.repository.evaluation.ParticipantTaskAssignmentRepository;
@@ -13,6 +11,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.artifactcomparator.model.Study.StudyStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -36,6 +36,8 @@ public class StudyService {
     private final ParticipantTaskAssignmentRepository taskAssignmentRepository;
     private final StudyQuizRepository studyQuizRepository;
     private final QuizAssignmentRepository quizAssignmentRepository;
+    private final NotificationService notificationService;
+
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -572,6 +574,15 @@ public class StudyService {
         enrollment.setStatus(StudyEnrollment.EnrollmentStatus.INVITED);
         
         StudyEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
+        notificationService.createNotification(
+            participant,
+            currentUser,
+            Notification.NotificationType.STUDY_INVITATION,
+            "Study Invitation",
+            "You have been invited to join the study: " + study.getTitle(),
+            Notification.RelatedEntityType.STUDY,
+            study.getId()
+        );
         return convertToEnrollmentDTO(savedEnrollment);
     }
     

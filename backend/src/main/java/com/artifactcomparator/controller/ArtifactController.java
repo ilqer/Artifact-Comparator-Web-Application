@@ -116,6 +116,15 @@ public class ArtifactController {
         return ResponseEntity.ok(analytics);
     }
 
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<ArtifactResponseDTO>> getAll(
+        @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+    ) {
+        User user = principal.getUser();
+        return ResponseEntity.ok(artifactService.listAll(user));
+    }
+
     // UC2-3: Download artifact
     @GetMapping("/{id}/download")
     @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")

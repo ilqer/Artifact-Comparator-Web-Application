@@ -19,6 +19,7 @@ import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import HistoryIcon from '@mui/icons-material/History';
 import ChecklistIcon from '@mui/icons-material/Checklist';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import { useAuth } from '../../context/AuthContext';
 
 const getRoleSpecificItems = (role) => {
@@ -28,6 +29,7 @@ const getRoleSpecificItems = (role) => {
         { text: 'Overview', icon: <DashboardRoundedIcon /> },
         { text: 'Users', icon: <PeopleRoundedIcon /> },
         { text: 'Studies', icon: <MonitorHeartIcon /> },
+        { text: 'Artifacts', icon: <Inventory2OutlinedIcon /> },
         { text: 'System Settings', icon: <SettingsRoundedIcon /> },
       ];
     case 'RESEARCHER':
