@@ -3,12 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   Box, Typography, Container, Grid, Card, CardContent, CardActions,
   Button, Chip, Stack, TextField, InputAdornment, IconButton,
-  CircularProgress, Alert, Divider, MenuItem, Select, FormControl,
-  InputLabel, Paper, Tabs, Tab, LinearProgress, Tooltip
+  CircularProgress, Alert, Divider, Paper, Tabs, Tab, LinearProgress, Tooltip
 } from '@mui/material';
 import {
   Search as SearchIcon, Clear as ClearIcon, Edit as EditIcon,
-  Visibility as VisibilityIcon, Add as AddIcon, FilterList as FilterListIcon,
+  Visibility as VisibilityIcon, Add as AddIcon,
   CalendarToday as CalendarIcon, People as PeopleIcon, Group as GroupIcon
 } from '@mui/icons-material';
 
@@ -22,7 +21,6 @@ const MyStudies = ({ user }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
   const [activeTabFilter, setActiveTabFilter] = useState(0); // 0: All, 1: Draft, 2: Active, 3: Completed, 4: Other, 5: Archived
 
   useEffect(() => {
@@ -31,7 +29,7 @@ const MyStudies = ({ user }) => {
 
   useEffect(() => {
     applyFilters();
-  }, [studies, archivedStudies, searchQuery, statusFilter, activeTabFilter]);
+  }, [studies, archivedStudies, searchQuery, activeTabFilter]);
 
   const loadStudies = async () => {
     try {
@@ -75,10 +73,6 @@ const MyStudies = ({ user }) => {
       }
     }
 
-    // Apply status dropdown filter (if not "ALL" and no tab filter is active)
-    if (statusFilter !== 'ALL' && activeTabFilter === 0) {
-      filtered = filtered.filter(s => s.status === statusFilter);
-    }
 
     // Apply search query
     if (searchQuery.trim()) {
@@ -189,55 +183,28 @@ const MyStudies = ({ user }) => {
         </Tabs>
       </Paper>
 
-      {/* Search and Filter Bar */}
+      {/* Search Bar */}
       <Paper sx={{ p: 2, mb: 3 }}>
-        <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} md={8}>
-            <TextField
-              fullWidth
-              placeholder="Search studies by title, description, or objective..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon />
-                  </InputAdornment>
-                ),
-                endAdornment: searchQuery && (
-                  <InputAdornment position="end">
-                    <IconButton onClick={clearSearch} edge="end" size="small">
-                      <ClearIcon />
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Grid>
-          <Grid item xs={12} md={4}>
-            <FormControl fullWidth disabled={activeTabFilter !== 0}>
-              <InputLabel>Status Filter</InputLabel>
-              <Select
-                value={statusFilter}
-                label="Status Filter"
-                onChange={(e) => setStatusFilter(e.target.value)}
-                startAdornment={
-                  <InputAdornment position="start">
-                    <FilterListIcon />
-                  </InputAdornment>
-                }
-              >
-                <MenuItem value="ALL">All Statuses</MenuItem>
-                <MenuItem value="DRAFT">Draft</MenuItem>
-                <MenuItem value="ACTIVE">Active</MenuItem>
-                <MenuItem value="COMPLETED">Completed</MenuItem>
-                <MenuItem value="PAUSED">Paused</MenuItem>
-                <MenuItem value="CANCELLED">Cancelled</MenuItem>
-                <MenuItem value="ARCHIVED">Archived</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
-        </Grid>
+        <TextField
+          fullWidth
+          placeholder="Search studies by title, description, or objective..."
+          value={searchQuery}
+          onChange={handleSearchChange}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon />
+              </InputAdornment>
+            ),
+            endAdornment: searchQuery && (
+              <InputAdornment position="end">
+                <IconButton onClick={clearSearch} edge="end" size="small">
+                  <ClearIcon />
+                </IconButton>
+              </InputAdornment>
+            ),
+          }}
+        />
       </Paper>
 
       {error && (
@@ -254,16 +221,16 @@ const MyStudies = ({ user }) => {
       ) : filteredStudies.length === 0 ? (
         <Paper sx={{ p: 6, textAlign: 'center' }}>
           <Typography variant="h6" color="text.secondary" gutterBottom>
-            {searchQuery || statusFilter !== 'ALL' || activeTabFilter !== 0
+            {searchQuery || activeTabFilter !== 0
               ? 'No studies match your filters'
               : 'No studies yet'}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            {searchQuery || statusFilter !== 'ALL' || activeTabFilter !== 0
+            {searchQuery || activeTabFilter !== 0
               ? 'Try adjusting your search or filters'
               : 'Create your first study to get started'}
           </Typography>
-          {!searchQuery && statusFilter === 'ALL' && activeTabFilter === 0 && (
+          {!searchQuery && activeTabFilter === 0 && (
             <Button
               variant="contained"
               startIcon={<AddIcon />}

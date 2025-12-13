@@ -59,7 +59,7 @@ import GradingIcon from '@mui/icons-material/Grading';
 import CheckIcon from '@mui/icons-material/Check';
 
 const ROLE_TAB_MAPPING = {
-  RESEARCHER: ['Overview', 'Studies', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
+  RESEARCHER: ['Overview', 'Studies', 'Artifacts', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
   ADMIN: ['Overview', 'Users', 'Studies', 'System Settings'],
   PARTICIPANT: ['Overview', 'My Studies', 'Quizzes', 'History'],
   REVIEWER: ['Overview', 'Assigned Reviews', 'History'],

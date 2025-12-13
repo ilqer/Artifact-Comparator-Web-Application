@@ -242,7 +242,7 @@ const ArtifactDetails = () => {
       <AppTheme>
         <Container maxWidth="md" sx={{ mt: 8 }}>
           <Alert severity="error">{error || 'Artifact not found'}</Alert>
-          <Button onClick={() => navigate(-1)} sx={{ mt: 2 }}>Go Back</Button>
+          <Button onClick={() => navigate('/dashboard?tab=Artifacts')} sx={{ mt: 2 }}>Go Back</Button>
         </Container>
       </AppTheme>
     );
@@ -254,7 +254,7 @@ const ArtifactDetails = () => {
         <CssBaseline />
         <AppBar position="fixed" color="default" elevation={0}>
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
+            <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard?tab=Artifacts')} sx={{ mr: 1 }}>
               <ArrowBackIcon />
             </IconButton>
             <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
@@ -654,7 +654,7 @@ const ArtifactDetails = () => {
             <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
               <Button
                 variant="outlined"
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate('/dashboard?tab=Artifacts')}
               >
                 Back
               </Button>

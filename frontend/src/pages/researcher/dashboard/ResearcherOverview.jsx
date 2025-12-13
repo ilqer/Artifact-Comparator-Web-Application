@@ -17,6 +17,7 @@ import { studyService } from '../../../services/api';
 import { artifactService } from '../../../services/artifactService';
 import ArtifactUploader from '../../../components/ArtifactUploader';
 import MyStudies from './MyStudies';
+import ResearcherArtifacts from './ResearcherArtifacts';
 import QuestionnaireList from '../questionnaires/QuestionnaireList';
 import AIArtifactApproval from '../AIArtifactApproval';
 import AIQuestionApproval from '../AIQuestionApproval';
@@ -382,7 +383,7 @@ const ResearcherOverview = ({ user, initialTab = 0, onTabChange }) => {
                   <Button
                     size="small"
                     variant="outlined"
-                    onClick={() => onTabChange('AI Artifacts')}
+                    onClick={() => onTabChange('Artifacts')}
                     sx={{ textTransform: 'none', fontWeight: 600 }}
                   >
                     Go to Artifacts
@@ -483,7 +484,7 @@ const ResearcherOverview = ({ user, initialTab = 0, onTabChange }) => {
                   <Grid item xs={12} md={6} lg={4}>
                     <Card
                       elevation={0}
-                      onClick={() => onTabChange ? onTabChange('AI Artifacts') : null}
+                      onClick={() => onTabChange ? onTabChange('Artifacts') : null}
                       sx={{
                         height: '100%',
                         border: 1,
@@ -629,9 +630,10 @@ const ResearcherOverview = ({ user, initialTab = 0, onTabChange }) => {
       {/* Tab Content */}
       {currentTab === 0 && renderOverviewTab()}
       {currentTab === 1 && <MyStudies user={user} />}
-      {currentTab === 2 && <QuestionnaireList embedded={true} />}
-      {currentTab === 3 && renderAIArtifactsTab()}
-      {currentTab === 4 && renderAIQuestionsTab()}
+      {currentTab === 2 && <ResearcherArtifacts />}
+      {currentTab === 3 && <QuestionnaireList embedded={true} />}
+      {currentTab === 4 && renderAIArtifactsTab()}
+      {currentTab === 5 && renderAIQuestionsTab()}
     </Container>
   );
 };

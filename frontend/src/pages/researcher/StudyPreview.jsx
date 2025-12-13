@@ -559,7 +559,7 @@ const StudyPreview = () => {
       setDeleting(true);
       await studyService.deleteStudy(studyId);
       alert('Study deleted successfully!');
-      navigate('/dashboard');
+      navigate('/dashboard?tab=Studies');
     } catch (err) {
       console.error('Error deleting study:', err);
       alert(
@@ -583,7 +583,7 @@ const StudyPreview = () => {
       setArchiving(true);
       await studyService.archiveStudy(studyId);
       alert('Study archived successfully!');
-      navigate('/dashboard');
+      navigate('/dashboard?tab=Studies');
     } catch (err) {
       console.error('Error archiving study:', err);
       const errorMessage =
@@ -669,7 +669,7 @@ const StudyPreview = () => {
       <AppTheme>
         <Container maxWidth="md" sx={{ mt: 8 }}>
           <Alert severity="error">{error || 'Study not found'}</Alert>
-          <Button onClick={() => navigate(-1)} sx={{ mt: 2 }}>
+          <Button onClick={() => navigate('/dashboard?tab=Studies')} sx={{ mt: 2 }}>
             Go Back
           </Button>
         </Container>
@@ -686,7 +686,7 @@ const StudyPreview = () => {
             <IconButton
               edge="start"
               color="inherit"
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate('/dashboard?tab=Studies')}
               sx={{ mr: 1 }}
             >
               <ArrowBackIcon />
