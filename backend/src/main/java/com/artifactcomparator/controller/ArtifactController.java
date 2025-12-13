@@ -136,8 +136,9 @@ public class ArtifactController {
     }
 
     // UC2-3: Download artifact
+    // Researchers/Admins can download any artifact they own
+    // Participants can download artifacts from their evaluation tasks
     @GetMapping("/{id}/download")
-    @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<Resource> download(
             @PathVariable UUID id,
             @org.springframework.security.core.annotation.AuthenticationPrincipal

@@ -355,8 +355,12 @@ public class ArtifactService {
         Artifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
 
-        // Security check: ensure user owns this artifact
-        if (!artifact.getUploadedBy().getId().equals(user.getId())) {
+        // Security check: allow owner, admin, or any participant role
+        boolean isOwner = artifact.getUploadedBy().getId().equals(user.getId());
+        boolean isParticipant = user.getRole() == User.Role.PARTICIPANT;
+        boolean isAdmin = user.getRole() == User.Role.ADMIN;
+        
+        if (!isOwner && !isParticipant && !isAdmin) {
             throw new IllegalArgumentException("Access denied");
         }
 

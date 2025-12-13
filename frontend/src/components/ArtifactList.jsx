@@ -1,11 +1,11 @@
 // ArtifactList.jsx
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box, Card, CardContent, Typography, Grid, Chip, Stack, Tooltip,
   Button, CircularProgress,
   Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions,
-  List, ListItem, ListItemText, ListItemButton, Checkbox, TextField
+  List, ListItem, ListItemText, ListItemButton, Checkbox, TextField, Alert, IconButton
 } from '@mui/material';
 import {
   InsertDriveFile as FileIcon,
@@ -19,9 +19,32 @@ import {
   DeleteOutline as DeleteIcon,
   Assignment as AssignmentIcon,
   Visibility as VisibilityIcon,
+  Close as CloseIcon,
 } from '@mui/icons-material';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { duotoneSpace } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { artifactService } from '../services/artifactService';
 import { studyService } from '../services/api';
+
+const CODE_EXT = new Set(['java', 'js', 'ts', 'py', 'cpp', 'c', 'cs', 'go']);
+const JSON_EXT = new Set(['json', 'yaml', 'yml']);
+const TEXT_EXT = new Set(['txt', 'md', 'log']);
+const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif']);
+const PDF_EXT = new Set(['pdf']);
+
+const languageMap = {
+  js: 'javascript',
+  ts: 'typescript',
+  py: 'python',
+  java: 'java',
+  cpp: 'cpp',
+  c: 'c',
+  cs: 'csharp',
+  go: 'go',
+  json: 'json',
+  yaml: 'yaml',
+  yml: 'yaml'
+};
 
 const ArtifactList = ({ artifacts, onDeleted }) => {
   const navigate = useNavigate();
@@ -40,6 +63,18 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
   const [assignedStudies, setAssignedStudies] = useState([]);
   const [loadingStudies, setLoadingStudies] = useState(false);
   const [assigning, setAssigning] = useState(false);
+
+  // Preview dialog state
+  const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
+  const [previewingArtifact, setPreviewingArtifact] = useState(null);
+  const [previewState, setPreviewState] = useState({
+    kind: 'unsupported',
+    content: '',
+    url: '',
+    error: '',
+    loading: true
+  });
+  const previewUrlRef = useRef(null);
 
   // keep local copy in sync if parent changes list
   React.useEffect(() => setLocalArtifacts(artifacts || []), [artifacts]);
@@ -198,6 +233,170 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
     setAssignedStudies([]);
   };
 
+  // Preview functions
+  const getExtension = (filename) => {
+    if (!filename) return '';
+    const idx = filename.lastIndexOf('.');
+    return idx >= 0 ? filename.slice(idx + 1).toLowerCase() : '';
+  };
+
+  const prettyPrintJson = (text) => {
+    try {
+      const obj = JSON.parse(text);
+      return JSON.stringify(obj, null, 2);
+    } catch {
+      return text;
+    }
+  };
+
+  const handleOpenPreview = async (artifact) => {
+    setPreviewingArtifact(artifact);
+    setPreviewDialogOpen(true);
+    
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+
+    setPreviewState({ kind: 'unsupported', content: '', url: '', error: '', loading: true });
+
+    const ext = getExtension(artifact.originalFilename);
+    const isCode = CODE_EXT.has(ext);
+    const isJson = JSON_EXT.has(ext);
+    const isText = TEXT_EXT.has(ext);
+    const isImage = IMAGE_EXT.has(ext);
+    const isPdf = PDF_EXT.has(ext);
+
+    try {
+      const response = await artifactService.download(artifact.id);
+      const blob = response.data;
+
+      if (isCode || isJson || isText) {
+        const text = await blob.text();
+        const formatted = isJson ? prettyPrintJson(text) : text;
+        setPreviewState({ 
+          kind: isCode ? 'code' : isJson ? 'json' : 'text', 
+          content: formatted, 
+          url: '', 
+          error: '', 
+          loading: false 
+        });
+        return;
+      }
+
+      const objectUrl = URL.createObjectURL(blob);
+      if (isImage) {
+        previewUrlRef.current = objectUrl;
+        setPreviewState({ kind: 'image', content: '', url: objectUrl, error: '', loading: false });
+      } else if (isPdf) {
+        previewUrlRef.current = objectUrl;
+        setPreviewState({ kind: 'pdf', content: '', url: objectUrl, error: '', loading: false });
+      } else {
+        URL.revokeObjectURL(objectUrl);
+        setPreviewState({ kind: 'unsupported', content: '', url: '', error: '', loading: false });
+      }
+    } catch (err) {
+      console.error('Preview load failed', err);
+      setPreviewState({
+        kind: 'unsupported',
+        content: '',
+        url: '',
+        error: 'Unable to generate preview for this artifact.',
+        loading: false
+      });
+    }
+  };
+
+  const handleClosePreview = () => {
+    setPreviewDialogOpen(false);
+    setPreviewingArtifact(null);
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+  };
+
+  const renderPreview = () => {
+    if (previewState.loading) {
+      return (
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 320 }}>
+          <CircularProgress />
+        </Box>
+      );
+    }
+
+    if (previewState.error) {
+      return <Alert severity="warning">{previewState.error}</Alert>;
+    }
+
+    const ext = getExtension(previewingArtifact?.originalFilename);
+    const language = languageMap[ext] || 'text';
+
+    if (previewState.kind === 'code' || previewState.kind === 'json') {
+      return (
+        <SyntaxHighlighter
+          language={language}
+          style={duotoneSpace}
+          customStyle={{ maxHeight: 520, borderRadius: 8, fontSize: '0.85rem' }}
+          wrapLines
+          showLineNumbers
+        >
+          {previewState.content}
+        </SyntaxHighlighter>
+      );
+    }
+
+    if (previewState.kind === 'text') {
+      return (
+        <Box
+          sx={{
+            fontFamily: 'monospace',
+            fontSize: '0.9rem',
+            bgcolor: 'background.default',
+            borderRadius: 2,
+            p: 2,
+            maxHeight: 520,
+            overflow: 'auto'
+          }}
+          component="pre"
+        >
+          {previewState.content}
+        </Box>
+      );
+    }
+
+    if (previewState.kind === 'image') {
+      return (
+        <Box sx={{ textAlign: 'center' }}>
+          <img
+            src={previewState.url}
+            alt={previewingArtifact?.originalFilename}
+            style={{ maxWidth: '100%', maxHeight: 520, borderRadius: 12 }}
+          />
+        </Box>
+      );
+    }
+
+    if (previewState.kind === 'pdf') {
+      return (
+        <Box sx={{ height: 520 }}>
+          <iframe
+            src={previewState.url}
+            title="Artifact PDF preview"
+            style={{ width: '100%', height: '100%', border: 'none', borderRadius: 12 }}
+          />
+        </Box>
+      );
+    }
+
+    return (
+      <Box sx={{ textAlign: 'center', py: 6 }}>
+        <FileIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 1 }} />
+        <Typography color="text.secondary">No preview available for this file type.</Typography>
+      </Box>
+    );
+  };
+
   if (!localArtifacts || localArtifacts.length === 0) {
     return (
       <Card elevation={0} sx={{ border: 1, borderColor: 'divider', p: 4, textAlign: 'center' }}>
@@ -281,6 +480,16 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
 
                 {/* Actions */}
                 <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<VisibilityIcon />}
+                    onClick={() => handleOpenPreview(artifact)}
+                    sx={{ textTransform: 'none', fontWeight: 600 }}
+                  >
+                    Preview
+                  </Button>
+
                   <Button
                     size="small"
                     variant="outlined"
@@ -430,6 +639,36 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
             Done
           </Button>
         </DialogActions>
+      </Dialog>
+
+      {/* Preview Dialog */}
+      <Dialog
+        open={previewDialogOpen}
+        onClose={handleClosePreview}
+        maxWidth="lg"
+        fullWidth
+      >
+        <DialogTitle>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Box>
+              <Typography variant="h6" component="div">
+                Artifact Preview
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {previewingArtifact?.originalFilename}
+              </Typography>
+            </Box>
+            <IconButton onClick={handleClosePreview} edge="end">
+              <CloseIcon />
+            </IconButton>
+          </Stack>
+        </DialogTitle>
+        <DialogContent>
+          <Alert severity="info" sx={{ mb: 2 }}>
+            Automatic preview + metrics are generated based on file extension. Use this view to inspect the artifact without affecting any study flows.
+          </Alert>
+          {renderPreview()}
+        </DialogContent>
       </Dialog>
     </>
   );

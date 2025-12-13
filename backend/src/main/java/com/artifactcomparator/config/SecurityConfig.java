@@ -45,7 +45,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/artifacts/**").hasAnyRole("RESEARCHER","ADMIN")
+                        .requestMatchers("/api/artifacts/**").hasAnyRole("PARTICIPANT","RESEARCHER","ADMIN")
                         .requestMatchers("/api/questionnaires/**").hasAnyRole("RESEARCHER","ADMIN")
                         .requestMatchers("/api/participant/evaluations/**").hasAnyRole("PARTICIPANT","ADMIN")
                         .requestMatchers("/api/researcher/evaluations/**").hasAnyRole("RESEARCHER","ADMIN")
