@@ -262,7 +262,7 @@ const ResearcherOverview = ({ user, initialTab = 0 }) => {
                   variant="outlined"
                   size="large"
                   startIcon={<AssessmentIcon />}
-                  onClick={() => navigate('/researcher/questionnaires')}
+                  onClick={() => navigate('/dashboard?tab=Questionnaires')}
                   sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
                 >
                   Manage Questionnaires

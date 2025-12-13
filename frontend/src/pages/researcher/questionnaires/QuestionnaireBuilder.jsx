@@ -250,7 +250,7 @@ const QuestionnaireBuilder = () => {
       if (isEditMode) {
         await questionnaireService.updateQuestionnaire(id, questionnaire);
         setSuccess('Questionnaire updated successfully');
-        setTimeout(() => navigate('/researcher/questionnaires'), 1500);
+        setTimeout(() => navigate('/dashboard?tab=Questionnaires'), 1500);
       } else {
         const response = await questionnaireService.createQuestionnaire(questionnaire);
         const createdQuestionnaire = response.data;
@@ -278,7 +278,7 @@ const QuestionnaireBuilder = () => {
             return;
           }
         } else {
-          setTimeout(() => navigate('/researcher/questionnaires'), 1500);
+          setTimeout(() => navigate('/dashboard?tab=Questionnaires'), 1500);
         }
       }
     } catch (err) {
@@ -343,7 +343,7 @@ const QuestionnaireBuilder = () => {
       <CssBaseline />
       <AppBar position="fixed" color="default" elevation={0}>
         <Toolbar>
-          <IconButton edge="start" color="inherit" onClick={() => navigate('/researcher/questionnaires')} sx={{ mr: 1 }}>
+          <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard?tab=Questionnaires')} sx={{ mr: 1 }}>
             <ArrowBackIcon />
           </IconButton>
           <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
@@ -582,7 +582,7 @@ const QuestionnaireBuilder = () => {
           <Button
             variant="outlined"
             startIcon={<CancelIcon />}
-            onClick={() => navigate('/researcher/questionnaires')}
+            onClick={() => navigate('/dashboard?tab=Questionnaires')}
           >
             Cancel
           </Button>

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { userService } from '../services/api';
 import { alpha } from '@mui/material/styles';
@@ -58,6 +58,15 @@ import FeedbackIcon from '@mui/icons-material/Feedback';
 import GradingIcon from '@mui/icons-material/Grading';
 import CheckIcon from '@mui/icons-material/Check';
 
+const ROLE_TAB_MAPPING = {
+  RESEARCHER: ['Overview', 'Studies', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
+  ADMIN: ['Overview', 'Users', 'Studies', 'System Settings'],
+  PARTICIPANT: ['Overview', 'My Studies', 'Quizzes', 'History'],
+  REVIEWER: ['Overview', 'Assigned Reviews', 'History'],
+};
+
+const SUPPORTED_QUERY_TABS = ['Profile', 'Settings', 'About', 'Feedback', 'Artifacts'];
+
 const xThemeComponents = {
   ...chartsCustomizations,
   ...dataGridCustomizations,
@@ -67,9 +76,25 @@ const xThemeComponents = {
 
 export default function Dashboard(props) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout, updateUserData } = useAuth();
   // Tab state - default to 'Overview' to show role-specific dashboard
   const [currentTab, setCurrentTab] = React.useState('Overview');
+  const allowedQueryTabs = React.useMemo(() => {
+    const roleTabs = ROLE_TAB_MAPPING[user?.role] || [];
+    return new Set([...roleTabs, ...SUPPORTED_QUERY_TABS]);
+  }, [user?.role]);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get('tab');
+    if (tabParam) {
+      const decodedTab = decodeURIComponent(tabParam);
+      if (allowedQueryTabs.has(decodedTab) && decodedTab !== currentTab) {
+        setCurrentTab(decodedTab);
+      }
+    }
+  }, [location.search, allowedQueryTabs, currentTab]);
 
   // Handle tab changes with navigation for certain tabs
   const handleTabChange = (newTab) => {
@@ -516,14 +541,7 @@ export default function Dashboard(props) {
   // Render content based on selected tab
   const renderContent = () => {
     // Role-specific dashboard tabs
-    const roleTabMapping = {
-      'RESEARCHER': ['Overview', 'Studies', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
-      'ADMIN': ['Overview', 'Users', 'Studies', 'System Settings'],
-      'PARTICIPANT': ['Overview', 'My Studies', 'Quizzes', 'History'],
-      'REVIEWER': ['Overview', 'Assigned Reviews', 'History']
-    };
-
-    const currentRoleTabs = roleTabMapping[user?.role] || [];
+    const currentRoleTabs = ROLE_TAB_MAPPING[user?.role] || [];
     
     // Check if current tab is a role-specific tab
     if (currentRoleTabs.includes(currentTab)) {
