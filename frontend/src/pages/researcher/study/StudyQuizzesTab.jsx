@@ -150,7 +150,7 @@ const StudyQuizzesTab = () => {
   };
 
   const handleAssignQuiz = (quizId) => {
-    navigate(`/researcher/study/${studyId}/quiz/${quizId}/assign`);
+    navigate(`/researcher/study/${studyId}/quizzes/${quizId}/assign`);
   };
 
   const handleCreateQuiz = () => {
