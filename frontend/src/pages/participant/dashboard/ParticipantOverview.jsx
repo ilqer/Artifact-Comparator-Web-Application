@@ -74,7 +74,8 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
   const activeStudies = assignedStudies.filter(s => s.status !== 'COMPLETED' && s.status !== 'DROPPED');
   const completedStudies = assignedStudies.filter(s => s.status === 'COMPLETED');
 
-  const pendingQuizzes = quizAssignments.filter(q => q.status === 'PENDING' || q.status === 'ACCEPTED');
+  const pendingStatuses = new Set(['PENDING', 'ACCEPTED', 'IN_PROGRESS']);
+  const pendingQuizzes = quizAssignments.filter(q => pendingStatuses.has(q.status));
   const completedQuizzes = quizAssignments.filter(q => q.status === 'COMPLETED');
 
   const stats = {
@@ -100,33 +101,6 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
     });
     return Array.from(buckets.values());
   }, [quizAssignments]);
-
-  const handleAcceptQuiz = async (assignmentId) => {
-    try {
-      await quizAssignmentService.acceptAssignment(assignmentId);
-      // Refresh quiz assignments
-      const response = await quizAssignmentService.getMyQuizAssignments();
-      setQuizAssignments(response.data);
-    } catch (err) {
-      console.error('Error accepting quiz:', err);
-      alert('Failed to accept quiz invitation');
-    }
-  };
-
-  const handleDeclineQuiz = async (assignmentId) => {
-    const reason = window.prompt('Please provide a reason for declining (optional):');
-    if (reason === null) return; // User cancelled
-
-    try {
-      await quizAssignmentService.declineAssignment(assignmentId, reason);
-      // Refresh quiz assignments
-      const response = await quizAssignmentService.getMyQuizAssignments();
-      setQuizAssignments(response.data);
-    } catch (err) {
-      console.error('Error declining quiz:', err);
-      alert('Failed to decline quiz invitation');
-    }
-  };
 
   const handleAcceptEnrollment = async (enrollmentId) => {
     try {
@@ -206,29 +180,7 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
       </Stack>
 
       <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
-        {assignment.status === 'PENDING' && (
-          <>
-            <Button
-              size="small"
-              variant="contained"
-              color="success"
-              startIcon={<ThumbUp />}
-              onClick={() => handleAcceptQuiz(assignment.id)}
-            >
-              Accept
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              startIcon={<ThumbDown />}
-              onClick={() => handleDeclineQuiz(assignment.id)}
-            >
-              Decline
-            </Button>
-          </>
-        )}
-        {(assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
+        {['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(assignment.status) && (
           <Button
             size="small"
             variant="contained"

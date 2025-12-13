@@ -101,7 +101,6 @@ const AssignQuiz = () => {
       setQuestionnaire(questionnaireRes.data);
 
       const eligibleStatuses = new Set([
-        'INVITED',
         'ENROLLED',
         'IN_PROGRESS',
         'COMPLETED'
@@ -134,7 +133,6 @@ const AssignQuiz = () => {
   const loadStudyParticipants = async (studyId) => {
     const enrollmentsRes = await studyService.getStudyEnrollments(studyId);
     const eligibleStatuses = new Set([
-      'INVITED',
       'ENROLLED',
       'IN_PROGRESS',
       'COMPLETED'
@@ -386,6 +384,9 @@ const AssignQuiz = () => {
                 </Button>
               </Stack>
               <Divider sx={{ mb: 2 }} />
+              <Alert severity="info" sx={{ mb: 2 }}>
+                Participants must accept the study invitation before they can be assigned quizzes.
+              </Alert>
 
               {participants.length === 0 ? (
                 <Alert severity="info">No active participants available</Alert>

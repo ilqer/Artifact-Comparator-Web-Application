@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { notificationService, quizAssignmentService } from '../../services/api';
+import { notificationService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 import AppBar from '@mui/material/AppBar';
@@ -28,11 +28,6 @@ import Stack from '@mui/material/Stack';
 import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import TextField from '@mui/material/TextField';
 import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -48,7 +43,6 @@ import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import QuizIcon from '@mui/icons-material/Quiz';
 
@@ -62,11 +56,6 @@ const NotificationsPage = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedNotification, setSelectedNotification] = useState(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-
-  // Quiz assignment response dialog
-  const [responseDialog, setResponseDialog] = useState({ open: false, assignment: null, type: null });
-  const [declineReason, setDeclineReason] = useState('');
-  const [responding, setResponding] = useState(false);
 
   useEffect(() => {
     loadNotifications();
@@ -240,53 +229,12 @@ const NotificationsPage = () => {
       await handleMarkAsRead(notification.id);
     }
 
-    // Handle quiz invitation actions
-    if (notification.type === 'QUIZ_INVITATION' &&
-        notification.relatedEntityType === 'QUIZ_ASSIGNMENT' &&
-        user?.role === 'PARTICIPANT') {
-      try {
-        const assignment = await quizAssignmentService.getAssignmentById(notification.relatedEntityId);
-        if (assignment.data.status === 'PENDING') {
-          setResponseDialog({ open: true, assignment: assignment.data, type: null });
-        }
-      } catch (error) {
-        console.error('Error loading assignment:', error);
-      }
-    }
-  };
-
-  const handleAcceptQuiz = async () => {
-    if (!responseDialog.assignment) return;
-
-    setResponding(true);
-    try {
-      await quizAssignmentService.acceptAssignment(responseDialog.assignment.id);
-      showSnackbar('Quiz invitation accepted!', 'success');
-      setResponseDialog({ open: false, assignment: null, type: null });
-      loadNotifications();
-    } catch (error) {
-      console.error('Error accepting quiz:', error);
-      showSnackbar('Failed to accept quiz invitation', 'error');
-    } finally {
-      setResponding(false);
-    }
-  };
-
-  const handleDeclineQuiz = async () => {
-    if (!responseDialog.assignment) return;
-
-    setResponding(true);
-    try {
-      await quizAssignmentService.declineAssignment(responseDialog.assignment.id, declineReason);
-      showSnackbar('Quiz invitation declined', 'info');
-      setResponseDialog({ open: false, assignment: null, type: null });
-      setDeclineReason('');
-      loadNotifications();
-    } catch (error) {
-      console.error('Error declining quiz:', error);
-      showSnackbar('Failed to decline quiz invitation', 'error');
-    } finally {
-      setResponding(false);
+    if (
+      notification.type === 'QUIZ_INVITATION' &&
+      notification.relatedEntityType === 'QUIZ_ASSIGNMENT' &&
+      user?.role === 'PARTICIPANT'
+    ) {
+      navigate(`/participant/quiz/${notification.relatedEntityId}`);
     }
   };
 
@@ -588,84 +536,6 @@ const NotificationsPage = () => {
           <Typography color="error">Delete</Typography>
         </MenuItem>
       </Menu>
-
-      {/* Quiz Response Dialog */}
-      <Dialog
-        open={responseDialog.open}
-        onClose={() => !responding && setResponseDialog({ open: false, assignment: null, type: null })}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>
-          Quiz Invitation Response
-        </DialogTitle>
-        <DialogContent>
-          {responseDialog.assignment && (
-            <Box>
-              <Typography variant="h6" gutterBottom>
-                {responseDialog.assignment.questionnaireTitle}
-              </Typography>
-              <Typography variant="body2" color="text.secondary" paragraph>
-                {responseDialog.assignment.questionnaireDescription}
-              </Typography>
-
-              {responseDialog.type === 'decline' && (
-                <TextField
-                  fullWidth
-                  multiline
-                  rows={3}
-                  label="Reason for declining (optional)"
-                  value={declineReason}
-                  onChange={(e) => setDeclineReason(e.target.value)}
-                  sx={{ mt: 2 }}
-                />
-              )}
-            </Box>
-          )}
-        </DialogContent>
-        <DialogActions>
-          {!responseDialog.type ? (
-            <>
-              <Button
-                onClick={() => setResponseDialog({ ...responseDialog, type: 'decline' })}
-                color="error"
-                disabled={responding}
-              >
-                Decline
-              </Button>
-              <Button
-                onClick={handleAcceptQuiz}
-                variant="contained"
-                startIcon={responding ? <CircularProgress size={20} /> : <CheckIcon />}
-                disabled={responding}
-              >
-                Accept
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                onClick={() => {
-                  setResponseDialog({ ...responseDialog, type: null });
-                  setDeclineReason('');
-                }}
-                disabled={responding}
-              >
-                Back
-              </Button>
-              <Button
-                onClick={handleDeclineQuiz}
-                variant="contained"
-                color="error"
-                startIcon={responding ? <CircularProgress size={20} /> : <CloseIcon />}
-                disabled={responding}
-              >
-                Confirm Decline
-              </Button>
-            </>
-          )}
-        </DialogActions>
-      </Dialog>
 
       {/* Snackbar */}
       <Snackbar

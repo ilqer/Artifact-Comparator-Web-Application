@@ -74,22 +74,21 @@ public class QuizAssignmentService {
                         .participant(participant)
                         .researcher(researcher)
                         .study(study)
-                        .status(QuizAssignment.AssignmentStatus.PENDING)
                         .dueDate(dto.getDueDate())
                         .maxAttempts(dto.getMaxAttempts())
                         .allowRetake(dto.getAllowRetake())
                         .notes(dto.getNotes())
                         .build();
-
+                assignment.accept();
                 QuizAssignment saved = quizAssignmentRepository.save(assignment);
 
                 // Create notification for participant
-                String notificationMessage = buildQuizInvitationMessage(questionnaire, dto, study);
+                String notificationMessage = buildQuizAssignmentMessage(questionnaire, dto, study);
                 notificationService.createNotification(
                         participant,
                         researcher,
                         Notification.NotificationType.QUIZ_INVITATION,
-                        "Quiz Invitation: " + questionnaire.getTitle(),
+                        "Quiz Assigned: " + questionnaire.getTitle(),
                         notificationMessage,
                         Notification.RelatedEntityType.QUIZ_ASSIGNMENT,
                         saved.getId()
@@ -290,9 +289,9 @@ public class QuizAssignmentService {
 
     // Helper methods
 
-    private String buildQuizInvitationMessage(Questionnaire questionnaire, QuizAssignmentCreateDTO dto, Study study) {
+    private String buildQuizAssignmentMessage(Questionnaire questionnaire, QuizAssignmentCreateDTO dto, Study study) {
         StringBuilder message = new StringBuilder();
-        message.append("You have been invited to take the quiz: \"").append(questionnaire.getTitle()).append("\"");
+        message.append("You have been assigned the quiz \"").append(questionnaire.getTitle()).append("\"");
 
         if (study != null) {
             message.append(" as part of the study \"").append(study.getTitle()).append("\"");
@@ -330,8 +329,6 @@ public class QuizAssignmentService {
         if (dto.getNotes() != null && !dto.getNotes().isEmpty()) {
             message.append("\nNotes from Researcher:\n").append(dto.getNotes());
         }
-
-        message.append("\n\nPlease accept or decline this invitation.");
 
         return message.toString();
     }
