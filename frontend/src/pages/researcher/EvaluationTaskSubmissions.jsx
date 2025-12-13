@@ -26,7 +26,10 @@ import {
   MenuItem,
   Button,
   Menu,
-  Grid
+  Grid,
+  AppBar,
+  Toolbar,
+  CssBaseline
 } from '@mui/material';
 import {
   ArrowBack,
@@ -37,6 +40,8 @@ import {
   FilterList
 } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const formatDuration = (seconds) => {
   if (seconds === undefined || seconds === null) return '—';
@@ -376,31 +381,16 @@ const EvaluationTaskSubmissions = () => {
     };
   }, [submissions]);
 
-  if (loading) {
-    return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-          <CircularProgress />
-        </Box>
-      </Container>
-    );
-  }
-
-  return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
+  const content = (
+    <Container maxWidth="xl">
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}`)}>
-            <ArrowBack />
-          </IconButton>
-          <Box>
-            <Typography variant="h4" fontWeight={700}>
-              Task Submissions
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {taskTitle} • {studyTitle}
-            </Typography>
-          </Box>
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            Task Submissions
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {taskTitle} • {studyTitle}
+          </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
           <IconButton onClick={loadSubmissions}>
@@ -793,6 +783,56 @@ const EvaluationTaskSubmissions = () => {
         </TableContainer>
       )}
     </Container>
+  );
+
+  if (loading) {
+    return (
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}`)} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Task Submissions
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+              <CircularProgress />
+            </Box>
+          </Box>
+        </Box>
+      </AppTheme>
+    );
+  }
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}`)} sx={{ mr: 1 }}>
+              <ArrowBack />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              Task Submissions
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
 
