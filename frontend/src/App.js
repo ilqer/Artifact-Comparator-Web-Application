@@ -58,7 +58,6 @@ import ReviewerEvaluationComparison from './pages/reviewer/ReviewerEvaluationCom
 
 // ==================== NEW IMPORTS - Admin Pages (additional) ====================
 import MonitorStudies from './pages/admin/MonitorStudies';
-import ViewReports from './pages/admin/ViewReports';
 import AdminStudyDetails from './pages/admin/StudyDetails';
 
 // ==================== NEW IMPORTS - Shared Pages ====================
@@ -568,14 +567,6 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['ADMIN']}>
                   <AdminStudyDetails />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/admin/reports"
-              element={
-                <PrivateRoute allowedRoles={['ADMIN']}>
-                  <ViewReports />
                 </PrivateRoute>
               }
             />

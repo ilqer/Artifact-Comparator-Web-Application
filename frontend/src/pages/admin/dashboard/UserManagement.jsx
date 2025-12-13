@@ -49,6 +49,30 @@ const UserManagement = () => {
     role: '',
   });
 
+  // ----------------------------
+  // CSV Helpers
+  // ----------------------------
+  const toCsvValue = (v) => {
+    if (v === null || v === undefined) return '""';
+    const s = String(v).replace(/"/g, '""');
+    return `"${s}"`;
+  };
+
+  const downloadCsv = (filename, rows) => {
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    URL.revokeObjectURL(url);
+  };
+
   const formatBackendDate = (iso) => {
     if (!iso) return null;
 
@@ -56,19 +80,10 @@ const UserManagement = () => {
     const hasTimezone = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso);
     const date = new Date(hasTimezone ? iso : iso + 'Z');
 
-    return Number.isNaN(date.getTime())
-      ? null
-      : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
   };
 
-  // ✅ fixes microseconds in ISO time (e.g. ...405255 -> ...405)
-  const safeParseDate = (iso) => {
-    if (!iso) return null;
-    const normalized = iso.replace(/(\.\d{3})\d+$/, '$1');
-    const d = new Date(normalized);
-    return Number.isNaN(d.getTime()) ? null : d;
-  };
-
+  // Load Users
   const loadUsers = async () => {
     try {
       setLoading(true);
@@ -87,6 +102,45 @@ const UserManagement = () => {
     loadUsers();
   }, []);
 
+  // Filters
+  const filteredUsers = users.filter((user) => {
+    const matchesSearch =
+      user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (user.fullName && user.fullName.toLowerCase().includes(searchTerm.toLowerCase()));
+
+    const matchesRole = roleFilter === 'all' || user.role === roleFilter;
+
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'active' && user.active) ||
+      (statusFilter === 'inactive' && !user.active);
+
+    return matchesSearch && matchesRole && matchesStatus;
+  });
+
+  const handleExportUsersCsv = () => {
+    const data = filteredUsers;
+
+    const header = ['ID', 'Username', 'Full Name', 'Email', 'Role', 'Status', 'Last Login', 'Joined'];
+
+    const rows = data.map((u) => [
+      toCsvValue(u.id),
+      toCsvValue(u.username),
+      toCsvValue(u.fullName),
+      toCsvValue(u.email),
+      toCsvValue(u.role),
+      toCsvValue(u.active ? 'Active' : 'Inactive'),
+      toCsvValue(u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : ''),
+      toCsvValue(u.createdAt ? new Date(u.createdAt).toISOString() : ''),
+    ]);
+
+    downloadCsv(`users_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+  };
+
+  // ----------------------------
+  // Actions
+  // ----------------------------
   const handleApproveResearcher = async (userId) => {
     try {
       await userService.approveResearcher(userId);
@@ -179,21 +233,9 @@ const UserManagement = () => {
     }
   };
 
+  // Requests
   const researcherRequests = users.filter((u) => u.researcherRequested && u.active);
   const reactivationRequests = users.filter((u) => u.reactivationRequested && !u.active);
-
-  const filteredUsers = users.filter((user) => {
-    const matchesSearch =
-      user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (user.fullName && user.fullName.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesRole = roleFilter === 'all' || user.role === roleFilter;
-    const matchesStatus =
-      statusFilter === 'all' ||
-      (statusFilter === 'active' && user.active) ||
-      (statusFilter === 'inactive' && !user.active);
-    return matchesSearch && matchesRole && matchesStatus;
-  });
 
   const getRoleBadgeColor = (role) => {
     const colors = { ADMIN: 'error', RESEARCHER: 'primary', REVIEWER: 'secondary', PARTICIPANT: 'success' };
@@ -238,20 +280,10 @@ const UserManagement = () => {
                         </Typography>
                       </Box>
                       <Stack direction="row" spacing={1}>
-                        <Button
-                          size="small"
-                          variant="contained"
-                          startIcon={<CheckCircle />}
-                          onClick={() => handleApproveResearcher(user.id)}
-                        >
+                        <Button size="small" variant="contained" startIcon={<CheckCircle />} onClick={() => handleApproveResearcher(user.id)}>
                           Approve
                         </Button>
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          startIcon={<Cancel />}
-                          onClick={() => handleRejectResearcher(user.id)}
-                        >
+                        <Button size="small" variant="outlined" startIcon={<Cancel />} onClick={() => handleRejectResearcher(user.id)}>
                           Reject
                         </Button>
                       </Stack>
@@ -285,20 +317,10 @@ const UserManagement = () => {
                         </Typography>
                       </Box>
                       <Stack direction="row" spacing={1}>
-                        <Button
-                          size="small"
-                          variant="contained"
-                          startIcon={<CheckCircle />}
-                          onClick={() => handleApproveReactivation(user.id)}
-                        >
+                        <Button size="small" variant="contained" startIcon={<CheckCircle />} onClick={() => handleApproveReactivation(user.id)}>
                           Approve
                         </Button>
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          startIcon={<Cancel />}
-                          onClick={() => handleRejectReactivation(user.id)}
-                        >
+                        <Button size="small" variant="outlined" startIcon={<Cancel />} onClick={() => handleRejectReactivation(user.id)}>
                           Reject
                         </Button>
                       </Stack>
@@ -313,7 +335,7 @@ const UserManagement = () => {
 
       <Card elevation={0} sx={{ mb: 3, border: 1, borderColor: 'divider' }}>
         <CardContent sx={{ p: 3 }}>
-          <Stack direction="row" spacing={2}>
+          <Stack direction="row" spacing={2} alignItems="center">
             <TextField
               placeholder="Search users..."
               value={searchTerm}
@@ -321,30 +343,22 @@ const UserManagement = () => {
               InputProps={{ startAdornment: <Search sx={{ mr: 1, color: 'text.secondary' }} /> }}
               sx={{ flex: 1 }}
             />
-            <TextField
-              select
-              label="Role"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              sx={{ minWidth: 150 }}
-            >
+            <TextField select label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} sx={{ minWidth: 150 }}>
               <MenuItem value="all">All Roles</MenuItem>
               <MenuItem value="ADMIN">Admin</MenuItem>
               <MenuItem value="RESEARCHER">Researcher</MenuItem>
               <MenuItem value="REVIEWER">Reviewer</MenuItem>
               <MenuItem value="PARTICIPANT">Participant</MenuItem>
             </TextField>
-            <TextField
-              select
-              label="Status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              sx={{ minWidth: 150 }}
-            >
+            <TextField select label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} sx={{ minWidth: 150 }}>
               <MenuItem value="all">All Status</MenuItem>
               <MenuItem value="active">Active</MenuItem>
               <MenuItem value="inactive">Inactive</MenuItem>
             </TextField>
+
+            <Button variant="outlined" onClick={handleExportUsersCsv}>
+              Export CSV
+            </Button>
           </Stack>
         </CardContent>
       </Card>
@@ -378,82 +392,58 @@ const UserManagement = () => {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredUsers.map((user) => {
-                    const lastLoginDate = safeParseDate(user.lastLoginAt);
-                    const joinedDate = safeParseDate(user.createdAt);
-
-                    return (
-                      <TableRow key={user.id} hover>
-                        <TableCell>
-                          <Box>
-                            <Typography variant="body2" fontWeight={600}>
-                              {user.fullName}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              {user.email}
-                            </Typography>
-                            <Typography variant="caption" display="block" color="text.secondary">
-                              @{user.username}
-                            </Typography>
-                          </Box>
-                        </TableCell>
-
-                        <TableCell>
-                          <Chip label={user.role} color={getRoleBadgeColor(user.role)} size="small" />
-                        </TableCell>
-
-                        <TableCell>
-                          <Stack direction="row" spacing={1}>
-                            <Chip
-                              label={user.active ? 'Active' : 'Inactive'}
-                              color={user.active ? 'success' : 'default'}
-                              size="small"
-                            />
-                            {user.researcherRequested && (
-                              <Chip label="Researcher Request" color="primary" size="small" />
-                            )}
-                            {user.reactivationRequested && (
-                              <Chip label="Reactivation Request" color="warning" size="small" />
-                            )}
-                          </Stack>
-                        </TableCell>
-
-                        <TableCell>
-                          <Typography variant="body2">
-                            {formatBackendDate(user.lastLoginAt) || 'Not logged in yet'}
+                  filteredUsers.map((user) => (
+                    <TableRow key={user.id} hover>
+                      <TableCell>
+                        <Box>
+                          <Typography variant="body2" fontWeight={600}>
+                            {user.fullName}
                           </Typography>
-                        </TableCell>
-
-                        <TableCell>
-                          <Typography variant="body2">
-                            {formatBackendDate(user.createdAt) || 'N/A'}
+                          <Typography variant="caption" color="text.secondary">
+                            {user.email}
                           </Typography>
-                        </TableCell>
+                          <Typography variant="caption" display="block" color="text.secondary">
+                            @{user.username}
+                          </Typography>
+                        </Box>
+                      </TableCell>
 
-                        <TableCell align="right">
-                          <Stack direction="row" spacing={1} justifyContent="flex-end" alignItems="center">
-                            <FormControlLabel
-                              control={
-                                <Switch
-                                  checked={user.active}
-                                  onChange={() => handleToggleStatus(user)}
-                                  color="success"
-                                  size="small"
-                                />
-                              }
-                              label=""
-                            />
-                            <Button size="small" variant="outlined" onClick={() => handleEdit(user)}>
-                              Edit
-                            </Button>
-                            <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(user)}>
-                              Delete
-                            </Button>
-                          </Stack>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
+                      <TableCell>
+                        <Chip label={user.role} color={getRoleBadgeColor(user.role)} size="small" />
+                      </TableCell>
+
+                      <TableCell>
+                        <Stack direction="row" spacing={1}>
+                          <Chip label={user.active ? 'Active' : 'Inactive'} color={user.active ? 'success' : 'default'} size="small" />
+                          {user.researcherRequested && <Chip label="Researcher Request" color="primary" size="small" />}
+                          {user.reactivationRequested && <Chip label="Reactivation Request" color="warning" size="small" />}
+                        </Stack>
+                      </TableCell>
+
+                      <TableCell>
+                        <Typography variant="body2">{formatBackendDate(user.lastLoginAt) || 'Not logged in yet'}</Typography>
+                      </TableCell>
+
+                      <TableCell>
+                        <Typography variant="body2">{formatBackendDate(user.createdAt) || 'N/A'}</Typography>
+                      </TableCell>
+
+                      <TableCell align="right">
+                        <Stack direction="row" spacing={1} justifyContent="flex-end" alignItems="center">
+                          <FormControlLabel
+                            control={<Switch checked={user.active} onChange={() => handleToggleStatus(user)} color="success" size="small" />}
+                            label=""
+                          />
+                          <Button size="small" variant="outlined" onClick={() => handleEdit(user)}>
+                            Edit
+                          </Button>
+                          <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(user)}>
+                            Delete
+                          </Button>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  ))
                 )}
               </TableBody>
             </Table>
@@ -466,31 +456,12 @@ const UserManagement = () => {
         <DialogTitle>Edit User</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField
-              label="Username"
-              value={formData.username}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-              fullWidth
-            />
-            <TextField
-              label="Email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              fullWidth
-            />
-            <TextField
-              label="Full Name"
-              value={formData.fullName}
-              onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-              fullWidth
-            />
+            <TextField label="Username" value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} fullWidth />
+            <TextField label="Email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} fullWidth />
+            <TextField label="Full Name" value={formData.fullName} onChange={(e) => setFormData({ ...formData, fullName: e.target.value })} fullWidth />
             <FormControl fullWidth>
               <InputLabel>Role</InputLabel>
-              <Select
-                value={formData.role}
-                label="Role"
-                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-              >
+              <Select value={formData.role} label="Role" onChange={(e) => setFormData({ ...formData, role: e.target.value })}>
                 <MenuItem value="PARTICIPANT">Participant</MenuItem>
                 <MenuItem value="RESEARCHER">Researcher</MenuItem>
                 <MenuItem value="REVIEWER">Reviewer</MenuItem>
@@ -518,8 +489,7 @@ const UserManagement = () => {
         <DialogTitle>Delete User</DialogTitle>
         <DialogContent>
           <Typography>
-            Are you sure you want to delete {selectedUser?.fullName || selectedUser?.username}? This action cannot be
-            undone.
+            Are you sure you want to delete {selectedUser?.fullName || selectedUser?.username}? This action cannot be undone.
           </Typography>
         </DialogContent>
         <DialogActions>
