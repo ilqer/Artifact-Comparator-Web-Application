@@ -42,40 +42,6 @@ const CreateEvaluationTask = () => {
 
   const steps = ['Task Type', 'Artifacts', 'Assign Participants'];
 
-  useEffect(() => {
-    if (!studyId) {
-      setError('Study ID is required. Please create evaluation tasks from within a study.');
-      return;
-    }
-    loadStudyData();
-    loadParticipants();
-    loadStudyArtifacts();
-  }, [studyId, loadParticipants]);
-
-  useEffect(() => {
-    if (activeStep === 2) {
-      loadParticipants();
-    }
-  }, [activeStep, loadParticipants]);
-
-  // Reset selected artifacts when artifact type changes
-  useEffect(() => {
-    setTask(prev => ({
-      ...prev,
-      artifacts: []
-    }));
-  }, [taskType.artifactType]);
-
-  const loadStudyData = async () => {
-    try {
-      const response = await studyService.getStudyById(studyId);
-      setStudy(response.data);
-    } catch (err) {
-      console.error('Error loading study:', err);
-      setError('Failed to load study information');
-    }
-  };
-
   const loadParticipants = React.useCallback(async () => {
     if (!studyId) return;
     try {
@@ -111,6 +77,40 @@ const CreateEvaluationTask = () => {
       setParticipantsRefreshing(false);
     }
   }, [studyId]);
+
+  useEffect(() => {
+    if (!studyId) {
+      setError('Study ID is required. Please create evaluation tasks from within a study.');
+      return;
+    }
+    loadStudyData();
+    loadParticipants();
+    loadStudyArtifacts();
+  }, [studyId, loadParticipants]);
+
+  useEffect(() => {
+    if (activeStep === 2) {
+      loadParticipants();
+    }
+  }, [activeStep, loadParticipants]);
+
+  // Reset selected artifacts when artifact type changes
+  useEffect(() => {
+    setTask(prev => ({
+      ...prev,
+      artifacts: []
+    }));
+  }, [taskType.artifactType]);
+
+  const loadStudyData = async () => {
+    try {
+      const response = await studyService.getStudyById(studyId);
+      setStudy(response.data);
+    } catch (err) {
+      console.error('Error loading study:', err);
+      setError('Failed to load study information');
+    }
+  };
 
   const loadStudyArtifacts = async () => {
     try {
