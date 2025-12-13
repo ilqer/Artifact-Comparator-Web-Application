@@ -273,6 +273,72 @@ const SubmissionReviewDetail = () => {
         </Alert>
       )}
 
+      <Grid container spacing={3} sx={{ mb: 3 }} justifyContent="center">
+        <Grid item xs={12} md={6} lg={4} sx={{ 
+          ml: { 
+            xs: 0, 
+            md: 0, 
+            lg: 'calc((100% - 66.666%) / 2)' 
+          } 
+        }}>
+          <Stack spacing={3}>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography variant="subtitle2" color="text.secondary">
+                  Participant
+                </Typography>
+                <Typography variant="h6" fontWeight={700}>
+                  {assignment?.participantName}
+                  {assignment?.participantUsername ? ` (${assignment?.participantUsername})` : ''}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Participant ID #{assignment?.participantId}
+                </Typography>
+                {detail.participantEmail && (
+                  <Typography variant="body2" color="text.secondary">
+                    {detail.participantEmail}
+                  </Typography>
+                )}
+                <Divider sx={{ my: 2 }} />
+                <Typography variant="subtitle2" color="text.secondary">
+                  Task
+                </Typography>
+                <Typography variant="body1" fontWeight={600}>
+                  {detail?.task?.title}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Task ID #{detail?.task?.id} · {detail?.taskType?.artifactType}
+                </Typography>
+                {detail.studyTitle && (
+                  <>
+                    <Divider sx={{ my: 2 }} />
+                    <Typography variant="subtitle2" color="text.secondary">
+                      Study
+                    </Typography>
+                    <Typography variant="body1" fontWeight={600}>
+                      {detail.studyTitle}
+                    </Typography>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            {detail.task?.instructions && (
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="h6" fontWeight={600} gutterBottom>
+                    Task Instructions
+                  </Typography>
+                  <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+                    {detail.task.instructions}
+                  </Typography>
+                </CardContent>
+              </Card>
+            )}
+          </Stack>
+        </Grid>
+      </Grid>
+
       <Grid container spacing={3} justifyContent="center">
         <Grid item xs={12} lg={8} sx={{ maxWidth: '100%' }}>
           <Stack spacing={3}>
@@ -416,64 +482,6 @@ const SubmissionReviewDetail = () => {
                 allowTagging
               />
             </Paper>
-          </Stack>
-        </Grid>
-
-        <Grid item xs={12} lg={4} sx={{ maxWidth: '100%' }}>
-          <Stack spacing={3}>
-            <Card variant="outlined">
-              <CardContent>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Participant
-                </Typography>
-                <Typography variant="h6" fontWeight={700}>
-                  {assignment?.participantName}
-                  {assignment?.participantUsername ? ` (${assignment?.participantUsername})` : ''}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Participant ID #{assignment?.participantId}
-                </Typography>
-                {detail.participantEmail && (
-                  <Typography variant="body2" color="text.secondary">
-                    {detail.participantEmail}
-                  </Typography>
-                )}
-                <Divider sx={{ my: 2 }} />
-                <Typography variant="subtitle2" color="text.secondary">
-                  Task
-                </Typography>
-                <Typography variant="body1" fontWeight={600}>
-                  {detail?.task?.title}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Task ID #{detail?.task?.id} · {detail?.taskType?.artifactType}
-                </Typography>
-                {detail.studyTitle && (
-                  <>
-                    <Divider sx={{ my: 2 }} />
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Study
-                    </Typography>
-                    <Typography variant="body1" fontWeight={600}>
-                      {detail.studyTitle}
-                    </Typography>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
-            {detail.task?.instructions && (
-              <Card variant="outlined">
-                <CardContent>
-                  <Typography variant="h6" fontWeight={600} gutterBottom>
-                    Task Instructions
-                  </Typography>
-                  <Typography variant="body2">
-                    {detail.task.instructions}
-                  </Typography>
-                </CardContent>
-              </Card>
-            )}
           </Stack>
         </Grid>
       </Grid>
