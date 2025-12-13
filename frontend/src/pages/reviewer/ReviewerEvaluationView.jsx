@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Alert,
+  AppBar,
   Box,
   Button,
   Card,
@@ -9,6 +10,7 @@ import {
   Chip,
   CircularProgress,
   Container,
+  CssBaseline,
   Divider,
   FormControl,
   FormControlLabel,
@@ -21,11 +23,13 @@ import {
   Snackbar,
   Stack,
   TextField,
+  Toolbar,
   Typography,
   Paper,
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow
 } from '@mui/material';
@@ -33,6 +37,8 @@ import { ArrowBack } from '@mui/icons-material';
 import ArtifactCard from '../../components/evaluation/ArtifactCard';
 import AnnotationPanel from '../../components/evaluation/AnnotationPanel';
 import { reviewerEvaluationService } from '../../services/api';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const statusOptions = [
   { value: 'VALID', label: 'Valid Evaluation' },
@@ -156,40 +162,100 @@ const ReviewerEvaluationView = () => {
     return String(value);
   };
 
-  const renderDynamicAnswer = (criterion) => {
-    const value = answers[criterion.id];
-    if (value === null || value === undefined) {
-      return '—';
-    }
-    if (Array.isArray(value)) {
-      return value.length ? value.join(', ') : '—';
-    }
-    if (typeof value === 'boolean') {
-      return value ? 'Yes' : 'No';
-    }
-    return String(value);
-  };
-
   if (loading) {
     return (
-      <Container maxWidth="xl" sx={{ py: 6 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 10 }}>
-          <CircularProgress />
+      <AppTheme>
+        <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+          <CssBaseline />
+          <AppBar
+            position="fixed"
+            sx={{
+              bgcolor: 'background.paper',
+              borderBottom: 1,
+              borderColor: 'divider',
+            }}
+            elevation={0}
+          >
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
+                Reviewer Evaluation View
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box
+            component="main"
+            sx={{
+              flexGrow: 1,
+              bgcolor: 'background.default',
+              minHeight: '100vh',
+              pt: 3,
+              pb: 6,
+              px: 3,
+            }}
+          >
+            <Toolbar />
+            <Container maxWidth="xl">
+              <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 10 }}>
+                <CircularProgress />
+              </Box>
+            </Container>
+          </Box>
         </Box>
-      </Container>
+      </AppTheme>
     );
   }
 
   if (error && !detail) {
     return (
-      <Container maxWidth="md" sx={{ py: 6 }}>
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </Alert>
-        <Button variant="outlined" onClick={() => navigate(-1)}>
-          Go Back
-        </Button>
-      </Container>
+      <AppTheme>
+        <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+          <CssBaseline />
+          <AppBar
+            position="fixed"
+            sx={{
+              bgcolor: 'background.paper',
+              borderBottom: 1,
+              borderColor: 'divider',
+            }}
+            elevation={0}
+          >
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
+                Reviewer Evaluation View
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box
+            component="main"
+            sx={{
+              flexGrow: 1,
+              bgcolor: 'background.default',
+              minHeight: '100vh',
+              pt: 3,
+              pb: 6,
+              px: 3,
+            }}
+          >
+            <Toolbar />
+            <Container maxWidth="md">
+              <Alert severity="error" sx={{ mb: 3 }}>
+                {error}
+              </Alert>
+              <Button variant="outlined" onClick={() => navigate(-1)}>
+                Go Back
+              </Button>
+            </Container>
+          </Box>
+        </Box>
+      </AppTheme>
     );
   }
 
@@ -212,28 +278,22 @@ const ReviewerEvaluationView = () => {
     id: artifact.artifactId || artifact.id
   }));
 
-  return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
-        <IconButton onClick={() => navigate(-1)}>
-          <ArrowBack />
-        </IconButton>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>
-            Reviewer Evaluation View
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {detail?.task?.title} — {assignment?.participantName || `Participant #${assignment?.participantId}`}
-          </Typography>
-        </Box>
-        <Chip
-          label={assignment?.status}
-          color="primary"
-          variant="outlined"
-          sx={{ ml: 'auto' }}
-        />
-      </Stack>
+  const renderDynamicAnswer = (criterion) => {
+    const value = answers[criterion.id];
+    if (value === null || value === undefined) {
+      return '—';
+    }
+    if (Array.isArray(value)) {
+      return value.length ? value.join(', ') : '—';
+    }
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+    return String(value);
+  };
 
+  const content = (
+    <Container maxWidth="xl">
       {isBlindedTask && (
         <Alert severity="info" sx={{ mb: 3 }}>
           Blinded Mode: Participant identity has been anonymized. Only aliases are shown to reviewers.
@@ -249,7 +309,15 @@ const ReviewerEvaluationView = () => {
       <Grid container spacing={3}>
         <Grid item xs={12} lg={8}>
           <Stack spacing={3}>
-            <Paper sx={{ p: 2 }} elevation={0}>
+            <Paper 
+              variant="outlined" 
+              sx={{ 
+                p: 3,
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2
+              }}
+            >
               <Typography variant="h6" fontWeight={600} gutterBottom>
                 Artifacts
               </Typography>
@@ -271,67 +339,94 @@ const ReviewerEvaluationView = () => {
               </Grid>
             </Paper>
 
-            <Paper sx={{ p: 2 }} elevation={0}>
+            <Paper 
+              variant="outlined" 
+              sx={{ 
+                p: 3,
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2
+              }}
+            >
               <Typography variant="h6" fontWeight={600} gutterBottom>
                 Participant Criteria Responses
               </Typography>
               {dynamicCriteria.length > 0 ? (
                 <Stack spacing={2}>
                   {dynamicCriteria.map((criterion) => (
-                    <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
+                    <Card 
+                      key={criterion.id} 
+                      variant="outlined" 
+                      sx={{ 
+                        p: 2,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        borderRadius: 2
+                      }}
+                    >
                       <Typography variant="subtitle1" fontWeight={600}>
                         {criterion.name || 'Criterion'}
                       </Typography>
                       {criterion.description && (
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                           {criterion.description}
                         </Typography>
                       )}
-                      <Typography variant="body2" sx={{ mt: 1 }}>
+                      <Typography variant="body2" sx={{ mt: 1.5 }}>
                         <strong>Response:</strong> {renderDynamicAnswer(criterion)}
                       </Typography>
                       {criterion.required && (
                         <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
                       )}
-                    </Paper>
+                    </Card>
                   ))}
                 </Stack>
               ) : scoresWithCriteria.length > 0 ? (
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Criterion</TableCell>
-                      <TableCell>Response</TableCell>
-                      <TableCell>Notes</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {scoresWithCriteria.map((score) => (
-                      <TableRow key={score.id}>
-                        <TableCell sx={{ maxWidth: 240 }}>
-                          <Typography variant="subtitle2">{score.criteria?.name || 'Criterion'}</Typography>
-                          {score.criteria?.isRequired && (
-                            <Chip label="Required" size="small" color="warning" sx={{ mt: 0.5 }} />
-                          )}
-                        </TableCell>
-                        <TableCell>{renderScoreValue(score.value)}</TableCell>
-                        <TableCell>{score.notes || '—'}</TableCell>
+                <TableContainer component={Paper} variant="outlined" sx={{ mt: 2, borderRadius: 2 }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell><strong>Criterion</strong></TableCell>
+                        <TableCell><strong>Response</strong></TableCell>
+                        <TableCell><strong>Notes</strong></TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHead>
+                    <TableBody>
+                      {scoresWithCriteria.map((score) => (
+                        <TableRow key={score.id}>
+                          <TableCell sx={{ maxWidth: 240 }}>
+                            <Typography variant="subtitle2">{score.criteria?.name || 'Criterion'}</Typography>
+                            {score.criteria?.isRequired && (
+                              <Chip label="Required" size="small" color="warning" sx={{ mt: 0.5 }} />
+                            )}
+                          </TableCell>
+                          <TableCell>{renderScoreValue(score.value)}</TableCell>
+                          <TableCell>{score.notes || '—'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
               ) : (
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
                   No criteria responses were recorded.
                 </Typography>
               )}
             </Paper>
 
-            <Paper sx={{ p: 2 }} elevation={0}>
+            <Paper 
+              variant="outlined" 
+              sx={{ 
+                p: 3,
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2
+              }}
+            >
               <Typography variant="h6" fontWeight={600} gutterBottom>
                 Participant Notes & Metadata
               </Typography>
-              <Grid container spacing={2}>
+              <Grid container spacing={2} sx={{ mt: 1 }}>
                 <Grid item xs={12} md={6}>
                   <InfoCard
                     title="Submitted At"
@@ -375,47 +470,40 @@ const ReviewerEvaluationView = () => {
               </Grid>
             </Paper>
 
-            <Paper sx={{ p: 2 }} elevation={0}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-                <Typography variant="h6" fontWeight={600}>
-                  Participant Annotations
-                </Typography>
-                <Chip label={`${annotations.length} annotations`} size="small" />
-              </Stack>
-              <AnnotationPanel
-                annotations={annotations}
-                artifacts={annotationArtifacts}
-                readOnly
-                allowTagging
-              />
-            </Paper>
           </Stack>
         </Grid>
 
         <Grid item xs={12} lg={4}>
           <Stack spacing={3}>
-            <Card variant="outlined">
-              <CardContent>
-                <Typography variant="subtitle2" color="text.secondary">
+            <Card 
+              variant="outlined" 
+              sx={{ 
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2
+              }}
+            >
+              <CardContent sx={{ p: 3 }}>
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
                   Participant
                 </Typography>
-                <Typography variant="h6" fontWeight={700}>
+                <Typography variant="h6" fontWeight={700} sx={{ mb: 0.5 }}>
                   {assignment?.participantName}
                   {assignment?.participantUsername ? ` (${assignment?.participantUsername})` : ''}
                 </Typography>
                 {isBlindedTask && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
                     Identity hidden due to blinded mode
                   </Typography>
                 )}
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                   Participant ID #{assignment?.participantId}
                 </Typography>
                 <Divider sx={{ my: 2 }} />
-                <Typography variant="subtitle2" color="text.secondary">
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
                   Task
                 </Typography>
-                <Typography variant="body1" fontWeight={600}>
+                <Typography variant="body1" fontWeight={600} sx={{ mb: 0.5 }}>
                   {detail?.task?.title}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
@@ -424,13 +512,22 @@ const ReviewerEvaluationView = () => {
               </CardContent>
             </Card>
 
-            <Card variant="outlined">
-              <CardContent>
+            <Card 
+              variant="outlined" 
+              sx={{ 
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2
+              }}
+            >
+              <CardContent sx={{ p: 3 }}>
                 <Typography variant="h6" fontWeight={600} gutterBottom>
                   Reviewer Controls
                 </Typography>
-                <FormControl component="fieldset" sx={{ mb: 2 }}>
-                  <FormLabel component="legend">Evaluation Status</FormLabel>
+                <FormControl component="fieldset" sx={{ mb: 3, width: '100%' }}>
+                  <FormLabel component="legend" sx={{ mb: 1 }}>
+                    Evaluation Status
+                  </FormLabel>
                   <RadioGroup
                     value={form.status}
                     onChange={(e) => handleFormChange('status', e.target.value)}
@@ -446,7 +543,7 @@ const ReviewerEvaluationView = () => {
                   </RadioGroup>
                 </FormControl>
 
-                <Box sx={{ mb: 2 }}>
+                <Box sx={{ mb: 3 }}>
                   <Typography gutterBottom>
                     Evaluation Quality Score: <strong>{form.quality}</strong>
                   </Typography>
@@ -460,8 +557,9 @@ const ReviewerEvaluationView = () => {
                     step={1}
                     valueLabelDisplay="auto"
                     marks
+                    sx={{ mt: 2 }}
                   />
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
                     1 = Very Low Quality, 5 = Excellent Quality
                   </Typography>
                 </Box>
@@ -473,9 +571,10 @@ const ReviewerEvaluationView = () => {
                   fullWidth
                   value={form.notes}
                   onChange={(e) => handleFormChange('notes', e.target.value)}
+                  sx={{ mb: 3 }}
                 />
 
-                <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
+                <Stack direction="row" spacing={2}>
                   <Button
                     variant="contained"
                     fullWidth
@@ -490,13 +589,36 @@ const ReviewerEvaluationView = () => {
                 </Stack>
 
                 {detail?.reviewedAt && (
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
                     Last reviewed at {formatDateTime(detail.reviewedAt)}
                     {detail.reviewedByName && ` by ${detail.reviewedByName}`}
                   </Typography>
                 )}
               </CardContent>
             </Card>
+
+            <Paper 
+              variant="outlined" 
+              sx={{ 
+                p: 3,
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2
+              }}
+            >
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                <Typography variant="h6" fontWeight={600}>
+                  Participant Annotations
+                </Typography>
+                <Chip label={`${annotations.length} annotations`} size="small" />
+              </Stack>
+              <AnnotationPanel
+                annotations={annotations}
+                artifacts={annotationArtifacts}
+                readOnly
+                allowTagging
+              />
+            </Paper>
           </Stack>
         </Grid>
       </Grid>
@@ -509,19 +631,84 @@ const ReviewerEvaluationView = () => {
       />
     </Container>
   );
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        <CssBaseline />
+        <AppBar
+          position="fixed"
+          sx={{
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+          elevation={0}
+        >
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+              <ArrowBack />
+            </IconButton>
+            <Box sx={{ flexGrow: 1 }}>
+              <Typography variant="h6" noWrap sx={{ fontWeight: 600 }}>
+                Reviewer Evaluation View
+              </Typography>
+              {detail && (
+                <Typography variant="body2" color="text.secondary" noWrap>
+                  {detail?.task?.title} — {assignment?.participantName || `Participant #${assignment?.participantId}`}
+                </Typography>
+              )}
+            </Box>
+            {assignment?.status && (
+              <Chip
+                label={assignment.status}
+                color="primary"
+                variant="outlined"
+                size="small"
+                sx={{ mr: 2 }}
+              />
+            )}
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box
+          component="main"
+          sx={{
+            flexGrow: 1,
+            bgcolor: 'background.default',
+            minHeight: '100vh',
+            pt: 3,
+            pb: 6,
+            px: 3,
+          }}
+        >
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+    </AppTheme>
+  );
 };
 
 const InfoCard = ({ title, value, subtitle }) => (
-  <Card variant="outlined">
-    <CardContent>
-      <Typography variant="caption" color="text.secondary">
+  <Card 
+    variant="outlined" 
+    sx={{ 
+      border: '1px solid',
+      borderColor: 'divider',
+      borderRadius: 2,
+      height: '100%'
+    }}
+  >
+    <CardContent sx={{ p: 2 }}>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
         {title}
       </Typography>
-      <Typography variant="h6" fontWeight={600}>
+      <Typography variant="h6" fontWeight={600} sx={{ mb: subtitle ? 0.5 : 0 }}>
         {value || '—'}
       </Typography>
       {subtitle && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           {subtitle}
         </Typography>
       )}
