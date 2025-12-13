@@ -37,6 +37,7 @@ public class UserDTO {
     private Boolean researcherRequested;
     private Boolean researcherRejected;
     private String geminiApiKey; // Only for researchers
+    private boolean emailVerified;
     
     public static UserDTO fromEntity(User user) {
         UserDTO dto = new UserDTO();
@@ -52,58 +53,8 @@ public class UserDTO {
         dto.setReactivationRejected(user.getReactivationRejected());
         dto.setGeminiApiKey(user.getGeminiApiKey());
         dto.setLastLoginAt(user.getLastLoginAt());
+        dto.setEmailVerified(user.isEmailVerified());
         // researcherRequested and researcherRejected will be set separately by UserService
         return dto;
     }
-}
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class RegisterRequest {
-    @NotBlank(message = "Username is required")
-    @Size(min = 3, max = 30, message = "Username must be between 3 and 30 characters")
-    private String username;
-    
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email should be valid")
-    private String email;
-    
-    @NotBlank(message = "Password is required")
-    @Size(min = 6, max = 30, message = "Password must be between 6 and 30 characters")
-    private String password;
-    
-    @NotBlank(message = "Full name is required")
-    private String fullName;
-    
-    private User.Role role;
-}
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class LoginRequest {
-    @NotBlank(message = "Username is required")
-    private String username;
-    
-    @NotBlank(message = "Password is required")
-    private String password;
-}
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class UpdateUserRequest {
-    private String email;
-    private String fullName;
-    private String currentPassword;
-    private String newPassword;
-}
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class AuthResponse {
-    private String token;
-    private UserDTO user;
 }

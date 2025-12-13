@@ -4,6 +4,7 @@ import com.artifactcomparator.dto.MessageResponse;
 import com.artifactcomparator.dto.UserDTO;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.security.JwtUtil;
+import com.artifactcomparator.service.AuthService;
 import com.artifactcomparator.service.UserService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -22,8 +23,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.artifactcomparator.dto.MessageResponse;
 
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -34,6 +35,9 @@ public class AuthController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private AuthService authService;
     
     @Autowired
     private AuthenticationManager authenticationManager;
@@ -45,21 +49,10 @@ public class AuthController {
     private JwtUtil jwtUtil;
     
     @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<?> register(@Valid @RequestBody com.artifactcomparator.dto.RegisterRequest request) {
         logger.info("Registration attempt for username: {}", request.getUsername());
         try {
-            User user = new User();
-            user.setUsername(request.getUsername());
-            user.setEmail(request.getEmail());
-            user.setPassword(request.getPassword());
-            user.setFullName(request.getFullName());
-            // Default to participant role; if RESEARCHER requested, create a researcher request
-            user.setRole(User.Role.PARTICIPANT);
-            if (request.getRole() == User.Role.REVIEWER) {
-                user.setRole(User.Role.REVIEWER);
-            }
-            
-            User createdUser = userService.createUser(user);
+            User createdUser = authService.register(request);
             
             // If RESEARCHER role was requested, create a researcher request
             if (request.getRole() == User.Role.RESEARCHER) {
@@ -78,27 +71,50 @@ public class AuthController {
     }
     
     @PostMapping("/login")
-public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
-    logger.info("Login attempt for username: {}", request.getUsername());
-    try {
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
-        );
-        
-        userService.updateLastLogin(request.getUsername());
-        UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUsername());
-        String token = jwtUtil.generateToken(userDetails);
-        UserDTO userDTO = userService.getUserByUsername(request.getUsername());
+    public ResponseEntity<?> login(@Valid @RequestBody com.artifactcomparator.dto.LoginRequest request) {
+        logger.info("Login attempt for username: {}", request.getUsername());
+        try {
+            UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUsername());
+            UserDTO userDTO = userService.getUserByUsername(request.getUsername());
 
-        logger.info("Login successful: {}", request.getUsername());
-        // Return user data regardless of active status - frontend will handle it
-        return ResponseEntity.ok(new AuthResponse(token, userDTO));
-    } catch (Exception e) {
-        logger.error("Login failed for {}: {}", request.getUsername(), e.getMessage());
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new ErrorResponse("Invalid username or password"));
+            if (!userDTO.isEmailVerified()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse("Email not verified"));
+            }
+
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
+            );
+            
+            userService.updateLastLogin(request.getUsername());
+            String token = jwtUtil.generateToken(userDetails);
+
+            logger.info("Login successful: {}", request.getUsername());
+            // Return user data regardless of active status - frontend will handle it
+            return ResponseEntity.ok(new com.artifactcomparator.dto.AuthResponse(token, userDTO));
+        } catch (Exception e) {
+            logger.error("Login failed for {}: {}", request.getUsername(), e.getMessage());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ErrorResponse("Invalid username or password"));
+        }
     }
-}
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<?> verifyEmail(@RequestBody Map<String, String> request) {
+        try {
+            // Frontend sends { "email": "...", "code": "..." }
+            authService.verifyEmail(request.get("email"), request.get("code"));
+            return ResponseEntity.ok(Map.of("message", "Email verified successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<?> resend(@RequestBody Map<String, String> request) {
+        authService.resendCode(request.get("email"));
+        return ResponseEntity.ok(Map.of("message", "Code sent"));
+    }
+
     // User requests reactivation (no auth needed since account is deactivated)
     @PostMapping("/request-reactivation")
     public ResponseEntity<?> requestReactivation(@Valid @RequestBody ReactivationRequest request) {
@@ -119,47 +135,6 @@ public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
                     .body(new ErrorResponse(e.getMessage()));
         }
     }
-}
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class RegisterRequest {
-    @NotBlank(message = "Username is required")
-    @Size(min = 3, max = 30, message = "Username must be between 3 and 30 characters")
-    private String username;
-    
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email should be valid")
-    private String email;
-    
-    @NotBlank(message = "Password is required")
-    @Size(min = 6, max = 30, message = "Password must be between 6 and 30 characters")
-    private String password;
-    
-    @NotBlank(message = "Full name is required")
-    private String fullName;
-    
-    private User.Role role;
-}
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class LoginRequest {
-    @NotBlank(message = "Username is required")
-    private String username;
-    
-    @NotBlank(message = "Password is required")
-    private String password;
-}
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class AuthResponse {
-    private String token;
-    private UserDTO user;
 }
 
 @Data

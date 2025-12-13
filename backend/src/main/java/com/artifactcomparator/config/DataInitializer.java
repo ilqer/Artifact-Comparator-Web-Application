@@ -29,6 +29,7 @@ public class DataInitializer implements CommandLineRunner {
             admin.setFullName("Efe Admin");
             admin.setRole(User.Role.ADMIN);
             admin.setActive(true);
+            admin.setEmailVerified(true);
             userRepository.save(admin);
             logger.info("Default admin user created - Username: efe, Password: efeefe123");
         } else {

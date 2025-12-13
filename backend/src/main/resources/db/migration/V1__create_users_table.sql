@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMP,
     reactivation_requested BOOLEAN NOT NULL DEFAULT FALSE,
     reactivation_rejected BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verified BOOLEAN DEFAULT FALSE,
+    verification_code VARCHAR(10),
+    verification_expiry TIMESTAMP,
     CHECK (role IN ('ADMIN', 'RESEARCHER', 'PARTICIPANT', 'REVIEWER'))
 );
 
