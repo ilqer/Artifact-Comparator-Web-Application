@@ -446,6 +446,7 @@ public class QuestionnaireService {
         List<QuestionnaireStudyDTO> linkedStudies = studyQuizRepository.findByQuestionnaireId(questionnaire.getId())
                 .stream()
                 .map(studyQuiz -> QuestionnaireStudyDTO.builder()
+                        .studyQuizId(studyQuiz.getId())
                         .studyId(studyQuiz.getStudy().getId())
                         .studyTitle(studyQuiz.getStudy().getTitle())
                         .studyStatus(studyQuiz.getStudy().getStatus().name())

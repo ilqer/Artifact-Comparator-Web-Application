@@ -2,26 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Box, Container, Paper, Typography, Button, Card, CardContent,
-  Chip, Stack, Divider, CircularProgress, Alert, FormControl,
-  TextField, Checkbox, FormControlLabel, MenuItem,
-  Select, InputLabel, List, ListItem, ListItemText, ListItemIcon,
-  Dialog, DialogTitle, DialogContent, DialogActions, Snackbar
+  Chip, Stack, Divider, CircularProgress, Alert,
+  TextField, List, ListItem, ListItemText, ListItemIcon,
+  Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
+  Checkbox
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon, Send as SendIcon,
   Person as PersonIcon, CheckCircle as CheckCircleIcon
 } from '@mui/icons-material';
 import { questionnaireService } from '../../services/questionnaireService';
-import { quizAssignmentService, userService, studyService } from '../../services/api';
+import { studyService } from '../../services/api';
 
 const AssignQuiz = () => {
   const navigate = useNavigate();
   const { questionnaireId, studyId: routeStudyId, studyQuizId } = useParams();
-  const isStudyScoped = Boolean(routeStudyId && studyQuizId);
+  const isRouteStudyScoped = Boolean(routeStudyId && studyQuizId);
 
   const [questionnaire, setQuestionnaire] = useState(null);
   const [participants, setParticipants] = useState([]);
-  const [studies, setStudies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -29,43 +28,45 @@ const AssignQuiz = () => {
 
   // Form state
   const [selectedParticipants, setSelectedParticipants] = useState([]);
-  const [selectedStudyId, setSelectedStudyId] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [maxAttempts, setMaxAttempts] = useState(1);
-  const [allowRetake, setAllowRetake] = useState(false);
   const [notes, setNotes] = useState('');
 
   // Result dialog
   const [resultDialog, setResultDialog] = useState({ open: false, result: null });
   const [studyContext, setStudyContext] = useState(null);
-  const [studyQuizDetails, setStudyQuizDetails] = useState(null);
 
   useEffect(() => {
-    if (isStudyScoped) {
+    if (isRouteStudyScoped) {
       loadStudyScopedData();
     } else if (questionnaireId) {
-      loadStandaloneData();
+      loadQuestionnaireAndStudy();
+    } else {
+      setError('Quiz not found');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [questionnaireId, isStudyScoped, routeStudyId, studyQuizId]);
+  }, [questionnaireId, isRouteStudyScoped, routeStudyId, studyQuizId]);
 
-  const loadStandaloneData = async () => {
+  const loadQuestionnaireAndStudy = async () => {
     try {
       setLoading(true);
       setError('');
-      const [questionnaireRes, usersRes, studiesRes] = await Promise.all([
-        questionnaireService.getQuestionnaireById(questionnaireId),
-        userService.getAllUsers(),
-        studyService.getMyStudies()
-      ]);
+      const questionnaireRes = await questionnaireService.getQuestionnaireById(questionnaireId);
+      const questionnaireData = questionnaireRes.data;
+      setQuestionnaire(questionnaireData);
 
-      setQuestionnaire(questionnaireRes.data);
-      const participantsList = usersRes.data.filter(
-        (u) => u.role === 'PARTICIPANT' && u.active
-      );
-      setParticipants(participantsList);
-      setStudies(studiesRes.data);
-      setStudyContext(null);
+      const linkedStudy = questionnaireData.linkedStudies?.[0];
+      if (!linkedStudy) {
+        setError('This quiz is not linked to any study. Attach it to a study before assigning participants.');
+        setParticipants([]);
+        setStudyContext(null);
+        return;
+      }
+
+      await loadStudyParticipants(linkedStudy.studyId);
+      setStudyContext({
+        studyId: linkedStudy.studyId,
+        studyTitle: linkedStudy.studyTitle,
+        studyQuizId: linkedStudy.studyQuizId
+      });
     } catch (err) {
       setError('Failed to load data');
       console.error(err);
@@ -84,7 +85,6 @@ const AssignQuiz = () => {
       ]);
 
       const studyData = studyRes.data;
-      setStudyContext(studyData);
       const quizzes = studyData?.quizzes || [];
       const attachedQuiz = quizzes.find(
         (quiz) => String(quiz.id) === String(studyQuizId)
@@ -95,7 +95,6 @@ const AssignQuiz = () => {
         return;
       }
 
-      setStudyQuizDetails(attachedQuiz);
       const questionnaireRes = await questionnaireService.getQuestionnaireById(
         attachedQuiz.questionnaireId
       );
@@ -118,15 +117,38 @@ const AssignQuiz = () => {
         }));
 
       setParticipants(enrolledParticipants);
-      setStudies([]);
       setSelectedParticipants([]);
-      setSelectedStudyId(routeStudyId);
+      setStudyContext({
+        studyId: routeStudyId,
+        studyTitle: studyData.title,
+        studyQuizId,
+      });
     } catch (err) {
       console.error('Error loading study quiz data:', err);
       setError(err.response?.data?.message || 'Failed to load study quiz data');
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadStudyParticipants = async (studyId) => {
+    const enrollmentsRes = await studyService.getStudyEnrollments(studyId);
+    const eligibleStatuses = new Set([
+      'INVITED',
+      'ENROLLED',
+      'IN_PROGRESS',
+      'COMPLETED'
+    ]);
+    const enrolledParticipants = (enrollmentsRes.data || [])
+      .filter((enrollment) => eligibleStatuses.has(enrollment.status))
+      .map((enrollment) => ({
+        id: enrollment.participantId,
+        fullName: enrollment.participantName,
+        email: enrollment.participantEmail,
+        status: enrollment.status
+      }));
+    setParticipants(enrolledParticipants);
+    setSelectedParticipants([]);
   };
 
   const handleParticipantToggle = (participantId) => {
@@ -148,6 +170,11 @@ const AssignQuiz = () => {
   };
 
   const handleSubmit = async () => {
+    if (!studyContext) {
+      setError('This quiz must be linked to a study before assigning participants.');
+      return;
+    }
+
     if (selectedParticipants.length === 0) {
       setError('Please select at least one participant');
       return;
@@ -160,36 +187,21 @@ const AssignQuiz = () => {
       const payload = {
         participantIds: selectedParticipants,
         dueDate: dueDate ? new Date(dueDate).toISOString() : null,
-        maxAttempts,
-        allowRetake,
+        maxAttempts: 1,
+        allowRetake: false,
         notes: notes.trim() || null
       };
 
-      let response;
-      if (isStudyScoped) {
-        response = await studyService.assignStudyQuiz(routeStudyId, studyQuizId, payload);
-      } else {
-        const assignmentData = {
-          questionnaireId: questionnaire ? questionnaire.id : parseInt(questionnaireId, 10),
-          participantIds: selectedParticipants,
-          studyId: selectedStudyId || null,
-          dueDate: payload.dueDate,
-          maxAttempts: payload.maxAttempts,
-          allowRetake: payload.allowRetake,
-          notes: payload.notes
-        };
-        response = await quizAssignmentService.assignQuiz(assignmentData);
-      }
+      const response = await studyService.assignStudyQuiz(
+        studyContext.studyId,
+        studyContext.studyQuizId,
+        payload
+      );
+
       setResultDialog({ open: true, result: response.data });
 
-      // Reset form
       setSelectedParticipants([]);
-      if (!isStudyScoped) {
-        setSelectedStudyId('');
-      }
-      setDueDate(null);
-      setMaxAttempts(1);
-      setAllowRetake(false);
+      setDueDate('');
       setNotes('');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to assign quiz');
@@ -208,10 +220,12 @@ const AssignQuiz = () => {
   };
 
   const navigateBack = () => {
-    if (isStudyScoped) {
-      navigate(`/researcher/study/${routeStudyId}?tab=quizzes`);
+    if (studyContext) {
+      navigate(`/researcher/study/${studyContext.studyId}?tab=quizzes`);
+    } else if (questionnaire?.id || questionnaireId) {
+      navigate(`/researcher/questionnaires/${questionnaire?.id || questionnaireId}`);
     } else {
-      navigate(`/researcher/questionnaires/${questionnaireId}`);
+      navigate('/researcher/questionnaires');
     }
   };
 
@@ -246,7 +260,7 @@ const AssignQuiz = () => {
             onClick={navigateBack}
             sx={{ mb: 2 }}
           >
-            {isStudyScoped ? 'Back to Study' : 'Back to Questionnaire'}
+            {studyContext ? 'Back to Study' : 'Back to Questionnaire'}
           </Button>
 
           <Typography variant="h4" fontWeight={700} gutterBottom>
@@ -262,9 +276,9 @@ const AssignQuiz = () => {
             {error}
           </Alert>
         )}
-        {isStudyScoped && studyContext && (
+        {studyContext && (
           <Alert severity="info" sx={{ mb: 3 }}>
-            Assigning quiz within study "{studyContext.title}"
+            Assigning quiz within study "{studyContext.studyTitle}"
           </Alert>
         )}
 
@@ -319,33 +333,14 @@ const AssignQuiz = () => {
               <Divider sx={{ mb: 3 }} />
 
               <Stack spacing={3}>
-                {isStudyScoped ? (
-                  <TextField
-                    label="Study"
-                    value={studyContext?.title || 'Study'}
-                    fullWidth
-                    InputProps={{ readOnly: true }}
-                    helperText="This quiz belongs to the selected study."
-                  />
-                ) : (
-                  <FormControl fullWidth>
-                    <InputLabel>Study (Optional)</InputLabel>
-                    <Select
-                      value={selectedStudyId}
-                      onChange={(e) => setSelectedStudyId(e.target.value)}
-                      label="Study (Optional)"
-                    >
-                      <MenuItem value="">
-                        <em>None - Standalone Quiz</em>
-                      </MenuItem>
-                      {studies.map((study) => (
-                        <MenuItem key={study.id} value={study.id}>
-                          {study.title}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                )}
+                <TextField
+                  label="Study"
+                  value={studyContext?.studyTitle || 'Not linked to a study'}
+                  fullWidth
+                  InputProps={{ readOnly: true }}
+                  helperText="Quizzes can only be assigned within their study."
+                  error={!studyContext}
+                />
 
                 <TextField
                   type="datetime-local"
@@ -360,26 +355,6 @@ const AssignQuiz = () => {
                     min: new Date().toISOString().slice(0, 16)
                   }}
                   helperText="Set a deadline for completing the quiz"
-                />
-
-                <TextField
-                  type="number"
-                  label="Maximum Attempts"
-                  value={maxAttempts}
-                  onChange={(e) => setMaxAttempts(Math.max(1, parseInt(e.target.value) || 1))}
-                  fullWidth
-                  inputProps={{ min: 1 }}
-                  helperText="Number of times participants can take the quiz"
-                />
-
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={allowRetake}
-                      onChange={(e) => setAllowRetake(e.target.checked)}
-                    />
-                  }
-                  label="Allow retakes if failed"
                 />
 
                 <TextField
@@ -460,7 +435,7 @@ const AssignQuiz = () => {
               variant="contained"
               startIcon={submitting ? <CircularProgress size={20} /> : <SendIcon />}
               onClick={handleSubmit}
-              disabled={submitting || selectedParticipants.length === 0}
+              disabled={submitting || !studyContext || selectedParticipants.length === 0}
             >
               {submitting ? 'Assigning...' : 'Assign Quiz'}
             </Button>

@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder
 public class QuestionnaireStudyDTO {
+    private Long studyQuizId;
     private Long studyId;
     private String studyTitle;
     private String studyStatus;
