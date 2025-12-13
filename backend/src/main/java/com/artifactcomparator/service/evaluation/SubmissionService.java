@@ -11,15 +11,25 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -223,20 +233,47 @@ public class SubmissionService {
             row.put("startedAt", assignment.getStartedAt());
             row.put("submittedAt", assignment.getSubmittedAt());
             row.put("timeSpentSeconds", submission != null ? submission.getTimeSpentSeconds() : null);
-            row.put("snapshotDecision", submission != null ? submission.getSnapshotDecision() : null);
-            row.put("snapshotExplanation", submission != null ? submission.getSnapshotExplanation() : null);
-            row.put("snapshotConfidence", submission != null ? submission.getSnapshotConfidence() : null);
-            row.put("cloneRelationship", submission != null ? submission.getCloneRelationship() : null);
-            row.put("cloneSimilarity", submission != null ? submission.getCloneSimilarity() : null);
-            row.put("cloneNotes", submission != null ? submission.getCloneNotes() : null);
-            row.put("bugSeverity", submission != null ? submission.getBugSeverity() : null);
-            row.put("bugReproducible", submission != null ? submission.getBugReproducible() : null);
-            row.put("bugCategory", submission != null ? submission.getBugCategory() : null);
-            row.put("bugNotes", submission != null ? submission.getBugNotes() : null);
-            row.put("solidViolatedPrinciple", submission != null ? submission.getSolidViolatedPrinciple() : null);
-            row.put("solidViolationSeverity", submission != null ? submission.getSolidViolationSeverity() : null);
-            row.put("solidExplanation", submission != null ? submission.getSolidExplanation() : null);
-            row.put("solidSuggestedFix", submission != null ? submission.getSolidSuggestedFix() : null);
+            
+            // Reviewer evaluation information
+            row.put("reviewerStatus", submission != null && submission.getReviewerStatus() != null ? submission.getReviewerStatus().name() : null);
+            row.put("reviewerNotes", submission != null ? submission.getReviewerNotes() : null);
+            row.put("reviewerQualityScore", submission != null ? submission.getReviewerQualityScore() : null);
+            row.put("reviewedById", submission != null && submission.getReviewedBy() != null ? submission.getReviewedBy().getId() : null);
+            row.put("reviewedByName", submission != null && submission.getReviewedBy() != null ? submission.getReviewedBy().getFullName() : null);
+            row.put("reviewedAt", submission != null ? submission.getReviewedAt() : null);
+
+            // Participant Criteria Responses
+            List<Map<String, Object>> criteriaResponses = new ArrayList<>();
+            List<ScoreEntry> scores = scoreEntryRepository.findByAssignmentId(assignment.getId());
+            for (ScoreEntry score : scores) {
+                Map<String, Object> criteriaResponse = new LinkedHashMap<>();
+                CriteriaItem criteriaItem = score.getCriteriaItem();
+                criteriaResponse.put("criteriaName", criteriaItem != null ? criteriaItem.getName() : "Unknown");
+                criteriaResponse.put("criteriaId", criteriaItem != null ? criteriaItem.getId() : null);
+                criteriaResponse.put("value", score.getValue());
+                criteriaResponse.put("notes", score.getNotes());
+                criteriaResponses.add(criteriaResponse);
+            }
+            
+            // Also include dynamic criteria from submission answers if available
+            if (submission != null && submission.getAnswers() != null) {
+                JsonNode answers = submission.getAnswers();
+                if (task.getCriteria() != null) {
+                    for (EvaluationCriterionDefinition criterion : task.getCriteria()) {
+                        JsonNode answerValue = answers.get(criterion.getId().toString());
+                        if (answerValue != null && !answerValue.isNull()) {
+                            Map<String, Object> criteriaResponse = new LinkedHashMap<>();
+                            criteriaResponse.put("criteriaName", criterion.getName());
+                            criteriaResponse.put("criteriaId", criterion.getId());
+                            criteriaResponse.put("value", answerValue.isTextual() ? answerValue.asText() : answerValue.toString());
+                            criteriaResponse.put("notes", null);
+                            criteriaResponses.add(criteriaResponse);
+                        }
+                    }
+                }
+            }
+            
+            row.put("criteriaResponses", criteriaResponses);
 
             List<Map<String, Object>> annotationSummaries = new ArrayList<>();
             annotationRepository.findByAssignmentId(assignment.getId()).forEach(annotation -> {
@@ -264,6 +301,20 @@ public class SubmissionService {
                     data,
                     buildExportFileName(taskId, "json"),
                     "application/json"
+                );
+            } else if ("pdf".equalsIgnoreCase(format)) {
+                byte[] pdfData = exportSubmissionsAsPDF(task, rows);
+                return new SubmissionExportResult(
+                    pdfData,
+                    buildExportFileName(taskId, "pdf"),
+                    "application/pdf"
+                );
+            } else if ("xlsx".equalsIgnoreCase(format) || "excel".equalsIgnoreCase(format)) {
+                byte[] excelData = exportSubmissionsAsExcel(task, rows);
+                return new SubmissionExportResult(
+                    excelData,
+                    buildExportFileName(taskId, "xlsx"),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 );
             }
 
@@ -894,11 +945,7 @@ public class SubmissionService {
             "assignmentId", "participantId", "participantName", "participantEmail",
             "participantUsername", "status", "submitted",
             "assignedAt", "startedAt", "submittedAt",
-            "timeSpentSeconds", "snapshotDecision", "snapshotExplanation",
-            "snapshotConfidence", "cloneRelationship", "cloneSimilarity", "cloneNotes",
-            "bugSeverity", "bugReproducible", "bugCategory", "bugNotes",
-            "solidViolatedPrinciple", "solidViolationSeverity", "solidExplanation", "solidSuggestedFix",
-            "annotationCount", "annotations"
+            "timeSpentSeconds", "criteriaResponses", "annotationCount", "annotations"
         };
 
         StringBuilder builder = new StringBuilder();
@@ -908,8 +955,8 @@ public class SubmissionService {
             for (int i = 0; i < headers.length; i++) {
                 String key = headers[i];
                 Object value = row.get(key);
-                if ("annotations".equals(key)) {
-                    value = objectMapper.writeValueAsString(row.get("annotations"));
+                if ("annotations".equals(key) || "criteriaResponses".equals(key)) {
+                    value = objectMapper.writeValueAsString(row.get(key));
                 }
                 builder.append(escapeCsv(value));
                 if (i < headers.length - 1) {
@@ -932,6 +979,424 @@ public class SubmissionService {
             return "\"" + stringValue + "\"";
         }
         return stringValue;
+    }
+
+    private byte[] exportSubmissionsAsPDF(EvaluationTask task, List<Map<String, Object>> rows) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            float margin = 50;
+            float lineHeight = 20;
+            DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+            String generatedOn = LocalDateTime.now().format(dateFormatter);
+            
+            String taskTitle = task.getTitle();
+            String studyTitle = task.getStudy() != null ? task.getStudy().getTitle() : "N/A";
+
+            // Create a page for each participant
+            for (Map<String, Object> row : rows) {
+                PDPage page = new PDPage();
+                document.addPage(page);
+                PDPageContentStream contentStream = new PDPageContentStream(document, page);
+
+                float currentY = 750;
+
+                // Header section (same on every page)
+                contentStream.beginText();
+                contentStream.setFont(PDType1Font.HELVETICA_BOLD, 16);
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Task Submissions Report");
+                contentStream.endText();
+                currentY -= 30;
+
+                contentStream.beginText();
+                contentStream.setFont(PDType1Font.HELVETICA_BOLD, 12);
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Task: " + taskTitle);
+                contentStream.endText();
+                currentY -= 20;
+
+                contentStream.beginText();
+                contentStream.setFont(PDType1Font.HELVETICA, 10);
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Study: " + studyTitle);
+                contentStream.endText();
+                currentY -= 20;
+
+                contentStream.beginText();
+                contentStream.setFont(PDType1Font.HELVETICA, 10);
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Generated on: " + generatedOn);
+                contentStream.endText();
+                currentY -= 30;
+
+                // Draw divider line
+                contentStream.moveTo(margin, currentY);
+                contentStream.lineTo(550, currentY);
+                contentStream.stroke();
+                currentY -= 20;
+
+                // Participant Information Section
+                contentStream.setFont(PDType1Font.HELVETICA_BOLD, 12);
+                contentStream.beginText();
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Participant Information");
+                contentStream.endText();
+                currentY -= 25;
+
+                contentStream.setFont(PDType1Font.HELVETICA, 10);
+                String participantName = String.valueOf(row.getOrDefault("participantName", "N/A"));
+                String participantEmail = String.valueOf(row.getOrDefault("participantEmail", "N/A"));
+                String status = String.valueOf(row.getOrDefault("status", "N/A"));
+                String submitted = row.getOrDefault("submitted", false).toString();
+                LocalDateTime submittedAt = (LocalDateTime) row.get("submittedAt");
+                String submittedDateTime = submittedAt != null 
+                    ? submittedAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                    : "—";
+                String timeSpent = row.get("timeSpentSeconds") != null
+                    ? formatDurationSeconds((Integer) row.get("timeSpentSeconds"))
+                    : "—";
+                String annotationCount = String.valueOf(row.getOrDefault("annotationCount", 0));
+
+                // Reviewer evaluation info
+                String reviewerStatus = String.valueOf(row.getOrDefault("reviewerStatus", "—"));
+                String reviewerQualityScore = row.get("reviewerQualityScore") != null
+                    ? String.valueOf(row.get("reviewerQualityScore"))
+                    : "—";
+                String reviewerNotes = String.valueOf(row.getOrDefault("reviewerNotes", "—"));
+                String reviewedByName = String.valueOf(row.getOrDefault("reviewedByName", "—"));
+                LocalDateTime reviewedAt = (LocalDateTime) row.get("reviewedAt");
+                String reviewedAtStr = reviewedAt != null
+                    ? reviewedAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                    : "—";
+
+                // Line 1: Participant and Email
+                contentStream.beginText();
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Participant: " + participantName + " | Email: " + participantEmail);
+                contentStream.endText();
+                currentY -= 18;
+
+                // Line 2: Status and Submitted with date/time
+                contentStream.beginText();
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Status: " + status + " | Submitted: " + submitted);
+                if (submittedAt != null) {
+                    contentStream.showText(" (" + submittedDateTime + ")");
+                }
+                contentStream.endText();
+                currentY -= 18;
+
+                // Line 3: Reviewer evaluation
+                boolean hasReviewerInfo = (reviewerStatus != null && !"null".equals(reviewerStatus) && !"—".equals(reviewerStatus)) ||
+                                         (reviewerQualityScore != null && !"null".equals(reviewerQualityScore) && !"—".equals(reviewerQualityScore)) ||
+                                         (reviewedByName != null && !"null".equals(reviewedByName) && !"—".equals(reviewedByName));
+                
+                if (hasReviewerInfo) {
+                    StringBuilder reviewerInfoBuilder = new StringBuilder();
+                    if (reviewerStatus != null && !"null".equals(reviewerStatus) && !"—".equals(reviewerStatus)) {
+                        reviewerInfoBuilder.append("Reviewer Status: ").append(reviewerStatus);
+                    }
+                    if (reviewerQualityScore != null && !"null".equals(reviewerQualityScore) && !"—".equals(reviewerQualityScore)) {
+                        if (reviewerInfoBuilder.length() > 0) reviewerInfoBuilder.append(" | ");
+                        reviewerInfoBuilder.append("Quality Score: ").append(reviewerQualityScore).append("/5");
+                    }
+                    if (reviewedByName != null && !"null".equals(reviewedByName) && !"—".equals(reviewedByName)) {
+                        if (reviewerInfoBuilder.length() > 0) reviewerInfoBuilder.append(" | ");
+                        reviewerInfoBuilder.append("Reviewed by: ").append(reviewedByName);
+                    }
+                    if (reviewedAt != null) {
+                        reviewerInfoBuilder.append(" (").append(reviewedAtStr).append(")");
+                    }
+                    
+                    List<String> reviewerInfoLines = wrapText(reviewerInfoBuilder.toString(), 90);
+                    for (String line : reviewerInfoLines) {
+                        contentStream.beginText();
+                        contentStream.newLineAtOffset(margin, currentY);
+                        contentStream.showText(line);
+                        contentStream.endText();
+                        currentY -= 15;
+                    }
+                    
+                    if (reviewerNotes != null && !reviewerNotes.isEmpty() && !"null".equals(reviewerNotes) && !"—".equals(reviewerNotes)) {
+                        List<String> notesLines = wrapText("Reviewer Notes: " + reviewerNotes, 85);
+                        for (String line : notesLines) {
+                            contentStream.beginText();
+                            contentStream.newLineAtOffset(margin + 20, currentY);
+                            contentStream.showText(line);
+                            contentStream.endText();
+                            currentY -= 15;
+                        }
+                    }
+                } else {
+                    contentStream.beginText();
+                    contentStream.newLineAtOffset(margin, currentY);
+                    contentStream.showText("Reviewer Evaluation: Not reviewed yet");
+                    contentStream.endText();
+                    currentY -= 18;
+                }
+
+                // Line 4: Time Spent and Annotations
+                contentStream.beginText();
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Time Spent: " + timeSpent + " | Annotations: " + annotationCount);
+                contentStream.endText();
+                currentY -= 25;
+
+                // Criteria Answers Section
+                contentStream.setFont(PDType1Font.HELVETICA_BOLD, 12);
+                contentStream.beginText();
+                contentStream.newLineAtOffset(margin, currentY);
+                contentStream.showText("Criteria Answers");
+                contentStream.endText();
+                currentY -= 25;
+
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> criteriaResponses = (List<Map<String, Object>>) row.get("criteriaResponses");
+                
+                if (criteriaResponses == null || criteriaResponses.isEmpty()) {
+                    contentStream.setFont(PDType1Font.HELVETICA, 10);
+                    contentStream.beginText();
+                    contentStream.newLineAtOffset(margin, currentY);
+                    contentStream.showText("No criteria responses available.");
+                    contentStream.endText();
+                } else {
+                    contentStream.setFont(PDType1Font.HELVETICA, 10);
+                    for (Map<String, Object> response : criteriaResponses) {
+                        String criteriaName = String.valueOf(response.getOrDefault("criteriaName", "Unknown"));
+                        Object valueObj = response.get("value");
+                        String value = valueObj != null ? valueObj.toString() : "—";
+                        
+                        // Question (criteria name)
+                        contentStream.setFont(PDType1Font.HELVETICA_BOLD, 10);
+                        contentStream.beginText();
+                        contentStream.newLineAtOffset(margin, currentY);
+                        contentStream.showText("Q: " + criteriaName);
+                        contentStream.endText();
+                        currentY -= 18;
+
+                        // Answer (value)
+                        contentStream.setFont(PDType1Font.HELVETICA, 10);
+                        List<String> answerLines = wrapText("A: " + value, 90);
+                        for (String line : answerLines) {
+                            contentStream.beginText();
+                            contentStream.newLineAtOffset(margin + 20, currentY);
+                            contentStream.showText(line);
+                            contentStream.endText();
+                            currentY -= 15;
+                        }
+                        
+                        currentY -= 10; // Space between questions
+                        
+                        // Check if we need a new page (but we're already on a new page per participant)
+                        if (currentY < 100) {
+                            // Shouldn't happen since each participant gets their own page
+                            break;
+                        }
+                    }
+                }
+
+                contentStream.close();
+            }
+
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            document.save(baos);
+            return baos.toByteArray();
+        }
+    }
+
+    private byte[] exportSubmissionsAsExcel(EvaluationTask task, List<Map<String, Object>> rows) throws IOException {
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("Submissions");
+
+            // Create header style
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerStyle.setFont(headerFont);
+            headerStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            // Create date style
+            CellStyle dateStyle = workbook.createCellStyle();
+            CreationHelper createHelper = workbook.getCreationHelper();
+            dateStyle.setDataFormat(createHelper.createDataFormat().getFormat("yyyy-mm-dd hh:mm"));
+
+            // Get all unique criteria names to create dynamic columns
+            Set<String> allCriteriaNames = new LinkedHashSet<>();
+            for (Map<String, Object> row : rows) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> criteriaResponses = (List<Map<String, Object>>) row.get("criteriaResponses");
+                if (criteriaResponses != null) {
+                    for (Map<String, Object> response : criteriaResponses) {
+                        String criteriaName = String.valueOf(response.getOrDefault("criteriaName", ""));
+                        if (!criteriaName.isEmpty() && !"null".equals(criteriaName)) {
+                            allCriteriaNames.add(criteriaName);
+                        }
+                    }
+                }
+            }
+
+            int rowNum = 0;
+            Row headerRow = sheet.createRow(rowNum++);
+            List<String> headerList = new ArrayList<>();
+            headerList.add("Participant Name");
+            headerList.add("Participant Email");
+            headerList.add("Status");
+            headerList.add("Submitted");
+            headerList.add("Time Spent (seconds)");
+            headerList.add("Time Spent (formatted)");
+            headerList.add("Submitted At");
+            headerList.addAll(allCriteriaNames);
+            headerList.add("Annotation Count");
+            headerList.add("Task Title");
+            headerList.add("Study Title");
+            
+            String[] headers = headerList.toArray(new String[0]);
+
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            // Data rows
+            for (Map<String, Object> row : rows) {
+                Row dataRow = sheet.createRow(rowNum++);
+                int colNum = 0;
+
+                dataRow.createCell(colNum++).setCellValue(String.valueOf(row.getOrDefault("participantName", "")));
+                dataRow.createCell(colNum++).setCellValue(String.valueOf(row.getOrDefault("participantEmail", "")));
+                dataRow.createCell(colNum++).setCellValue(String.valueOf(row.getOrDefault("status", "")));
+                dataRow.createCell(colNum++).setCellValue(row.getOrDefault("submitted", false).toString());
+                
+                Integer timeSpent = (Integer) row.get("timeSpentSeconds");
+                if (timeSpent != null) {
+                    dataRow.createCell(colNum++).setCellValue(timeSpent);
+                    dataRow.createCell(colNum++).setCellValue(formatDurationSeconds(timeSpent));
+                } else {
+                    dataRow.createCell(colNum++).setCellValue("");
+                    dataRow.createCell(colNum++).setCellValue("—");
+                }
+
+                LocalDateTime submittedAt = (LocalDateTime) row.get("submittedAt");
+                if (submittedAt != null) {
+                    Cell dateCell = dataRow.createCell(colNum++);
+                    dateCell.setCellValue(submittedAt);
+                    dateCell.setCellStyle(dateStyle);
+                } else {
+                    dataRow.createCell(colNum++).setCellValue("—");
+                }
+
+                // Criteria Responses - create a map for quick lookup
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> criteriaResponses = (List<Map<String, Object>>) row.get("criteriaResponses");
+                Map<String, String> criteriaMap = new LinkedHashMap<>();
+                if (criteriaResponses != null) {
+                    for (Map<String, Object> response : criteriaResponses) {
+                        String criteriaName = String.valueOf(response.getOrDefault("criteriaName", ""));
+                        Object value = response.get("value");
+                        String valueStr = value != null ? value.toString() : "";
+                        criteriaMap.put(criteriaName, valueStr);
+                    }
+                }
+
+                // Add criteria values in the same order as headers
+                for (String criteriaName : allCriteriaNames) {
+                    String value = criteriaMap.getOrDefault(criteriaName, "");
+                    dataRow.createCell(colNum++).setCellValue(value);
+                }
+
+                dataRow.createCell(colNum++).setCellValue(((Number) row.getOrDefault("annotationCount", 0)).intValue());
+                dataRow.createCell(colNum++).setCellValue(String.valueOf(row.getOrDefault("taskTitle", "")));
+                dataRow.createCell(colNum++).setCellValue(String.valueOf(row.getOrDefault("studyTitle", "")));
+            }
+
+            // Auto-size columns
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            workbook.write(baos);
+            return baos.toByteArray();
+        }
+    }
+
+    private String truncateString(String str, int maxLength) {
+        if (str == null) return "";
+        return str.length() > maxLength ? str.substring(0, maxLength - 3) + "..." : str;
+    }
+
+    private String formatDurationSeconds(int seconds) {
+        if (seconds < 60) {
+            return seconds + "s";
+        }
+        int minutes = seconds / 60;
+        int remainingSeconds = seconds % 60;
+        return minutes + "m " + String.format("%02d", remainingSeconds) + "s";
+    }
+
+    private List<String> wrapText(String text, int maxCharsPerLine) {
+        List<String> lines = new ArrayList<>();
+        if (text == null || text.isEmpty()) {
+            lines.add("—");
+            return lines;
+        }
+        
+        String[] words = text.split(" ");
+        StringBuilder currentLine = new StringBuilder();
+        
+        for (String word : words) {
+            if (currentLine.length() + word.length() + 1 <= maxCharsPerLine) {
+                if (currentLine.length() > 0) {
+                    currentLine.append(" ");
+                }
+                currentLine.append(word);
+            } else {
+                if (currentLine.length() > 0) {
+                    lines.add(currentLine.toString());
+                    currentLine = new StringBuilder();
+                }
+                // If word is longer than maxCharsPerLine, split it
+                if (word.length() > maxCharsPerLine) {
+                    int start = 0;
+                    while (start < word.length()) {
+                        int end = Math.min(start + maxCharsPerLine, word.length());
+                        lines.add(word.substring(start, end));
+                        start = end;
+                    }
+                } else {
+                    currentLine.append(word);
+                }
+            }
+        }
+        
+        if (currentLine.length() > 0) {
+            lines.add(currentLine.toString());
+        }
+        
+        return lines.isEmpty() ? List.of("—") : lines;
+    }
+
+    private String formatCriteriaResponsesForPDF(Map<String, Object> row) {
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> criteriaResponses = (List<Map<String, Object>>) row.get("criteriaResponses");
+        if (criteriaResponses == null || criteriaResponses.isEmpty()) {
+            return "—";
+        }
+        
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < criteriaResponses.size(); i++) {
+            Map<String, Object> response = criteriaResponses.get(i);
+            String name = String.valueOf(response.getOrDefault("criteriaName", ""));
+            Object valueObj = response.get("value");
+            String value = valueObj != null ? valueObj.toString() : "";
+            
+            if (i > 0) {
+                sb.append("; ");
+            }
+            sb.append(name).append(": ").append(value);
+        }
+        return sb.toString();
     }
 
     // Inner classes for validation

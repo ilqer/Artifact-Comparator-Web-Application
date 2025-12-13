@@ -2,19 +2,23 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Alert,
+  AppBar,
   Box,
   Button,
   Card,
   CardContent,
   CircularProgress,
   Container,
+  CssBaseline,
   FormControl,
   Grid,
+  IconButton,
   InputLabel,
   MenuItem,
   Paper,
   Select,
   Stack,
+  Toolbar,
   Typography,
   Accordion,
   AccordionSummary,
@@ -24,10 +28,14 @@ import {
   TableHead,
   TableRow,
   TableCell,
-  TableBody
+  TableBody,
+  TableContainer
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { reviewerEvaluationService } from '../../services/api';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const ReviewerEvaluationComparison = () => {
   const { studyId } = useParams();
@@ -83,30 +91,58 @@ const ReviewerEvaluationComparison = () => {
 
   if (initialLoading) {
     return (
-      <Container maxWidth="lg" sx={{ py: 6 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 10 }}>
-          <CircularProgress />
+      <AppTheme>
+        <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+          <CssBaseline />
+          <AppBar
+            position="fixed"
+            sx={{
+              bgcolor: 'background.paper',
+              borderBottom: 1,
+              borderColor: 'divider',
+            }}
+            elevation={0}
+          >
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+                <ArrowBackIcon />
+              </IconButton>
+              <Box sx={{ flexGrow: 1 }}>
+                <Typography variant="h6" noWrap sx={{ fontWeight: 600 }}>
+                  Evaluation Comparison
+                </Typography>
+                <Typography variant="body2" color="text.secondary" noWrap>
+                  Select a task to compare participant evaluations.
+                </Typography>
+              </Box>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box
+            component="main"
+            sx={{
+              flexGrow: 1,
+              bgcolor: 'background.default',
+              minHeight: '100vh',
+              pt: 3,
+              pb: 6,
+              px: 3,
+            }}
+          >
+            <Toolbar />
+            <Container maxWidth="xl">
+              <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 10 }}>
+                <CircularProgress />
+              </Box>
+            </Container>
+          </Box>
         </Box>
-      </Container>
+      </AppTheme>
     );
   }
 
-  return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>
-            Evaluation Comparison
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Select a task to compare participant evaluations.
-          </Typography>
-        </Box>
-        <Box sx={{ flexGrow: 1 }} />
-        <Button variant="outlined" onClick={() => navigate(-1)}>
-          Back
-        </Button>
-      </Stack>
+  const content = (
+    <Container maxWidth="xl">
 
       {error && (
         <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
@@ -114,7 +150,15 @@ const ReviewerEvaluationComparison = () => {
         </Alert>
       )}
 
-      <Paper sx={{ p: 3 }} elevation={0}>
+      <Paper 
+        variant="outlined" 
+        sx={{ 
+          p: 3,
+          border: '1px solid',
+          borderColor: 'divider',
+          borderRadius: 2
+        }}
+      >
         <Grid container spacing={2} alignItems="center">
           <Grid item xs={12} sm={6} md={4}>
             <FormControl fullWidth size="small">
@@ -146,65 +190,87 @@ const ReviewerEvaluationComparison = () => {
 
       {!loading && comparison && (
         <Box sx={{ mt: 3 }}>
-          <Typography variant="h5" fontWeight={600} gutterBottom>
-            Task: {comparison.taskTitle}{' '}
-            <Typography component="span" variant="body2" color="text.secondary">
-              · {comparison.artifactType}
+          <Paper 
+            variant="outlined" 
+            sx={{ 
+              p: 3,
+              mb: 3,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 2
+            }}
+          >
+            <Typography variant="h5" fontWeight={600} gutterBottom>
+              Task: {comparison.taskTitle}{' '}
+              <Typography component="span" variant="body2" color="text.secondary">
+                · {comparison.artifactType}
+              </Typography>
             </Typography>
-          </Typography>
+          </Paper>
 
-          <Table size="small" sx={{ mb: 3 }}>
-            <TableHead>
-              <TableRow>
-                <TableCell>Participant</TableCell>
-                <TableCell>Submitted</TableCell>
-                <TableCell>Time Spent</TableCell>
-                <TableCell>Annotations</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Quality</TableCell>
-                <TableCell align="right">Actions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(comparison.rows || []).map((row) => (
-                <TableRow key={row.assignmentId}>
-                  <TableCell>{row.participantName}</TableCell>
-                  <TableCell>{formatDateTime(row.submittedAt)}</TableCell>
-                  <TableCell>{formatDuration(row.timeSpentSeconds)}</TableCell>
-                  <TableCell>{row.annotationCount || 0}</TableCell>
-                  <TableCell>
-                    {row.reviewerStatus ? (
-                      <Chip
-                        label={row.reviewerStatus}
-                        color={
-                          row.reviewerStatus === 'VALID'
-                            ? 'success'
-                            : row.reviewerStatus === 'SUSPICIOUS'
-                              ? 'warning'
-                              : 'default'
-                        }
-                        size="small"
-                      />
-                    ) : (
-                      <Chip label="UNREVIEWED" size="small" />
-                    )}
-                  </TableCell>
-                  <TableCell>{row.reviewerQualityScore || '—'}</TableCell>
-                  <TableCell align="right">
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() =>
-                        navigate(`/reviewer/studies/${studyId}/evaluations/${row.assignmentId}`)
-                      }
-                    >
-                      Open
-                    </Button>
-                  </TableCell>
+          <TableContainer 
+            component={Paper} 
+            variant="outlined" 
+            sx={{ 
+              mb: 3,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 2
+            }}
+          >
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell><strong>Participant</strong></TableCell>
+                  <TableCell><strong>Submitted</strong></TableCell>
+                  <TableCell><strong>Time Spent</strong></TableCell>
+                  <TableCell><strong>Annotations</strong></TableCell>
+                  <TableCell><strong>Status</strong></TableCell>
+                  <TableCell><strong>Quality</strong></TableCell>
+                  <TableCell align="right"><strong>Actions</strong></TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {(comparison.rows || []).map((row) => (
+                  <TableRow key={row.assignmentId}>
+                    <TableCell>{row.participantName}</TableCell>
+                    <TableCell>{formatDateTime(row.submittedAt)}</TableCell>
+                    <TableCell>{formatDuration(row.timeSpentSeconds)}</TableCell>
+                    <TableCell>{row.annotationCount || 0}</TableCell>
+                    <TableCell>
+                      {row.reviewerStatus ? (
+                        <Chip
+                          label={row.reviewerStatus}
+                          color={
+                            row.reviewerStatus === 'VALID'
+                              ? 'success'
+                              : row.reviewerStatus === 'SUSPICIOUS'
+                                ? 'warning'
+                                : 'default'
+                          }
+                          size="small"
+                        />
+                      ) : (
+                        <Chip label="UNREVIEWED" size="small" />
+                      )}
+                    </TableCell>
+                    <TableCell>{row.reviewerQualityScore || '—'}</TableCell>
+                    <TableCell align="right">
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={() =>
+                          navigate(`/reviewer/studies/${studyId}/evaluations/${row.assignmentId}`)
+                        }
+                      >
+                        Open
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
 
           <Stack spacing={2}>
             {(comparison.rows || []).map((row) => (
@@ -218,7 +284,15 @@ const ReviewerEvaluationComparison = () => {
                   {row.submissionData ? (
                     <Paper
                       variant="outlined"
-                      sx={{ p: 2, bgcolor: 'background.default', maxHeight: 320, overflow: 'auto' }}
+                      sx={{ 
+                        p: 2, 
+                        bgcolor: 'background.default', 
+                        maxHeight: 320, 
+                        overflow: 'auto',
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        borderRadius: 2
+                      }}
                     >
                       <Typography
                         component="pre"
@@ -239,6 +313,47 @@ const ReviewerEvaluationComparison = () => {
         </Box>
       )}
     </Container>
+  );
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        <CssBaseline />
+        <AppBar
+          position="fixed"
+          sx={{
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+          elevation={0}
+        >
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
+              Evaluation Comparison
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box
+          component="main"
+          sx={{
+            flexGrow: 1,
+            bgcolor: 'background.default',
+            minHeight: '100vh',
+            pt: 3,
+            pb: 6,
+            px: 3,
+          }}
+        >
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
 
