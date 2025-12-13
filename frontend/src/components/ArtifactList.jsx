@@ -44,6 +44,20 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
   // keep local copy in sync if parent changes list
   React.useEffect(() => setLocalArtifacts(artifacts || []), [artifacts]);
 
+  const artifactCount = localArtifacts?.length || 0;
+
+  const gridSizes = useMemo(() => {
+    if (artifactCount >= 3) {
+      return { sm: 6, md: 4, lg: 4, xl: 4 };
+    }
+    if (artifactCount === 2) {
+      return { sm: 6, md: 6, lg: 6, xl: 6 };
+    }
+    return { sm: 12, md: 8, lg: 6, xl: 6 };
+  }, [artifactCount]);
+
+  const shouldCenterGrid = artifactCount > 0 && artifactCount < 3;
+
   const getFileIcon = (contentType) => {
     if (contentType?.startsWith('image/')) return <ImageIcon />;
     if (contentType === 'application/pdf') return <PdfIcon />;
@@ -199,9 +213,21 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
 
   return (
     <>
-      <Grid container spacing={2}>
+      <Grid
+        container
+        spacing={2}
+        justifyContent={shouldCenterGrid ? 'center' : 'flex-start'}
+      >
         {localArtifacts.map((artifact) => (
-          <Grid item xs={12} sm={6} md={4} key={artifact.id}>
+          <Grid
+            item
+            xs={12}
+            sm={gridSizes.sm}
+            md={gridSizes.md}
+            lg={gridSizes.lg}
+            xl={gridSizes.xl}
+            key={artifact.id}
+          >
             <Card
               elevation={0}
               sx={{
