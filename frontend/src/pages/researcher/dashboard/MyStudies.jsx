@@ -362,7 +362,7 @@ const MyStudies = ({ user }) => {
                       <Button
                         size="small"
                         startIcon={<PeopleIcon />}
-                        onClick={() => navigate(`/researcher/study/${study.id}/enrollments`)}
+                        onClick={() => navigate(`/researcher/study/${study.id}/participants`)}
                         sx={{ textTransform: 'none', fontWeight: 600 }}
                         variant="outlined"
                       >
