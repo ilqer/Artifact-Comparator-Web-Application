@@ -31,6 +31,7 @@ public class UserDTO {
     private Boolean active;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private LocalDateTime lastLoginAt;
     private Boolean reactivationRequested;
     private Boolean reactivationRejected;
     private Boolean researcherRequested;
@@ -50,6 +51,7 @@ public class UserDTO {
         dto.setReactivationRequested(user.getReactivationRequested());
         dto.setReactivationRejected(user.getReactivationRejected());
         dto.setGeminiApiKey(user.getGeminiApiKey());
+        dto.setLastLoginAt(user.getLastLoginAt());
         // researcherRequested and researcherRejected will be set separately by UserService
         return dto;
     }
