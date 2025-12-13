@@ -95,6 +95,10 @@ export const studyService = {
   declineEnrollment: (enrollmentId) => api.post(`/api/studies/enrollments/${enrollmentId}/decline`),
   // Study artifacts
   getStudyArtifacts: (studyId) => api.get(`/api/studies/${studyId}/artifacts`),
+  getStudyQuizzes: (studyId) => api.get(`/api/studies/${studyId}/quizzes`),
+  attachQuizToStudy: (studyId, payload) => api.post(`/api/studies/${studyId}/quizzes`, payload),
+  removeStudyQuiz: (studyId, studyQuizId) => api.delete(`/api/studies/${studyId}/quizzes/${studyQuizId}`),
+  assignStudyQuiz: (studyId, studyQuizId, payload) => api.post(`/api/studies/${studyId}/quizzes/${studyQuizId}/assign`, payload),
   // Dashboard and statistics
   getDashboardOverview: () => api.get('/api/studies/dashboard/overview'),
   getStudyStatistics: (studyId) => api.get(`/api/studies/${studyId}/statistics`),

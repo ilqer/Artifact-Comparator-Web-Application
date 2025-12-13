@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   Box, Container, Paper, Typography, TextField, Button, IconButton,
   MenuItem, Select, FormControl, InputLabel, Card, CardContent,
@@ -13,6 +13,7 @@ import {
   Upload as UploadIcon, ArrowBack as ArrowBackIcon
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
+import { studyService } from '../../../services/api';
 import QuestionnaireConfigForm from '../../../components/QuestionnaireConfigForm';
 import AppTheme from '../../../shared-theme/AppTheme';
 import ColorModeSelect from '../../../shared-theme/ColorModeSelect';
@@ -20,6 +21,11 @@ import ColorModeSelect from '../../../shared-theme/ColorModeSelect';
 const QuestionnaireBuilder = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const location = useLocation();
+  const studyIdFromQuery = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('studyId');
+  }, [location.search]);
   const isEditMode = Boolean(id);
 
   const [loading, setLoading] = useState(false);
@@ -244,12 +250,37 @@ const QuestionnaireBuilder = () => {
       if (isEditMode) {
         await questionnaireService.updateQuestionnaire(id, questionnaire);
         setSuccess('Questionnaire updated successfully');
+        setTimeout(() => navigate('/researcher/questionnaires'), 1500);
       } else {
-        await questionnaireService.createQuestionnaire(questionnaire);
+        const response = await questionnaireService.createQuestionnaire(questionnaire);
+        const createdQuestionnaire = response.data;
         setSuccess('Questionnaire created successfully');
+
+        if (studyIdFromQuery) {
+          const questionnaireId =
+            createdQuestionnaire?.id ?? createdQuestionnaire?.questionnaireId;
+          if (!questionnaireId) {
+            setError('Questionnaire saved but its identifier was not returned.');
+            return;
+          }
+          try {
+            await studyService.attachQuizToStudy(studyIdFromQuery, {
+              questionnaireId
+            });
+            navigate(`/researcher/study/${studyIdFromQuery}?tab=quizzes`);
+            return;
+          } catch (attachErr) {
+            console.error('Failed to attach questionnaire to study:', attachErr);
+            setError(
+              attachErr.response?.data?.message ||
+                'Questionnaire saved but failed to attach to the study'
+            );
+            return;
+          }
+        } else {
+          setTimeout(() => navigate('/researcher/questionnaires'), 1500);
+        }
       }
-      
-      setTimeout(() => navigate('/researcher/questionnaires'), 1500);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save questionnaire');
       console.error(err);

@@ -407,6 +407,14 @@ function App() {
               }
             />
             <Route
+              path="/researcher/study/:studyId/quizzes/:studyQuizId/assign"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <AssignQuiz />
+                </PrivateRoute>
+              }
+            />
+            <Route
               path="/researcher/grading"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>

@@ -23,6 +23,7 @@ public class QuestionnaireService {
     private final QuestionOptionRepository questionOptionRepository;
     private final QuestionVersionRepository questionVersionRepository;
     private final UserRepository userRepository;
+    private final StudyQuizRepository studyQuizRepository;
     private final ObjectMapper objectMapper;
     
     @Transactional
@@ -441,6 +442,16 @@ public class QuestionnaireService {
         dto.setRandomizeOptions(questionnaire.getRandomizeOptions());
         dto.setAllowReview(questionnaire.getAllowReview());
         dto.setGradingMethod(questionnaire.getGradingMethod());
+
+        List<QuestionnaireStudyDTO> linkedStudies = studyQuizRepository.findByQuestionnaireId(questionnaire.getId())
+                .stream()
+                .map(studyQuiz -> QuestionnaireStudyDTO.builder()
+                        .studyId(studyQuiz.getStudy().getId())
+                        .studyTitle(studyQuiz.getStudy().getTitle())
+                        .studyStatus(studyQuiz.getStudy().getStatus().name())
+                        .build())
+                .collect(Collectors.toList());
+        dto.setLinkedStudies(linkedStudies);
     
         return dto;
     }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { studyService, reviewerAssignmentService } from '../../services/api';
+import { questionnaireService } from '../../services/questionnaireService';
 import { useAuth } from '../../context/AuthContext';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
@@ -28,6 +29,15 @@ import {
   DialogContentText,
   DialogActions,
   LinearProgress,
+  Tabs,
+  Tab,
+  Card,
+  CardContent,
+  CardActions,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import EditIcon from '@mui/icons-material/Edit';
@@ -39,10 +49,13 @@ import AssignmentIcon from '@mui/icons-material/Assignment';
 import { Group as GroupIcon } from '@mui/icons-material';
 import ExportModal from '../../components/ExportModal';
 import AnalyticsIcon from '@mui/icons-material/Analytics';
+import QuizIcon from '@mui/icons-material/Quiz';
+import LinkIcon from '@mui/icons-material/Link';
 
 const StudyPreview = () => {
   const { studyId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user: currentUser } = useAuth();
 
   const [study, setStudy] = useState(null);
@@ -56,11 +69,50 @@ const StudyPreview = () => {
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [studyQuizzes, setStudyQuizzes] = useState([]);
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizError, setQuizError] = useState('');
+  const [activeTab, setActiveTab] = useState('overview');
+  const [attachDialogOpen, setAttachDialogOpen] = useState(false);
+  const [attachLoading, setAttachLoading] = useState(false);
+  const [attachError, setAttachError] = useState('');
+  const [availableQuestionnaires, setAvailableQuestionnaires] = useState([]);
+  const [selectedQuestionnaireId, setSelectedQuestionnaireId] = useState('');
+  const [quizToRemove, setQuizToRemove] = useState(null);
+  const [removingQuiz, setRemovingQuiz] = useState(false);
 
   useEffect(() => {
     loadStudy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studyId]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get('tab');
+    if (tabParam) {
+      setActiveTab(tabParam);
+    }
+  }, [location.search]);
+
+  useEffect(() => {
+    if (studyId) {
+      fetchStudyQuizzes();
+    }
+  }, [studyId]);
+
+  const fetchStudyQuizzes = async () => {
+    try {
+      setQuizLoading(true);
+      setQuizError('');
+      const response = await studyService.getStudyQuizzes(studyId);
+      setStudyQuizzes(response.data || []);
+    } catch (err) {
+      console.error('Error loading study quizzes:', err);
+      setQuizError('Failed to load study quizzes');
+    } finally {
+      setQuizLoading(false);
+    }
+  };
 
   const loadStudy = async () => {
     try {
@@ -74,6 +126,7 @@ const StudyPreview = () => {
       ]);
 
       setStudy(studyRes.data);
+      setStudyQuizzes(studyRes.data?.quizzes || []);
       setReviewerAssignments(assignmentsRes.data || []);
     } catch (err) {
       console.error('Error loading study:', err);
@@ -85,6 +138,209 @@ const StudyPreview = () => {
       setLoading(false);
     }
   };
+
+  const handleTabChange = (_, value) => {
+    setActiveTab(value);
+  };
+
+  const openAttachDialog = async () => {
+    setAttachDialogOpen(true);
+    setAttachError('');
+    try {
+      setAttachLoading(true);
+      const response = await questionnaireService.getMyQuestionnaires();
+      setAvailableQuestionnaires(response.data || []);
+    } catch (err) {
+      console.error('Error loading questionnaires:', err);
+      setAttachError('Failed to load questionnaires');
+    } finally {
+      setAttachLoading(false);
+    }
+  };
+
+  const handleAttachDialogClose = () => {
+    if (attachLoading) return;
+    setAttachDialogOpen(false);
+    setAttachError('');
+    setSelectedQuestionnaireId('');
+  };
+
+  const handleAttachConfirm = async () => {
+    if (!selectedQuestionnaireId) {
+      setAttachError('Please select a questionnaire to attach');
+      return;
+    }
+
+    try {
+      setAttachLoading(true);
+      await studyService.attachQuizToStudy(studyId, {
+        questionnaireId: selectedQuestionnaireId
+      });
+      setAttachDialogOpen(false);
+      setSelectedQuestionnaireId('');
+      await Promise.all([fetchStudyQuizzes(), loadStudy()]);
+    } catch (err) {
+      console.error('Error attaching questionnaire:', err);
+      setAttachError(err.response?.data?.message || 'Failed to attach questionnaire');
+    } finally {
+      setAttachLoading(false);
+    }
+  };
+
+  const handleCreateQuiz = () => {
+    navigate(`/researcher/questionnaires/create?studyId=${studyId}`);
+  };
+
+  const handleAssignQuiz = (studyQuizId) => {
+    navigate(`/researcher/study/${studyId}/quizzes/${studyQuizId}/assign`);
+  };
+
+  const confirmRemoveQuiz = (quiz) => {
+    setQuizToRemove(quiz);
+  };
+
+  const handleRemoveQuizCancel = () => {
+    if (removingQuiz) return;
+    setQuizToRemove(null);
+  };
+
+  const handleRemoveQuizConfirm = async () => {
+    if (!quizToRemove) return;
+    try {
+      setRemovingQuiz(true);
+      await studyService.removeStudyQuiz(studyId, quizToRemove.id);
+      setQuizToRemove(null);
+      await Promise.all([fetchStudyQuizzes(), loadStudy()]);
+    } catch (err) {
+      console.error('Error removing study quiz:', err);
+      alert(err.response?.data?.message || 'Failed to detach quiz from study');
+    } finally {
+      setRemovingQuiz(false);
+    }
+  };
+
+  const renderQuizzesTab = () => (
+    <Box sx={{ mt: 3 }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={2}
+        justifyContent="space-between"
+        alignItems={{ xs: 'stretch', sm: 'center' }}
+        sx={{ mb: 3 }}
+      >
+        <Typography variant="h6" fontWeight={600}>
+          Study Quizzes
+        </Typography>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={openAttachDialog}
+          >
+            Attach Existing
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<QuizIcon />}
+            onClick={handleCreateQuiz}
+          >
+            Create New
+          </Button>
+        </Stack>
+      </Stack>
+
+      {quizLoading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+          <CircularProgress />
+        </Box>
+      ) : quizError ? (
+        <Alert severity="error">{quizError}</Alert>
+      ) : studyQuizzes.length === 0 ? (
+        <Alert severity="info">No quizzes are attached to this study yet.</Alert>
+      ) : (
+        <Stack spacing={2}>
+          {studyQuizzes.map((quiz) => (
+            <Card key={quiz.id} variant="outlined">
+              <CardContent>
+                <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between">
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant="h6" fontWeight={600}>
+                      {quiz.questionnaireTitle}
+                    </Typography>
+                    {quiz.questionnaireDescription && (
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                        {quiz.questionnaireDescription}
+                      </Typography>
+                    )}
+                    <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+                      <Chip
+                        label={`Type: ${quiz.questionnaireType}`}
+                        size="small"
+                        variant="outlined"
+                      />
+                      <Chip
+                        label={`Questions: ${quiz.questionCount ?? 'N/A'}`}
+                        size="small"
+                        variant="outlined"
+                      />
+                      {quiz.timeLimitMinutes && (
+                        <Chip
+                          label={`Time Limit: ${quiz.timeLimitMinutes} min`}
+                          size="small"
+                          variant="outlined"
+                        />
+                      )}
+                      {quiz.displayOrder !== null && (
+                        <Chip
+                          label={`Order ${quiz.displayOrder + 1}`}
+                          size="small"
+                          variant="outlined"
+                        />
+                      )}
+                      {!quiz.questionnaireActive && (
+                        <Chip label="Inactive" size="small" color="warning" variant="outlined" />
+                      )}
+                    </Stack>
+                  </Box>
+                  <Box sx={{ minWidth: 220 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      Attached on {quiz.attachedAt ? new Date(quiz.attachedAt).toLocaleDateString() : '—'}
+                    </Typography>
+                  </Box>
+                </Stack>
+              </CardContent>
+              <CardActions sx={{ p: 2, gap: 1, flexWrap: 'wrap' }}>
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<AssignmentIcon />}
+                  onClick={() => handleAssignQuiz(quiz.id)}
+                >
+                  Assign Quiz
+                </Button>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<LinkIcon />}
+                  onClick={() => navigate(`/researcher/questionnaires/${quiz.questionnaireId}`)}
+                >
+                  View Questionnaire
+                </Button>
+                <Button
+                  size="small"
+                  color="error"
+                  startIcon={<DeleteIcon />}
+                  onClick={() => confirmRemoveQuiz(quiz)}
+                >
+                  Detach
+                </Button>
+              </CardActions>
+            </Card>
+          ))}
+        </Stack>
+      )}
+    </Box>
+  );
 
   const handlePublish = async () => {
     try {
@@ -281,6 +537,20 @@ const StudyPreview = () => {
                   )}
               </Stack>
 
+              <Box sx={{ borderBottom: 1, borderColor: 'divider', mt: 3 }}>
+                <Tabs
+                  value={activeTab}
+                  onChange={handleTabChange}
+                  variant="scrollable"
+                  allowScrollButtonsMobile
+                >
+                  <Tab label="Overview" value="overview" />
+                  <Tab label="Quizzes" value="quizzes" />
+                </Tabs>
+              </Box>
+
+              {activeTab === 'overview' ? (
+                <>
               <Divider sx={{ my: 2 }} />
 
               {study.description && (
@@ -605,74 +875,141 @@ const StudyPreview = () => {
                 </List>
               )}
 
-              <Stack direction="row" spacing={2} sx={{ mt: 3 }} flexWrap="wrap">
-                {study.status !== 'ARCHIVED' &&
-                  study.status !== 'COMPLETED' &&
-                  study.status !== 'CANCELLED' && (
-                    <>
+                  <Stack direction="row" spacing={2} sx={{ mt: 3 }} flexWrap="wrap">
+                    {study.status !== 'ARCHIVED' &&
+                      study.status !== 'COMPLETED' &&
+                      study.status !== 'CANCELLED' && (
+                        <>
+                          <Button
+                            variant="contained"
+                            startIcon={<EditIcon />}
+                            onClick={() =>
+                              navigate(`/researcher/study/${studyId}/edit`)
+                            }
+                          >
+                            Edit Study
+                          </Button>
+                          <Button
+                            variant="contained"
+                            color="primary"
+                            startIcon={<AddIcon />}
+                            onClick={() =>
+                              navigate(
+                                `/researcher/studies/${studyId}/create-evaluation-task`
+                              )
+                            }
+                          >
+                            Create Evaluation Task
+                          </Button>
+                        </>
+                      )}
+                    <Button
+                      variant="outlined"
+                      startIcon={<AssignmentIcon />}
+                      onClick={() =>
+                        navigate(`/researcher/evaluation-tasks?studyId=${studyId}`)
+                      }
+                    >
+                      View Evaluation Tasks
+                    </Button>
+                    {study.status === 'COMPLETED' && (
                       <Button
                         variant="contained"
-                        startIcon={<EditIcon />}
-                        onClick={() =>
-                          navigate(`/researcher/study/${studyId}/edit`)
-                        }
+                        color="secondary"
+                        startIcon={<ArchiveIcon />}
+                        onClick={handleArchiveClick}
                       >
-                        Edit Study
+                        Archive Study
                       </Button>
+                    )}
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      startIcon={<FileDownloadIcon />}
+                      onClick={() => setExportModalOpen(true)}
+                    >
+                      Export Study Results
+                    </Button>
+                    {study.status !== 'ARCHIVED' && (
                       <Button
-                        variant="contained"
-                        color="primary"
-                        startIcon={<AddIcon />}
-                        onClick={() =>
-                          navigate(`/researcher/studies/${studyId}/create-evaluation-task`)
-                        }
+                        variant="outlined"
+                        color="error"
+                        startIcon={<DeleteIcon />}
+                        onClick={handleDeleteClick}
                       >
-                        Create Evaluation Task
+                        Delete Study
                       </Button>
-                    </>
-                  )}
-                <Button
-                  variant="outlined"
-                  startIcon={<AssignmentIcon />}
-                  onClick={() =>
-                    navigate(`/researcher/evaluation-tasks?studyId=${studyId}`)
-                  }
-                >
-                  View Evaluation Tasks
-                </Button>
-                {study.status === 'COMPLETED' && (
-                  <Button
-                    variant="contained"
-                    color="secondary"
-                    startIcon={<ArchiveIcon />}
-                    onClick={handleArchiveClick}
-                  >
-                    Archive Study
-                  </Button>
-                )}
-                <Button
-                  variant="contained"
-                  color="primary"
-                  startIcon={<FileDownloadIcon />}
-                  onClick={() => setExportModalOpen(true)}
-                >
-                  Export Study Results
-                </Button>
-                {study.status !== 'ARCHIVED' && (
-                  <Button
-                    variant="outlined"
-                    color="error"
-                    startIcon={<DeleteIcon />}
-                    onClick={handleDeleteClick}
-                  >
-                    Delete Study
-                  </Button>
-                )}
-              </Stack>
+                    )}
+                  </Stack>
+                </>
+              ) : (
+                renderQuizzesTab()
+              )}
             </Paper>
           </Container>
         </Box>
       </Box>
+
+      {/* Attach Questionnaire Dialog */}
+      <Dialog open={attachDialogOpen} onClose={handleAttachDialogClose} fullWidth maxWidth="sm">
+        <DialogTitle>Attach Questionnaire</DialogTitle>
+        <DialogContent dividers>
+          {attachError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {attachError}
+            </Alert>
+          )}
+          <FormControl fullWidth>
+            <InputLabel id="attach-questionnaire-label">Questionnaire</InputLabel>
+            <Select
+              labelId="attach-questionnaire-label"
+              label="Questionnaire"
+              value={selectedQuestionnaireId}
+              onChange={(event) => setSelectedQuestionnaireId(event.target.value)}
+              disabled={attachLoading}
+            >
+              {availableQuestionnaires.map((questionnaire) => (
+                <MenuItem key={questionnaire.id} value={questionnaire.id}>
+                  {questionnaire.title}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleAttachDialogClose} disabled={attachLoading}>
+            Cancel
+          </Button>
+          <Button onClick={handleAttachConfirm} variant="contained" disabled={attachLoading}>
+            {attachLoading ? 'Attaching...' : 'Attach'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Detach Quiz Dialog */}
+      <Dialog open={Boolean(quizToRemove)} onClose={handleRemoveQuizCancel}>
+        <DialogTitle>Detach Quiz</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {quizToRemove
+              ? `Remove "${quizToRemove.questionnaireTitle}" from this study? Quiz data stays intact and can be reattached later.`
+              : ''}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleRemoveQuizCancel} disabled={removingQuiz}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleRemoveQuizConfirm}
+            color="error"
+            variant="contained"
+            disabled={removingQuiz}
+          >
+            {removingQuiz ? 'Removing...' : 'Detach'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialogOpen} onClose={handleDeleteCancel}>

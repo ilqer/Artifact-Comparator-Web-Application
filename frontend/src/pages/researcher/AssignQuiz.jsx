@@ -16,7 +16,8 @@ import { quizAssignmentService, userService, studyService } from '../../services
 
 const AssignQuiz = () => {
   const navigate = useNavigate();
-  const { questionnaireId } = useParams();
+  const { questionnaireId, studyId: routeStudyId, studyQuizId } = useParams();
+  const isStudyScoped = Boolean(routeStudyId && studyQuizId);
 
   const [questionnaire, setQuestionnaire] = useState(null);
   const [participants, setParticipants] = useState([]);
@@ -28,7 +29,7 @@ const AssignQuiz = () => {
 
   // Form state
   const [selectedParticipants, setSelectedParticipants] = useState([]);
-  const [studyId, setStudyId] = useState('');
+  const [selectedStudyId, setSelectedStudyId] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [maxAttempts, setMaxAttempts] = useState(1);
   const [allowRetake, setAllowRetake] = useState(false);
@@ -36,14 +37,22 @@ const AssignQuiz = () => {
 
   // Result dialog
   const [resultDialog, setResultDialog] = useState({ open: false, result: null });
+  const [studyContext, setStudyContext] = useState(null);
+  const [studyQuizDetails, setStudyQuizDetails] = useState(null);
 
   useEffect(() => {
-    loadData();
-  }, [questionnaireId]);
+    if (isStudyScoped) {
+      loadStudyScopedData();
+    } else if (questionnaireId) {
+      loadStandaloneData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questionnaireId, isStudyScoped, routeStudyId, studyQuizId]);
 
-  const loadData = async () => {
+  const loadStandaloneData = async () => {
     try {
       setLoading(true);
+      setError('');
       const [questionnaireRes, usersRes, studiesRes] = await Promise.all([
         questionnaireService.getQuestionnaireById(questionnaireId),
         userService.getAllUsers(),
@@ -51,15 +60,70 @@ const AssignQuiz = () => {
       ]);
 
       setQuestionnaire(questionnaireRes.data);
-
-      // Filter only participants
-      const participantsList = usersRes.data.filter(u => u.role === 'PARTICIPANT' && u.active);
+      const participantsList = usersRes.data.filter(
+        (u) => u.role === 'PARTICIPANT' && u.active
+      );
       setParticipants(participantsList);
-
       setStudies(studiesRes.data);
+      setStudyContext(null);
     } catch (err) {
       setError('Failed to load data');
       console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadStudyScopedData = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const [studyRes, enrollmentsRes] = await Promise.all([
+        studyService.getStudyById(routeStudyId),
+        studyService.getStudyEnrollments(routeStudyId)
+      ]);
+
+      const studyData = studyRes.data;
+      setStudyContext(studyData);
+      const quizzes = studyData?.quizzes || [];
+      const attachedQuiz = quizzes.find(
+        (quiz) => String(quiz.id) === String(studyQuizId)
+      );
+
+      if (!attachedQuiz) {
+        setError('Quiz is not attached to this study');
+        return;
+      }
+
+      setStudyQuizDetails(attachedQuiz);
+      const questionnaireRes = await questionnaireService.getQuestionnaireById(
+        attachedQuiz.questionnaireId
+      );
+      setQuestionnaire(questionnaireRes.data);
+
+      const eligibleStatuses = new Set([
+        'INVITED',
+        'ENROLLED',
+        'IN_PROGRESS',
+        'COMPLETED'
+      ]);
+
+      const enrolledParticipants = (enrollmentsRes.data || [])
+        .filter((enrollment) => eligibleStatuses.has(enrollment.status))
+        .map((enrollment) => ({
+          id: enrollment.participantId,
+          fullName: enrollment.participantName,
+          email: enrollment.participantEmail,
+          status: enrollment.status
+        }));
+
+      setParticipants(enrolledParticipants);
+      setStudies([]);
+      setSelectedParticipants([]);
+      setSelectedStudyId(routeStudyId);
+    } catch (err) {
+      console.error('Error loading study quiz data:', err);
+      setError(err.response?.data?.message || 'Failed to load study quiz data');
     } finally {
       setLoading(false);
     }
@@ -93,22 +157,36 @@ const AssignQuiz = () => {
     setError('');
 
     try {
-      const assignmentData = {
-        questionnaireId: parseInt(questionnaireId),
+      const payload = {
         participantIds: selectedParticipants,
-        studyId: studyId || null,
         dueDate: dueDate ? new Date(dueDate).toISOString() : null,
         maxAttempts,
         allowRetake,
         notes: notes.trim() || null
       };
 
-      const response = await quizAssignmentService.assignQuiz(assignmentData);
+      let response;
+      if (isStudyScoped) {
+        response = await studyService.assignStudyQuiz(routeStudyId, studyQuizId, payload);
+      } else {
+        const assignmentData = {
+          questionnaireId: questionnaire ? questionnaire.id : parseInt(questionnaireId, 10),
+          participantIds: selectedParticipants,
+          studyId: selectedStudyId || null,
+          dueDate: payload.dueDate,
+          maxAttempts: payload.maxAttempts,
+          allowRetake: payload.allowRetake,
+          notes: payload.notes
+        };
+        response = await quizAssignmentService.assignQuiz(assignmentData);
+      }
       setResultDialog({ open: true, result: response.data });
 
       // Reset form
       setSelectedParticipants([]);
-      setStudyId('');
+      if (!isStudyScoped) {
+        setSelectedStudyId('');
+      }
       setDueDate(null);
       setMaxAttempts(1);
       setAllowRetake(false);
@@ -129,9 +207,17 @@ const AssignQuiz = () => {
     setSnackbar({ ...snackbar, open: false });
   };
 
+  const navigateBack = () => {
+    if (isStudyScoped) {
+      navigate(`/researcher/study/${routeStudyId}?tab=quizzes`);
+    } else {
+      navigate(`/researcher/questionnaires/${questionnaireId}`);
+    }
+  };
+
   const handleCloseResultDialog = () => {
     setResultDialog({ open: false, result: null });
-    navigate(`/researcher/questionnaires/${questionnaireId}`);
+    navigateBack();
   };
 
   if (loading) {
@@ -157,10 +243,10 @@ const AssignQuiz = () => {
         <Box sx={{ mb: 3 }}>
           <Button
             startIcon={<ArrowBackIcon />}
-            onClick={() => navigate(`/researcher/questionnaires/${questionnaireId}`)}
+            onClick={navigateBack}
             sx={{ mb: 2 }}
           >
-            Back to Questionnaire
+            {isStudyScoped ? 'Back to Study' : 'Back to Questionnaire'}
           </Button>
 
           <Typography variant="h4" fontWeight={700} gutterBottom>
@@ -174,6 +260,11 @@ const AssignQuiz = () => {
         {error && (
           <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
             {error}
+          </Alert>
+        )}
+        {isStudyScoped && studyContext && (
+          <Alert severity="info" sx={{ mb: 3 }}>
+            Assigning quiz within study "{studyContext.title}"
           </Alert>
         )}
 
@@ -228,23 +319,33 @@ const AssignQuiz = () => {
               <Divider sx={{ mb: 3 }} />
 
               <Stack spacing={3}>
-                <FormControl fullWidth>
-                  <InputLabel>Study (Optional)</InputLabel>
-                  <Select
-                    value={studyId}
-                    onChange={(e) => setStudyId(e.target.value)}
-                    label="Study (Optional)"
-                  >
-                    <MenuItem value="">
-                      <em>None - Standalone Quiz</em>
-                    </MenuItem>
-                    {studies.map((study) => (
-                      <MenuItem key={study.id} value={study.id}>
-                        {study.title}
+                {isStudyScoped ? (
+                  <TextField
+                    label="Study"
+                    value={studyContext?.title || 'Study'}
+                    fullWidth
+                    InputProps={{ readOnly: true }}
+                    helperText="This quiz belongs to the selected study."
+                  />
+                ) : (
+                  <FormControl fullWidth>
+                    <InputLabel>Study (Optional)</InputLabel>
+                    <Select
+                      value={selectedStudyId}
+                      onChange={(e) => setSelectedStudyId(e.target.value)}
+                      label="Study (Optional)"
+                    >
+                      <MenuItem value="">
+                        <em>None - Standalone Quiz</em>
                       </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                      {studies.map((study) => (
+                        <MenuItem key={study.id} value={study.id}>
+                          {study.title}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                )}
 
                 <TextField
                   type="datetime-local"
@@ -350,7 +451,7 @@ const AssignQuiz = () => {
           <Stack direction="row" spacing={2} justifyContent="flex-end">
             <Button
               variant="outlined"
-              onClick={() => navigate(`/researcher/questionnaires/${questionnaireId}`)}
+              onClick={navigateBack}
               disabled={submitting}
             >
               Cancel

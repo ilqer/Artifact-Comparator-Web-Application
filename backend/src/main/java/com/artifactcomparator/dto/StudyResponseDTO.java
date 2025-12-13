@@ -34,5 +34,6 @@ public class StudyResponseDTO {
     // UC3-2: Custom evaluation criteria and artifacts
     private List<EvaluationCriterionDTO> customCriteria;
     private List<StudyArtifactDTO> artifacts;
+    private List<StudyQuizDTO> quizzes;
     private Integer artifactCount;
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Button, Chip, Stack, LinearProgress, Divider, CircularProgress, Alert } from '@mui/material';
 import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime, Mail, Dashboard, History } from '@mui/icons-material';
@@ -84,6 +84,23 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
     completedQuizzes: completedQuizzes.length
   };
 
+  const groupedQuizAssignments = useMemo(() => {
+    const buckets = new Map();
+    quizAssignments.forEach((assignment) => {
+      const key = assignment.studyId ? `study-${assignment.studyId}` : 'standalone';
+      if (!buckets.has(key)) {
+        buckets.set(key, {
+          key,
+          studyId: assignment.studyId,
+          studyTitle: assignment.studyTitle,
+          assignments: []
+        });
+      }
+      buckets.get(key).assignments.push(assignment);
+    });
+    return Array.from(buckets.values());
+  }, [quizAssignments]);
+
   const handleAcceptQuiz = async (assignmentId) => {
     try {
       await quizAssignmentService.acceptAssignment(assignmentId);
@@ -155,6 +172,113 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
     const config = statusConfig[status] || { label: status, color: 'default' };
     return <Chip label={config.label} size="small" color={config.color} />;
   };
+
+  const renderQuizAssignmentCard = (assignment) => (
+    <Box key={assignment.id} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+        <Box sx={{ flex: 1 }}>
+          <Typography variant="body1" fontWeight={600} gutterBottom>
+            {assignment.questionnaireTitle}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" paragraph>
+            {assignment.questionnaireDescription || 'No description'}
+          </Typography>
+          <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
+            {getStatusChip(assignment.status)}
+            {assignment.studyTitle && (
+              <Chip
+                label={`Study: ${assignment.studyTitle}`}
+                size="small"
+                variant="outlined"
+              />
+            )}
+            {assignment.dueDate && (
+              <Chip
+                icon={<AccessTime />}
+                label={`Due: ${new Date(assignment.dueDate).toLocaleDateString()}`}
+                size="small"
+                variant="outlined"
+                color={assignment.overdue ? 'error' : 'default'}
+              />
+            )}
+          </Stack>
+        </Box>
+      </Stack>
+
+      <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
+        {assignment.status === 'PENDING' && (
+          <>
+            <Button
+              size="small"
+              variant="contained"
+              color="success"
+              startIcon={<ThumbUp />}
+              onClick={() => handleAcceptQuiz(assignment.id)}
+            >
+              Accept
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="error"
+              startIcon={<ThumbDown />}
+              onClick={() => handleDeclineQuiz(assignment.id)}
+            >
+              Decline
+            </Button>
+          </>
+        )}
+        {(assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
+          <Button
+            size="small"
+            variant="contained"
+            startIcon={<Quiz />}
+            onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
+          >
+            {assignment.status === 'IN_PROGRESS' ? 'Continue Quiz' : 'Start Quiz'}
+          </Button>
+        )}
+        {assignment.status === 'COMPLETED' && (
+          <Stack direction="row" spacing={2} alignItems="center">
+            <Chip
+              icon={<CheckCircle />}
+              label={`Score: ${assignment.score ? assignment.score.toFixed(1) : 'N/A'}%`}
+              color={assignment.passed ? 'success' : 'default'}
+              variant="outlined"
+            />
+            {assignment.canRetake && (
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<Quiz />}
+                onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
+              >
+                Retake Quiz
+              </Button>
+            )}
+          </Stack>
+        )}
+        <Button
+          size="small"
+          variant="text"
+          onClick={() => navigate('/notifications')}
+        >
+          View in Notifications
+        </Button>
+      </Stack>
+
+      {assignment.notes && (
+        <Box sx={{ mt: 2, p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={600}>
+            Notes from Researcher:
+          </Typography>
+          <Typography variant="body2" sx={{ mt: 0.5 }}>
+            {assignment.notes}
+          </Typography>
+        </Box>
+      )}
+    </Box>
+  );
 
   return (
     <Container maxWidth="xl">
@@ -372,110 +496,14 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
             </Typography>
           ) : (
             <Stack spacing={3}>
-              {quizAssignments.map(assignment => (
-                <Box key={assignment.id} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant="body1" fontWeight={600} gutterBottom>
-                        {assignment.questionnaireTitle}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" paragraph>
-                        {assignment.questionnaireDescription || 'No description'}
-                      </Typography>
-                      <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
-                        {getStatusChip(assignment.status)}
-                        {assignment.studyTitle && (
-                          <Chip
-                            label={`Study: ${assignment.studyTitle}`}
-                            size="small"
-                            variant="outlined"
-                          />
-                        )}
-                        {assignment.dueDate && (
-                          <Chip
-                            icon={<AccessTime />}
-                            label={`Due: ${new Date(assignment.dueDate).toLocaleDateString()}`}
-                            size="small"
-                            variant="outlined"
-                            color={assignment.overdue ? 'error' : 'default'}
-                          />
-                        )}
-                      </Stack>
-                    </Box>
+              {groupedQuizAssignments.map((group) => (
+                <Box key={group.key}>
+                  <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
+                    {group.studyId ? `Study: ${group.studyTitle || 'Study'}` : 'Standalone Quizzes'}
+                  </Typography>
+                  <Stack spacing={2}>
+                    {group.assignments.map((assignment) => renderQuizAssignmentCard(assignment))}
                   </Stack>
-
-                  <Stack direction="row" spacing={2} alignItems="center">
-                    {assignment.status === 'PENDING' && (
-                      <>
-                        <Button
-                          size="small"
-                          variant="contained"
-                          color="success"
-                          startIcon={<ThumbUp />}
-                          onClick={() => handleAcceptQuiz(assignment.id)}
-                        >
-                          Accept
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          color="error"
-                          startIcon={<ThumbDown />}
-                          onClick={() => handleDeclineQuiz(assignment.id)}
-                        >
-                          Decline
-                        </Button>
-                      </>
-                    )}
-                    {(assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
-                      <Button
-                        size="small"
-                        variant="contained"
-                        startIcon={<Quiz />}
-                        onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
-                      >
-                        {assignment.status === 'IN_PROGRESS' ? 'Continue Quiz' : 'Start Quiz'}
-                      </Button>
-                    )}
-                    {assignment.status === 'COMPLETED' && (
-                      <Stack direction="row" spacing={2} alignItems="center">
-                        <Chip
-                          icon={<CheckCircle />}
-                          label={`Score: ${assignment.score ? assignment.score.toFixed(1) : 'N/A'}%`}
-                          color={assignment.passed ? 'success' : 'default'}
-                          variant="outlined"
-                        />
-                        {assignment.canRetake && (
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            startIcon={<Quiz />}
-                            onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
-                          >
-                            Retake Quiz
-                          </Button>
-                        )}
-                      </Stack>
-                    )}
-                    <Button
-                      size="small"
-                      variant="text"
-                      onClick={() => navigate('/notifications')}
-                    >
-                      View in Notifications
-                    </Button>
-                  </Stack>
-
-                  {assignment.notes && (
-                    <Box sx={{ mt: 2, p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
-                      <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                        Notes from Researcher:
-                      </Typography>
-                      <Typography variant="body2" sx={{ mt: 0.5 }}>
-                        {assignment.notes}
-                      </Typography>
-                    </Box>
-                  )}
                 </Box>
               ))}
             </Stack>
@@ -564,102 +592,23 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
     return (
       <Box>
         <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>Quizzes</Typography>
-        
-        {pendingQuizzes.length === 0 && completedQuizzes.length === 0 ? (
+
+        {groupedQuizAssignments.length === 0 ? (
           <Alert severity="info">You don't have any quiz assignments yet.</Alert>
         ) : (
           <Stack spacing={2}>
-            {pendingQuizzes.map((assignment) => (
-              <Card key={assignment.id} elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+            {groupedQuizAssignments.map((group) => (
+              <Card key={group.key} elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
                 <CardContent sx={{ p: 3 }}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant="h6" gutterBottom fontWeight={600}>
-                        {assignment.quiz?.title || 'Quiz Assignment'}
-                      </Typography>
-                      <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
-                        {getStatusChip(assignment.status)}
-                        {assignment.dueDate && (
-                          <Chip
-                            icon={<AccessTime />}
-                            label={`Due: ${new Date(assignment.dueDate).toLocaleDateString()}`}
-                            size="small"
-                            variant="outlined"
-                          />
-                        )}
-                      </Stack>
-                      {assignment.quiz?.description && (
-                        <Typography variant="body2" color="text.secondary">
-                          {assignment.quiz.description}
-                        </Typography>
-                      )}
-                    </Box>
-
-                    <Stack direction="row" spacing={2} alignItems="center">
-                      {assignment.status === 'PENDING' && (
-                        <>
-                          <Button
-                            size="small"
-                            variant="contained"
-                            color="success"
-                            startIcon={<ThumbUp />}
-                            onClick={() => handleAcceptQuiz(assignment.id)}
-                          >
-                            Accept
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color="error"
-                            startIcon={<ThumbDown />}
-                            onClick={() => handleDeclineQuiz(assignment.id)}
-                          >
-                            Decline
-                          </Button>
-                        </>
-                      )}
-                      {(assignment.status === 'ACCEPTED' || assignment.status === 'IN_PROGRESS') && (
-                        <Button
-                          size="small"
-                          variant="contained"
-                          startIcon={<Quiz />}
-                          onClick={() => navigate(`/participant/quiz/${assignment.id}`)}
-                        >
-                          {assignment.status === 'IN_PROGRESS' ? 'Continue Quiz' : 'Start Quiz'}
-                        </Button>
-                      )}
-                    </Stack>
+                  <Typography variant="h6" fontWeight={600} gutterBottom>
+                    {group.studyId ? `Study: ${group.studyTitle || 'Study'}` : 'Standalone Quizzes'}
+                  </Typography>
+                  <Stack spacing={2}>
+                    {group.assignments.map((assignment) => renderQuizAssignmentCard(assignment))}
                   </Stack>
                 </CardContent>
               </Card>
             ))}
-            
-            {completedQuizzes.length > 0 && (
-              <>
-                <Divider sx={{ my: 2 }} />
-                <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Completed Quizzes</Typography>
-                {completedQuizzes.slice(0, 5).map((assignment) => (
-                  <Card key={assignment.id} elevation={0} sx={{ border: 1, borderColor: 'divider', bgcolor: 'action.hover' }}>
-                    <CardContent sx={{ p: 2 }}>
-                      <Stack direction="row" justifyContent="space-between" alignItems="center">
-                        <Box>
-                          <Typography variant="subtitle1" fontWeight={600}>
-                            {assignment.quiz?.title || 'Quiz Assignment'}
-                          </Typography>
-                          {getStatusChip(assignment.status)}
-                        </Box>
-                        <Chip
-                          icon={<CheckCircle />}
-                          label={`Score: ${assignment.score ? assignment.score.toFixed(1) : 'N/A'}%`}
-                          color={assignment.passed ? 'success' : 'default'}
-                          variant="outlined"
-                        />
-                      </Stack>
-                    </CardContent>
-                  </Card>
-                ))}
-              </>
-            )}
           </Stack>
         )}
       </Box>

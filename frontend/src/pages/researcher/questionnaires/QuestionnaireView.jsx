@@ -228,6 +228,53 @@ const QuestionnaireView = () => {
         </Stack>
       </Paper>
 
+      {questionnaire.linkedStudies && questionnaire.linkedStudies.length > 0 && (
+        <Paper elevation={0} sx={{ p: 3, mb: 3, border: 1, borderColor: 'divider' }}>
+          <Typography variant="h6" fontWeight={600} gutterBottom>
+            Linked Studies
+          </Typography>
+          <Divider sx={{ mb: 2 }} />
+          <Stack spacing={2}>
+            {questionnaire.linkedStudies.map((study) => (
+              <Card key={study.studyId} variant="outlined">
+                <CardContent>
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    alignItems={{ xs: 'flex-start', sm: 'center' }}
+                    justifyContent="space-between"
+                    spacing={2}
+                  >
+                    <Box>
+                      <Typography variant="subtitle1" fontWeight={600}>
+                        {study.studyTitle || 'Untitled Study'}
+                      </Typography>
+                      <Chip
+                        label={study.studyStatus}
+                        size="small"
+                        sx={{ mt: 1 }}
+                        color={
+                          study.studyStatus === 'ACTIVE'
+                            ? 'success'
+                            : study.studyStatus === 'DRAFT'
+                              ? 'warning'
+                              : 'default'
+                        }
+                      />
+                    </Box>
+                    <Button
+                      variant="outlined"
+                      onClick={() => navigate(`/researcher/study/${study.studyId}?tab=quizzes`)}
+                    >
+                      View Study
+                    </Button>
+                  </Stack>
+                </CardContent>
+              </Card>
+            ))}
+          </Stack>
+        </Paper>
+      )}
+
       {/* Assigned Participants */}
       <Paper elevation={0} sx={{ p: 3, mb: 3, border: 1, borderColor: 'divider' }}>
         <Typography variant="h6" fontWeight={600} gutterBottom>

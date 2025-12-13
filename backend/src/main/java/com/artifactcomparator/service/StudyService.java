@@ -32,6 +32,7 @@ public class StudyService {
     private final ArtifactRepository artifactRepository;
     private final ParticipantEvaluationReviewRepository evaluationReviewRepository;
     private final ParticipantTaskAssignmentRepository taskAssignmentRepository;
+    private final StudyQuizRepository studyQuizRepository;
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -390,6 +391,15 @@ public class StudyService {
                     })
                     .collect(Collectors.toList());
             dto.setArtifacts(artifactList);
+            dto.setArtifactCount(artifactList.size());
+        }
+
+        List<StudyQuiz> studyQuizzes = studyQuizRepository.findByStudyIdOrderByDisplayOrderAsc(study.getId());
+        if (!studyQuizzes.isEmpty()) {
+            List<StudyQuizDTO> quizDTOs = studyQuizzes.stream()
+                    .map(this::convertToStudyQuizDTO)
+                    .collect(Collectors.toList());
+            dto.setQuizzes(quizDTOs);
         }
         
         // Calculate days remaining
@@ -411,6 +421,23 @@ public class StudyService {
                                 study.getStatus() == StudyStatus.ACTIVE;
         dto.setCanParticipate(canParticipate);
         
+        return dto;
+    }
+
+    private StudyQuizDTO convertToStudyQuizDTO(StudyQuiz studyQuiz) {
+        Questionnaire questionnaire = studyQuiz.getQuestionnaire();
+        StudyQuizDTO dto = new StudyQuizDTO();
+        dto.setId(studyQuiz.getId());
+        dto.setStudyId(studyQuiz.getStudy().getId());
+        dto.setQuestionnaireId(questionnaire.getId());
+        dto.setQuestionnaireTitle(questionnaire.getTitle());
+        dto.setQuestionnaireDescription(questionnaire.getDescription());
+        dto.setQuestionnaireType(questionnaire.getType().name());
+        dto.setQuestionnaireActive(questionnaire.getIsActive());
+        dto.setQuestionCount(questionnaire.getQuestions() != null ? questionnaire.getQuestions().size() : null);
+        dto.setTimeLimitMinutes(questionnaire.getTimeLimitMinutes());
+        dto.setDisplayOrder(studyQuiz.getDisplayOrder());
+        dto.setAttachedAt(studyQuiz.getCreatedAt());
         return dto;
     }
     
@@ -1008,4 +1035,3 @@ public class StudyService {
                 .build();
     }
 }
-
