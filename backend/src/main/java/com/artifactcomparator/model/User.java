@@ -69,6 +69,12 @@ public class User {
 
     @Column(name = "verification_expiry")
     private LocalDateTime verificationExpiry;
+
+    @Column(name = "password_reset_token")
+    private String passwordResetToken;
+
+    @Column(name = "password_reset_expiry")
+    private LocalDateTime passwordResetExpiry;
         
     @PrePersist
     protected void onCreate() {

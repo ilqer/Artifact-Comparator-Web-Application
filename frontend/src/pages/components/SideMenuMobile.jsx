@@ -1,4 +1,5 @@
 import * as React from 'react';
+import PropTypes from 'prop-types';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
@@ -10,13 +11,11 @@ import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import MenuButton from './MenuButton';
 import MenuContent from './MenuContent';
 import CardAlert from './CardAlert';
+import { useAuth } from '../../context/AuthContext';
 
-interface SideMenuMobileProps {
-  open: boolean | undefined;
-  toggleDrawer: (newOpen: boolean) => () => void;
-}
+export default function SideMenuMobile({ open, toggleDrawer }) {
+  const { user } = useAuth();
 
-export default function SideMenuMobile({ open, toggleDrawer }: SideMenuMobileProps) {
   return (
     <Drawer
       anchor="right"
@@ -43,12 +42,13 @@ export default function SideMenuMobile({ open, toggleDrawer }: SideMenuMobilePro
           >
             <Avatar
               sizes="small"
-              alt="Riley Carter"
-              src="/static/images/avatar/7.jpg"
-              sx={{ width: 24, height: 24 }}
-            />
+              alt={user?.fullName || 'User'}
+              sx={{ width: 24, height: 24, bgcolor: 'primary.main' }}
+            >
+              {user?.fullName?.charAt(0)?.toUpperCase() || 'U'}
+            </Avatar>
             <Typography component="p" variant="h6">
-              Riley Carter
+              {user?.fullName || 'User'}
             </Typography>
           </Stack>
           <MenuButton showBadge>
@@ -70,3 +70,8 @@ export default function SideMenuMobile({ open, toggleDrawer }: SideMenuMobilePro
     </Drawer>
   );
 }
+
+SideMenuMobile.propTypes = {
+  open: PropTypes.bool,
+  toggleDrawer: PropTypes.func.isRequired,
+};
