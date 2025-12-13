@@ -162,7 +162,7 @@ function App() {
               path="/researcher/create-evaluation-task"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
-                  <CreateEvaluationTask />
+                  <CreateCustomEvaluationTask />
                 </PrivateRoute>
               }
             />
@@ -170,7 +170,7 @@ function App() {
               path="/researcher/studies/:studyId/create-evaluation-task"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
-                  <CreateEvaluationTask />
+                  <CreateCustomEvaluationTask />
                 </PrivateRoute>
               }
             />

@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, IconButton, Button, Alert, CircularProgress,
-  Chip, Grid, Divider, Card, CardContent
+  Chip, Grid, Divider, Card, CardContent, AppBar, Toolbar, CssBaseline
 } from '@mui/material';
 import { ArrowBack, People, Edit, Delete, Assessment } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const EvaluationTaskDetail = () => {
   const { id } = useParams();
@@ -72,41 +74,73 @@ const EvaluationTaskDetail = () => {
 
   if (loading) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-          <CircularProgress />
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate('/researcher/evaluation-tasks')} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Task Details
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+              <CircularProgress />
+            </Box>
+          </Box>
         </Box>
-      </Container>
+      </AppTheme>
     );
   }
 
   if (error || !task) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error || 'Task not found'}
-        </Alert>
-        <Button onClick={() => navigate('/researcher/evaluation-tasks')}>
-          Back to Tasks
-        </Button>
-      </Container>
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate('/researcher/evaluation-tasks')} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Task Details
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Container maxWidth="lg">
+              <Alert severity="error" sx={{ mb: 3 }}>
+                {error || 'Task not found'}
+              </Alert>
+              <Button onClick={() => navigate('/researcher/evaluation-tasks')}>
+                Back to Tasks
+              </Button>
+            </Container>
+          </Box>
+        </Box>
+      </AppTheme>
     );
   }
 
-  return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton onClick={() => navigate('/researcher/evaluation-tasks')}>
-            <ArrowBack />
-          </IconButton>
-          <Typography variant="h4" fontWeight={700}>
-            Task Details
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
+  const content = (
+    <Container maxWidth="md">
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', mb: 3, gap: 2 }}>
+        <Typography variant="h4" fontWeight={700}>
+          Task Details
+        </Typography>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           <Button
             variant="outlined"
+            size="small"
             startIcon={<People />}
             onClick={() => navigate(`/researcher/evaluation-tasks/${id}/participants`)}
           >
@@ -114,6 +148,7 @@ const EvaluationTaskDetail = () => {
           </Button>
           <Button
             variant="outlined"
+            size="small"
             startIcon={<Assessment />}
             onClick={() => navigate(`/researcher/evaluation-tasks/${id}/submissions`)}
           >
@@ -122,6 +157,7 @@ const EvaluationTaskDetail = () => {
           <Button
             variant="outlined"
             color="error"
+            size="small"
             startIcon={<Delete />}
             onClick={handleDelete}
           >
@@ -136,100 +172,104 @@ const EvaluationTaskDetail = () => {
         </Alert>
       )}
 
-      <Grid container spacing={3}>
-        {/* Main Task Information */}
-        <Grid item xs={12}>
-          <Paper sx={{ p: 3 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', mb: 2 }}>
-              <Box>
-                <Typography variant="h5" fontWeight={600} gutterBottom>
-                  {task.title}
-                </Typography>
-                <Chip
-                  label={task.status}
-                  color={getStatusColor(task.status)}
-                  size="small"
-                />
-              </Box>
-            </Box>
+      <Paper sx={{ p: 3 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', mb: 2 }}>
+          <Box>
+            <Typography variant="h5" fontWeight={600} gutterBottom>
+              {task.title}
+            </Typography>
+            <Chip
+              label={task.status}
+              color={getStatusColor(task.status)}
+              size="small"
+            />
+          </Box>
+        </Box>
 
-            <Divider sx={{ my: 2 }} />
+        <Divider sx={{ my: 2 }} />
 
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={6}>
-                <Typography variant="body2" color="text.secondary" gutterBottom>
-                  Description
-                </Typography>
-                <Typography variant="body1" paragraph>
-                  {task.description || 'No description provided'}
-                </Typography>
-              </Grid>
+        <Grid container spacing={3}>
+          <Grid item xs={12}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Description
+            </Typography>
+            <Typography variant="body1" paragraph>
+              {task.description || 'No description provided'}
+            </Typography>
+          </Grid>
 
-              <Grid item xs={12} md={6}>
-                <Typography variant="body2" color="text.secondary" gutterBottom>
-                  Instructions
-                </Typography>
-                <Typography variant="body1" paragraph>
-                  {task.instructions || 'No instructions provided'}
-                </Typography>
-              </Grid>
+          <Grid item xs={12}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Instructions
+            </Typography>
+            <Typography variant="body1" paragraph>
+              {task.instructions || 'No instructions provided'}
+            </Typography>
+          </Grid>
 
-              <Grid item xs={12} md={4}>
-                <Typography variant="body2" color="text.secondary">
-                  Created By
-                </Typography>
-                <Typography variant="body1">
-                  {task.createdByName}
-                </Typography>
-              </Grid>
+          <Grid item xs={12} sm={6} md={4}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Created By
+            </Typography>
+            <Typography variant="body1">
+              {task.createdByName}
+            </Typography>
+          </Grid>
 
-              <Grid item xs={12} md={4}>
-                <Typography variant="body2" color="text.secondary">
-                  Created At
-                </Typography>
-                <Typography variant="body1">
-                  {formatDate(task.createdAt)}
-                </Typography>
-              </Grid>
+          <Grid item xs={12} sm={6} md={4}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Created At
+            </Typography>
+            <Typography variant="body1">
+              {formatDate(task.createdAt)}
+            </Typography>
+          </Grid>
 
-              <Grid item xs={12} md={4}>
-                <Typography variant="body2" color="text.secondary">
-                  Due Date
-                </Typography>
-                <Typography variant="body1">
-                  {formatDate(task.dueDate)}
-                </Typography>
-              </Grid>
+          <Grid item xs={12} sm={6} md={4}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Due Date
+            </Typography>
+            <Typography variant="body1">
+              {formatDate(task.dueDate)}
+            </Typography>
+          </Grid>
 
-              {task.updatedAt && (
-                <Grid item xs={12} md={4}>
-                  <Typography variant="body2" color="text.secondary">
-                    Last Updated
-                  </Typography>
-                  <Typography variant="body1">
-                    {formatDate(task.updatedAt)}
-                  </Typography>
-                </Grid>
-              )}
+          {task.updatedAt && (
+            <Grid item xs={12} sm={6} md={4}>
+              <Typography variant="body2" color="text.secondary" gutterBottom>
+                Last Updated
+              </Typography>
+              <Typography variant="body1">
+                {formatDate(task.updatedAt)}
+              </Typography>
             </Grid>
-          </Paper>
+          )}
         </Grid>
-
-        {/* Task Type Information */}
-        <Grid item xs={12}>
-          <Card variant="outlined">
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Task Type Information
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Task Type ID: {task.taskTypeId}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+      </Paper>
     </Container>
+  );
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate('/researcher/evaluation-tasks')} sx={{ mr: 1 }}>
+              <ArrowBack />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              Task Details
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
 
