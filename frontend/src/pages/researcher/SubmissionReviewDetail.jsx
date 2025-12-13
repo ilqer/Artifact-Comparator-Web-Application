@@ -12,12 +12,17 @@ import {
   Alert,
   Stack,
   Divider,
-  Button
+  Button,
+  AppBar,
+  Toolbar,
+  CssBaseline
 } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
 import ArtifactViewer from '../../components/evaluation/ArtifactViewer';
 import AnnotationPanel from '../../components/evaluation/AnnotationPanel';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const formatDuration = (seconds) => {
   if (seconds === undefined || seconds === null) return '—';
@@ -93,18 +98,14 @@ const SubmissionReviewDetail = () => {
     }
   };
 
-  const isSnapshotTask = detail?.taskType?.artifactType === 'SNAPSHOT';
-  const isCloneTask = detail?.taskType?.artifactType === 'CODE_CLONE';
-  const isBugTask = detail?.taskType?.artifactType === 'BUG_REPORT';
-  const isSolidTask = detail?.taskType?.artifactType === 'SOLID_VIOLATION';
-  const layoutMode = detail?.assignment?.layoutMode || detail?.taskType?.layoutMode || 'SINGLE_PANEL';
   const criteriaMap = useMemo(() => {
+    if (!detail?.criteria) return new Map();
     const map = new Map();
-    (detail?.criteria || []).forEach((criteria) => {
+    detail.criteria.forEach((criteria) => {
       map.set(criteria.id, criteria);
     });
     return map;
-  }, [detail]);
+  }, [detail?.criteria]);
 
   const formatScoreValue = (value) => {
     if (value === null || value === undefined) return '—';
@@ -122,26 +123,68 @@ const SubmissionReviewDetail = () => {
 
   if (loading) {
     return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-          <CircularProgress />
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Submission Review
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+              <CircularProgress />
+            </Box>
+          </Box>
         </Box>
-      </Container>
+      </AppTheme>
     );
   }
 
   if (error || !detail) {
     return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error || 'Submission not found.'}
-        </Alert>
-        <Button variant="outlined" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)}>
-          Back to submissions
-        </Button>
-      </Container>
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Submission Review
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Container maxWidth="xl">
+              <Alert severity="error" sx={{ mb: 3 }}>
+                {error || 'Submission not found.'}
+              </Alert>
+              <Button variant="outlined" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)}>
+                Back to submissions
+              </Button>
+            </Container>
+          </Box>
+        </Box>
+      </AppTheme>
     );
   }
+
+  const isSnapshotTask = detail.taskType?.artifactType === 'SNAPSHOT';
+  const isCloneTask = detail.taskType?.artifactType === 'CODE_CLONE';
+  const isBugTask = detail.taskType?.artifactType === 'BUG_REPORT';
+  const isSolidTask = detail.taskType?.artifactType === 'SOLID_VIOLATION';
+  const layoutMode = detail.assignment?.layoutMode || detail.taskType?.layoutMode || 'SINGLE_PANEL';
 
   const { assignment, submission } = detail;
   const annotationSnapshot = submission?.annotationsSnapshot;
@@ -153,29 +196,40 @@ const SubmissionReviewDetail = () => {
     : (detail.annotations || []);
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)}>
-            <ArrowBack />
-          </IconButton>
-          <Box>
-            <Typography variant="h4" fontWeight={700}>
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)} sx={{ mr: 1 }}>
+              <ArrowBack />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
               Submission Review
             </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {detail.task?.title} — {assignment?.participantName}
-            </Typography>
-          </Box>
-        </Box>
-        <Chip
-          label={assignment?.status}
-          color={statusColor(assignment?.status)}
-          size="medium"
-        />
-      </Box>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          <Container maxWidth="xl">
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
+              <Box>
+                <Typography variant="h4" fontWeight={700}>
+                  Submission Review
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {detail.task?.title} — {assignment?.participantName}
+                </Typography>
+              </Box>
+              <Chip
+                label={assignment?.status}
+                color={statusColor(assignment?.status)}
+                size="medium"
+              />
+            </Box>
 
-      <Grid container spacing={3}>
+            <Grid container spacing={3}>
         <Grid item xs={12} lg={8}>
           <Paper sx={{ p: 2, height: '100%' }} elevation={0}>
             <Typography variant="h6" fontWeight={600} gutterBottom>
@@ -377,7 +431,10 @@ const SubmissionReviewDetail = () => {
           </Paper>
         </Grid>
       </Grid>
-    </Container>
+          </Container>
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
 
