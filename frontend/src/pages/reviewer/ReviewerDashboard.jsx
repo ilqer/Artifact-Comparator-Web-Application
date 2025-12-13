@@ -207,7 +207,7 @@ export default function ReviewerDashboard(props) {
                 <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'error.50', display: 'flex' }}>
                   <WarningIcon sx={{ fontSize: 28, color: 'error.main' }} />
                 </Box>
-                <Chip label="Issues" size="small" color="error" variant="outlined" />
+                <Chip label="Flagged" size="small" color="error" variant="outlined" />
               </Stack>
               <Typography variant="h3" fontWeight={700} mb={0.5}>
                 {stats.flagged}
@@ -416,7 +416,7 @@ export default function ReviewerDashboard(props) {
                             {review.assignedBy}
                           </Typography>
                           <Chip
-                            label={`${review.flaggedCount} issues`}
+                            label={`${review.flaggedCount} flagged`}
                             size="small"
                             color="error"
                             sx={{ mr: 1 }}
@@ -509,6 +509,23 @@ export default function ReviewerDashboard(props) {
                     <LinearProgress
                       variant="determinate"
                       value={reviews.length > 0 ? (completedReviews.length / reviews.length) * 100 : 0}
+                      sx={{ height: 8, borderRadius: 1 }}
+                    />
+                  </Box>
+
+                  <Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                      <Typography variant="body2" color="text.secondary">
+                        Flagged Issues
+                      </Typography>
+                      <Typography variant="body2" fontWeight={600} color="error.main">
+                        {flaggedReviews.length}/{reviews.length}
+                      </Typography>
+                    </Box>
+                    <LinearProgress
+                      variant="determinate"
+                      value={reviews.length > 0 ? (flaggedReviews.length / reviews.length) * 100 : 0}
+                      color="error"
                       sx={{ height: 8, borderRadius: 1 }}
                     />
                   </Box>
