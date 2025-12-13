@@ -151,6 +151,22 @@ const SubmissionReviewDetail = () => {
   const combinedAnnotations = (snapshotAnnotations && snapshotAnnotations.length)
     ? snapshotAnnotations
     : (detail.annotations || []);
+  const dynamicCriteria = detail?.dynamicCriteria || [];
+  const answers = submission?.answers || {};
+
+  const renderDynamicAnswer = (criterion) => {
+    const value = answers[criterion.id];
+    if (value === null || value === undefined) {
+      return '—';
+    }
+    if (Array.isArray(value)) {
+      return value.length ? value.join(', ') : '—';
+    }
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+    return String(value);
+  };
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -285,6 +301,34 @@ const SubmissionReviewDetail = () => {
                 </Typography>
               )}
             </Paper>
+
+            {dynamicCriteria.length > 0 && (
+              <Paper sx={{ p: 2 }} elevation={0}>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                  Participant Criteria Responses
+                </Typography>
+                <Stack spacing={2}>
+                  {dynamicCriteria.map((criterion) => (
+                    <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
+                      <Typography variant="subtitle1" fontWeight={600}>
+                        {criterion.name || 'Criterion'}
+                      </Typography>
+                      {criterion.description && (
+                        <Typography variant="body2" color="text.secondary">
+                          {criterion.description}
+                        </Typography>
+                      )}
+                      <Typography variant="body2" sx={{ mt: 1 }}>
+                        <strong>Response:</strong> {renderDynamicAnswer(criterion)}
+                      </Typography>
+                      {criterion.required && (
+                        <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
+                      )}
+                    </Paper>
+                  ))}
+                </Stack>
+              </Paper>
+            )}
 
             <Paper sx={{ p: 2 }} elevation={0}>
               <Typography variant="subtitle2" color="text.secondary" gutterBottom>
