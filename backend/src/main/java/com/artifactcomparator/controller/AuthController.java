@@ -115,6 +115,30 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("message", "Code sent"));
     }
 
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
+        try {
+            authService.forgotPassword(request.get("email"));
+            return ResponseEntity.ok(Map.of("message", "Password reset code sent to your email"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> request) {
+        try {
+            authService.resetPassword(
+                request.get("email"),
+                request.get("code"),
+                request.get("newPassword")
+            );
+            return ResponseEntity.ok(Map.of("message", "Password reset successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
     // User requests reactivation (no auth needed since account is deactivated)
     @PostMapping("/request-reactivation")
     public ResponseEntity<?> requestReactivation(@Valid @RequestBody ReactivationRequest request) {
