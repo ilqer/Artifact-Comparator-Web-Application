@@ -31,9 +31,10 @@ import {
 } from '@mui/icons-material';
 import { studyService } from '../../services/api';
 
-const ParticipantEnrollment = () => {
+const ParticipantEnrollment = ({ embedded = false, studyIdProp = null }) => {
   const navigate = useNavigate();
-  const { studyId } = useParams();
+  const { studyId: studyIdParam } = useParams();
+  const studyId = studyIdProp || studyIdParam;
   const { user } = useAuth();
   const [enrollments, setEnrollments] = useState([]);
   const [stats, setStats] = useState(null);
@@ -365,69 +366,53 @@ const ParticipantEnrollment = () => {
     return matchesSearch && matchesStatus;
   });
 
-  return (
-    <AppTheme>
-      <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-        <CssBaseline />
-        <AppBar position="fixed" color="default" elevation={0}>
-          <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
-              <ArrowBackIcon />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
-              Participant Enrollment & Progress
-            </Typography>
-            <Stack direction="row" spacing={2} alignItems="center" sx={{ mr: 2 }}>
-              {lastRefresh && (
-                <Tooltip title={`Last updated: ${lastRefresh.toLocaleTimeString()}`}>
-                  <Typography variant="caption" color="text.secondary">
-                    Updated {lastRefresh.toLocaleTimeString()}
-                  </Typography>
-                </Tooltip>
-              )}
-              <Tooltip title={autoRefresh ? "Auto-refresh enabled (10s)" : "Auto-refresh disabled"}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={autoRefresh}
-                      onChange={(e) => {
-                        setAutoRefresh(e.target.checked);
-                        if (e.target.checked) {
-                          setLastRefresh(new Date());
-                        }
-                      }}
-                      size="small"
-                    />
-                  }
-                  label={
-                    <Stack direction="row" spacing={0.5} alignItems="center">
-                      <RefreshIcon fontSize="small" />
-                      <Typography variant="caption">Auto</Typography>
-                    </Stack>
-                  }
-                />
-              </Tooltip>
-              <Tooltip title="Refresh now">
-                <IconButton
-                  size="small"
-                  onClick={() => {
-                    refreshEnrollmentsAndStats();
-                    setLastRefresh(new Date());
-                  }}
-                  disabled={loading}
-                >
-                  <RefreshIcon />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
-        
-        <Box component="main" sx={{ flexGrow: 1, p: 3, mt: 8 }}>
-          <Container maxWidth="xl">
-            {loading ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+  // Header for embedded mode
+  const embeddedHeader = (
+    <Stack direction="row" spacing={2} alignItems="center" justifyContent="flex-end" sx={{ mb: 2 }}>
+      {lastRefresh && (
+        <Typography variant="caption" color="text.secondary">
+          Updated {lastRefresh.toLocaleTimeString()}
+        </Typography>
+      )}
+      <FormControlLabel
+        control={
+          <Switch
+            checked={autoRefresh}
+            onChange={(e) => {
+              setAutoRefresh(e.target.checked);
+              if (e.target.checked) setLastRefresh(new Date());
+            }}
+            size="small"
+          />
+        }
+        label={
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            <RefreshIcon fontSize="small" />
+            <Typography variant="caption">Auto</Typography>
+          </Stack>
+        }
+      />
+      <Tooltip title="Refresh now">
+        <IconButton
+          size="small"
+          onClick={() => {
+            refreshEnrollmentsAndStats();
+            setLastRefresh(new Date());
+          }}
+          disabled={loading}
+        >
+          <RefreshIcon />
+        </IconButton>
+      </Tooltip>
+    </Stack>
+  );
+
+  // Main content that can be embedded or standalone
+  const mainContent = (
+    <Container maxWidth="xl" sx={{ py: embedded ? 0 : 0 }}>
+      {embedded && embeddedHeader}
+      {loading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
                 <CircularProgress />
               </Box>
             ) : error ? (
@@ -986,7 +971,74 @@ const ParticipantEnrollment = () => {
                 </Dialog>
               </>
             )}
-          </Container>
+    </Container>
+  );
+
+  // Return embedded version without AppTheme and AppBar
+  if (embedded) {
+    return mainContent;
+  }
+
+  // Return standalone version with AppTheme and AppBar
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              Participant Enrollment & Progress
+            </Typography>
+            <Stack direction="row" spacing={2} alignItems="center" sx={{ mr: 2 }}>
+              {lastRefresh && (
+                <Tooltip title={`Last updated: ${lastRefresh.toLocaleTimeString()}`}>
+                  <Typography variant="caption" color="text.secondary">
+                    Updated {lastRefresh.toLocaleTimeString()}
+                  </Typography>
+                </Tooltip>
+              )}
+              <Tooltip title={autoRefresh ? "Auto-refresh enabled (10s)" : "Auto-refresh disabled"}>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={autoRefresh}
+                      onChange={(e) => {
+                        setAutoRefresh(e.target.checked);
+                        if (e.target.checked) setLastRefresh(new Date());
+                      }}
+                      size="small"
+                    />
+                  }
+                  label={
+                    <Stack direction="row" spacing={0.5} alignItems="center">
+                      <RefreshIcon fontSize="small" />
+                      <Typography variant="caption">Auto</Typography>
+                    </Stack>
+                  }
+                />
+              </Tooltip>
+              <Tooltip title="Refresh now">
+                <IconButton
+                  size="small"
+                  onClick={() => {
+                    refreshEnrollmentsAndStats();
+                    setLastRefresh(new Date());
+                  }}
+                  disabled={loading}
+                >
+                  <RefreshIcon />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+
+        <Box component="main" sx={{ flexGrow: 1, p: 3, mt: 8 }}>
+          {mainContent}
         </Box>
       </Box>
     </AppTheme>

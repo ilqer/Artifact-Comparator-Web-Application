@@ -222,6 +222,19 @@ public class StudyController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(null);
         }
     }
+
+    @GetMapping("/{studyId}/quizzes/{studyQuizId}/assignments")
+    public ResponseEntity<List<com.artifactcomparator.dto.QuizAssignmentDTO>> getStudyQuizAssignments(
+            @PathVariable Long studyId,
+            @PathVariable Long studyQuizId) {
+        try {
+            List<com.artifactcomparator.dto.QuizAssignmentDTO> assignments = 
+                studyQuizService.getStudyQuizAssignments(studyId, studyQuizId);
+            return ResponseEntity.ok(assignments);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
     
     @GetMapping("/dashboard/overview")
     public ResponseEntity<com.artifactcomparator.dto.DashboardOverviewDTO> getDashboardOverview() {

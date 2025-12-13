@@ -196,8 +196,8 @@ export default function ReviewHistory({ embedded = false }) {
         <Grid item xs={12} sm={6} md={3}>
           <Paper sx={{ p: 3, textAlign: 'center', bgcolor: 'warning.50' }}>
             <FlagIcon color="warning" sx={{ fontSize: 40, mb: 1 }} />
-            <Typography variant="h3">{stats.totalIssues}</Typography>
-            <Typography variant="body2" color="text.secondary">Total Issues Found</Typography>
+            <Typography variant="h3">{stats.flagged}</Typography>
+            <Typography variant="body2" color="text.secondary">Flagged</Typography>
             <Typography variant="caption" color="text.secondary">
               {stats.flagged} flagged, {stats.rejected} rejected
             </Typography>
@@ -378,13 +378,13 @@ export default function ReviewHistory({ embedded = false }) {
             <Grid item xs={12} md={4}>
               <Card>
                 <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                  Issue Detection Rate
+                  Flagged Rate
                 </Typography>
                 <Typography variant="h5" color="info.main">
-                  {((stats.totalIssues / Math.max(1, stats.total)) * 100).toFixed(0)}%
+                  {((stats.flagged / Math.max(1, stats.total)) * 100).toFixed(0)}%
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {stats.totalIssues} issues in {stats.total} reviews
+                  {stats.flagged} flagged in {stats.total} reviews
                 </Typography>
               </Card>
             </Grid>

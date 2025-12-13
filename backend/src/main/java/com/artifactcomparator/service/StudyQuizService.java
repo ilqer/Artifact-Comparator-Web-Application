@@ -1,15 +1,18 @@
 package com.artifactcomparator.service;
 
+import com.artifactcomparator.dto.QuizAssignmentDTO;
 import com.artifactcomparator.dto.QuizAssignmentResponseDTO;
 import com.artifactcomparator.dto.StudyQuizAssignmentRequest;
 import com.artifactcomparator.dto.StudyQuizAttachRequest;
 import com.artifactcomparator.dto.StudyQuizDTO;
 import com.artifactcomparator.model.Questionnaire;
+import com.artifactcomparator.model.QuizAssignment;
 import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.StudyEnrollment;
 import com.artifactcomparator.model.StudyQuiz;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.repository.QuestionnaireRepository;
+import com.artifactcomparator.repository.QuizAssignmentRepository;
 import com.artifactcomparator.repository.StudyEnrollmentRepository;
 import com.artifactcomparator.repository.StudyQuizRepository;
 import com.artifactcomparator.repository.StudyRepository;
@@ -36,6 +39,7 @@ public class StudyQuizService {
     private final StudyEnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
     private final QuizAssignmentService quizAssignmentService;
+    private final QuizAssignmentRepository quizAssignmentRepository;
 
     private static final Set<StudyEnrollment.EnrollmentStatus> ASSIGNMENT_ELIGIBLE_STATUSES =
             EnumSet.of(
@@ -148,6 +152,54 @@ public class StudyQuizService {
         return studyQuizRepository.findByStudyIdOrderByDisplayOrderAsc(studyId).stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
+    }
+
+    public List<QuizAssignmentDTO> getStudyQuizAssignments(Long studyId, Long studyQuizId) {
+        // Verify study exists
+        Study study = studyRepository.findById(studyId)
+                .orElseThrow(() -> new IllegalArgumentException("Study not found"));
+
+        // Verify study quiz exists
+        StudyQuiz studyQuiz = studyQuizRepository.findById(studyQuizId)
+                .orElseThrow(() -> new IllegalArgumentException("Study quiz not found"));
+
+        // Verify the quiz belongs to the study
+        if (!studyQuiz.getStudy().getId().equals(studyId)) {
+            throw new IllegalArgumentException("Quiz does not belong to this study");
+        }
+
+        // Get all quiz assignments for this questionnaire and study
+        List<QuizAssignment> assignments = quizAssignmentRepository.findByQuestionnaireIdOrderByAssignedAtDesc(
+                studyQuiz.getQuestionnaire().getId()
+        );
+
+        // Filter by study and convert to DTOs
+        return assignments.stream()
+                .filter(a -> a.getStudy() != null && a.getStudy().getId().equals(studyId))
+                .map(this::convertToQuizAssignmentDTO)
+                .collect(Collectors.toList());
+    }
+
+    private QuizAssignmentDTO convertToQuizAssignmentDTO(QuizAssignment assignment) {
+        QuizAssignmentDTO dto = new QuizAssignmentDTO();
+        dto.setId(assignment.getId());
+        dto.setParticipantId(assignment.getParticipant().getId());
+        dto.setParticipantName(assignment.getParticipant().getFullName());
+        dto.setParticipantEmail(assignment.getParticipant().getEmail());
+        dto.setQuestionnaireId(assignment.getQuestionnaire().getId());
+        dto.setQuestionnaireTitle(assignment.getQuestionnaire().getTitle());
+        dto.setStatus(assignment.getStatus());
+        dto.setAssignedAt(assignment.getAssignedAt());
+        dto.setDueDate(assignment.getDueDate());
+        dto.setCompletedAt(assignment.getCompletedAt());
+        dto.setMaxAttempts(assignment.getMaxAttempts());
+        dto.setAllowRetake(assignment.getAllowRetake());
+        dto.setNotes(assignment.getNotes());
+        if (assignment.getStudy() != null) {
+            dto.setStudyId(assignment.getStudy().getId());
+            dto.setStudyTitle(assignment.getStudy().getTitle());
+        }
+        return dto;
     }
 
     private void validateParticipantsEnrollment(Long studyId, List<Long> participantIds) {

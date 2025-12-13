@@ -226,7 +226,21 @@ const StudyPreview = () => {
   };
 
   const handleTabChange = (_, value) => {
-    setActiveTab(value);
+    // Navigate to external pages only for complex tabs
+    switch (value) {
+      case 'edit':
+        navigate(`/researcher/study/${studyId}/edit`);
+        return;
+      case 'evaluation-tasks':
+        navigate(`/researcher/evaluation-tasks?studyId=${studyId}`);
+        return;
+      case 'create-evaluation-task':
+        navigate(`/researcher/studies/${studyId}/create-evaluation-task`);
+        return;
+      default:
+        // Show content inline for overview, participants, reviewers, quizzes, export
+        setActiveTab(value);
+    }
   };
 
   const openAttachDialog = async () => {
@@ -533,6 +547,152 @@ const StudyPreview = () => {
     </Box>
   );
 
+  const renderParticipantsTab = () => (
+    <Box sx={{ mt: 3 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+        <Typography variant="h6" fontWeight={600}>
+          Study Participants
+        </Typography>
+      </Stack>
+
+      <Card variant="outlined" sx={{ mb: 2 }}>
+        <CardContent>
+          <Stack direction="row" spacing={4}>
+            <Box>
+              <Typography variant="caption" color="text.secondary">Max Participants</Typography>
+              <Typography variant="h6" fontWeight={600}>
+                {study?.maxParticipants || 'Unlimited'}
+              </Typography>
+            </Box>
+            <Box>
+              <Typography variant="caption" color="text.secondary">Current Participants</Typography>
+              <Typography variant="h6" fontWeight={600}>
+                {study?.participantCount || 0}
+              </Typography>
+            </Box>
+          </Stack>
+        </CardContent>
+      </Card>
+
+      <Alert severity="info" sx={{ mb: 2 }}>
+        Participants are assigned through evaluation tasks. Create an evaluation task to assign participants.
+      </Alert>
+
+      <Button
+        variant="outlined"
+        startIcon={<AssignmentIcon />}
+        onClick={() => navigate(`/researcher/evaluation-tasks?studyId=${studyId}`)}
+      >
+        View Evaluation Tasks
+      </Button>
+    </Box>
+  );
+
+  const renderReviewersTab = () => (
+    <Box sx={{ mt: 3 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+        <Typography variant="h6" fontWeight={600}>
+          Study Reviewers
+        </Typography>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={() => navigate(`/researcher/study/${studyId}/reviewers`)}
+        >
+          Assign Reviewers
+        </Button>
+      </Stack>
+
+      {reviewerAssignments.length === 0 ? (
+        <Alert severity="info">
+          No reviewers assigned to this study yet. Click "Manage Reviewers" to assign reviewers.
+        </Alert>
+      ) : (
+        <List>
+          {reviewerAssignments.map((a) => (
+            <ListItem
+              key={a.reviewerId}
+              sx={{
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 1,
+                mb: 1,
+                bgcolor: 'background.paper',
+              }}
+            >
+              <ListItemText
+                primary={
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Typography fontWeight={600}>{a.reviewerName || a.reviewerEmail}</Typography>
+                    <Chip
+                      label={a.status}
+                      size="small"
+                      color={assignmentStatusColor[a.status] || 'default'}
+                    />
+                  </Stack>
+                }
+                secondary={
+                  <Box sx={{ mt: 1 }}>
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
+                      <Box sx={{ flex: 1 }}>
+                        <LinearProgress
+                          variant="determinate"
+                          value={a.progressPercentage ?? 0}
+                          sx={{ height: 6, borderRadius: 1 }}
+                          color={(a.progressPercentage ?? 0) >= 100 ? 'success' : 'primary'}
+                        />
+                      </Box>
+                      <Typography variant="caption" sx={{ minWidth: 40, textAlign: 'right' }}>
+                        {a.progressPercentage ?? 0}%
+                      </Typography>
+                    </Stack>
+                    <Typography variant="caption" color="text.secondary">
+                      Evaluations: {a.reviewedEvaluations ?? 0}/{a.totalEvaluations ?? a.totalParticipants ?? 0}
+                    </Typography>
+                  </Box>
+                }
+              />
+            </ListItem>
+          ))}
+        </List>
+      )}
+    </Box>
+  );
+
+  const renderExportTab = () => (
+    <Box sx={{ mt: 3 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+        <Typography variant="h6" fontWeight={600}>
+          Export Study Results
+        </Typography>
+      </Stack>
+
+      <Card variant="outlined" sx={{ mb: 3 }}>
+        <CardContent>
+          <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+            Export Options
+          </Typography>
+          <Typography variant="body2" color="text.secondary" paragraph>
+            Export your study data including participant responses, evaluation results, and quiz scores.
+          </Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <Button
+              variant="contained"
+              startIcon={<FileDownloadIcon />}
+              onClick={() => setExportModalOpen(true)}
+            >
+              Export All Data
+            </Button>
+          </Stack>
+        </CardContent>
+      </Card>
+
+      <Alert severity="info">
+        The export will include all completed evaluations, participant data, and any quiz results associated with this study.
+      </Alert>
+    </Box>
+  );
+
   const handlePublish = async () => {
     try {
       setPublishing(true);
@@ -733,15 +893,27 @@ const StudyPreview = () => {
                   value={activeTab}
                   onChange={handleTabChange}
                   variant="scrollable"
+                  scrollButtons="auto"
                   allowScrollButtonsMobile
                 >
                   <Tab label="Overview" value="overview" />
+                  {study.status !== 'ARCHIVED' && study.status !== 'COMPLETED' && study.status !== 'CANCELLED' && (
+                    <Tab label="Edit Study" value="edit" />
+                  )}
+                  <Tab label="Evaluation Tasks" value="evaluation-tasks" />
+                  {study.status !== 'ARCHIVED' && study.status !== 'COMPLETED' && study.status !== 'CANCELLED' && (
+                    <Tab label="Create Evaluation Task" value="create-evaluation-task" />
+                  )}
+                  <Tab label="Participants" value="participants" />
+                  <Tab label="Reviewers" value="reviewers" />
                   <Tab label="Quizzes" value="quizzes" />
+                  <Tab label="Export Results" value="export" />
                 </Tabs>
               </Box>
 
-              {activeTab === 'overview' ? (
-                <>
+              {/* Tab Content */}
+              {activeTab === 'overview' && (
+                <Box sx={{ mt: 2 }}>
               <Divider sx={{ my: 2 }} />
 
               {study.description && (
@@ -1066,43 +1238,8 @@ const StudyPreview = () => {
                 </List>
               )}
 
+                  {/* Action Buttons - only Delete and Archive */}
                   <Stack direction="row" spacing={2} sx={{ mt: 3 }} flexWrap="wrap">
-                    {study.status !== 'ARCHIVED' &&
-                      study.status !== 'COMPLETED' &&
-                      study.status !== 'CANCELLED' && (
-                        <>
-                          <Button
-                            variant="contained"
-                            startIcon={<EditIcon />}
-                            onClick={() =>
-                              navigate(`/researcher/study/${studyId}/edit`)
-                            }
-                          >
-                            Edit Study
-                          </Button>
-                          <Button
-                            variant="contained"
-                            color="primary"
-                            startIcon={<AddIcon />}
-                            onClick={() =>
-                              navigate(
-                                `/researcher/studies/${studyId}/create-evaluation-task`
-                              )
-                            }
-                          >
-                            Create Evaluation Task
-                          </Button>
-                        </>
-                      )}
-                    <Button
-                      variant="outlined"
-                      startIcon={<AssignmentIcon />}
-                      onClick={() =>
-                        navigate(`/researcher/evaluation-tasks?studyId=${studyId}`)
-                      }
-                    >
-                      View Evaluation Tasks
-                    </Button>
                     {study.status === 'COMPLETED' && (
                       <Button
                         variant="contained"
@@ -1113,14 +1250,6 @@ const StudyPreview = () => {
                         Archive Study
                       </Button>
                     )}
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      startIcon={<FileDownloadIcon />}
-                      onClick={() => setExportModalOpen(true)}
-                    >
-                      Export Study Results
-                    </Button>
                     {study.status !== 'ARCHIVED' && (
                       <Button
                         variant="outlined"
@@ -1132,10 +1261,14 @@ const StudyPreview = () => {
                       </Button>
                     )}
                   </Stack>
-                </>
-              ) : (
-                renderQuizzesTab()
+                </Box>
               )}
+
+              {activeTab === 'participants' && renderParticipantsTab()}
+              {activeTab === 'reviewers' && renderReviewersTab()}
+              {activeTab === 'quizzes' && renderQuizzesTab()}
+              {activeTab === 'export' && renderExportTab()}
+
             </Paper>
           </Container>
         </Box>

@@ -71,6 +71,8 @@ export const studyService = {
   createStudy: (studyData) => api.post('/api/studies', studyData),
   updateStudy: (studyId, studyData) => api.put(`/api/studies/${studyId}`, studyData),
   getStudyById: (studyId) => api.get(`/api/studies/${studyId}`),
+  getStudyDetails: (studyId) => api.get(`/api/studies/${studyId}`),
+  getStudyEvaluationTasks: (studyId) => api.get(`/api/evaluation-tasks/study/${studyId}`),
   getAllStudies: () => api.get('/api/studies'),
   getMyStudies: () => api.get('/api/studies/my-studies'),
   getMyAssignedStudies: () => api.get('/api/studies/my-assigned-studies'),
@@ -97,8 +99,11 @@ export const studyService = {
   getStudyArtifacts: (studyId) => api.get(`/api/studies/${studyId}/artifacts`),
   getStudyQuizzes: (studyId) => api.get(`/api/studies/${studyId}/quizzes`),
   attachQuizToStudy: (studyId, payload) => api.post(`/api/studies/${studyId}/quizzes`, payload),
+  detachQuizFromStudy: (studyId, questionnaireId) => api.delete(`/api/studies/${studyId}/quizzes/${questionnaireId}`),
   removeStudyQuiz: (studyId, studyQuizId) => api.delete(`/api/studies/${studyId}/quizzes/${studyQuizId}`),
   assignStudyQuiz: (studyId, studyQuizId, payload) => api.post(`/api/studies/${studyId}/quizzes/${studyQuizId}/assign`, payload),
+  getStudyQuizAssignments: (studyId, studyQuizId) => api.get(`/api/studies/${studyId}/quizzes/${studyQuizId}/assignments`),
+  deleteQuizAssignment: (assignmentId) => api.delete(`/api/quiz-assignments/${assignmentId}`),
   // Dashboard and statistics
   getDashboardOverview: () => api.get('/api/studies/dashboard/overview'),
   getStudyStatistics: (studyId) => api.get(`/api/studies/${studyId}/statistics`),
@@ -307,6 +312,8 @@ export const researcherEvaluationService = {
 
   getTaskParticipants: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/participants`),
+  removeTaskParticipant: (taskId, assignmentId) =>
+    api.delete(`/api/researcher/evaluations/tasks/${taskId}/participants/${assignmentId}`),
   exportTaskParticipantsAsPDF: (taskId) =>
     api.get(`/api/researcher/evaluations/tasks/${taskId}/participants/export/pdf`, { responseType: 'blob' }),
   exportTaskParticipantsAsExcel: (taskId) =>

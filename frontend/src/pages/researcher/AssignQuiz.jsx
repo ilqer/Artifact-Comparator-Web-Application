@@ -1,16 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Box, Container, Paper, Typography, Button, Card, CardContent,
+  Box, Paper, Typography, Button, Card, CardContent,
   Chip, Stack, Divider, CircularProgress, Alert,
   TextField, List, ListItem, ListItemText, ListItemIcon,
-  Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
-  Checkbox
+  Dialog, DialogTitle, DialogContent, DialogActions,
+  Checkbox, IconButton, Grid
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon, Send as SendIcon,
-  Person as PersonIcon, CheckCircle as CheckCircleIcon
+  Person as PersonIcon, CheckCircle as CheckCircleIcon,
+  Timer as TimerIcon, Assignment as AssignmentIcon,
+  EmojiEvents as TrophyIcon, Delete as DeleteIcon,
+  PersonOff as PersonOffIcon
 } from '@mui/icons-material';
+import AppTheme from '../../shared-theme/AppTheme';
+import CssBaseline from '@mui/material/CssBaseline';
 import { questionnaireService } from '../../services/questionnaireService';
 import { studyService } from '../../services/api';
 
@@ -21,10 +26,11 @@ const AssignQuiz = () => {
 
   const [questionnaire, setQuestionnaire] = useState(null);
   const [participants, setParticipants] = useState([]);
+  const [assignedParticipants, setAssignedParticipants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [unassigning, setUnassigning] = useState(false);
   const [error, setError] = useState('');
-  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   // Form state
   const [selectedParticipants, setSelectedParticipants] = useState([]);
@@ -122,11 +128,32 @@ const AssignQuiz = () => {
         studyTitle: studyData.title,
         studyQuizId,
       });
+
+      // Load assigned participants
+      await loadAssignedParticipants(routeStudyId, studyQuizId);
     } catch (err) {
       console.error('Error loading study quiz data:', err);
       setError(err.response?.data?.message || 'Failed to load study quiz data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadAssignedParticipants = async (studyId, studyQuizId) => {
+    try {
+      const response = await studyService.getStudyQuizAssignments(studyId, studyQuizId);
+      const assignments = response.data || [];
+      setAssignedParticipants(assignments.map(a => ({
+        assignmentId: a.id,
+        participantId: a.participantId,
+        participantName: a.participantName,
+        participantEmail: a.participantEmail,
+        assignedAt: a.assignedAt,
+        status: a.status
+      })));
+    } catch (err) {
+      console.error('Error loading assigned participants:', err);
+      // Don't set error, just log it
     }
   };
 
@@ -160,10 +187,14 @@ const AssignQuiz = () => {
   };
 
   const handleSelectAll = () => {
-    if (selectedParticipants.length === participants.length) {
+    const availableParticipants = participants.filter(
+      p => !assignedParticipants.find(ap => ap.participantId === p.id)
+    );
+    
+    if (selectedParticipants.length === availableParticipants.length) {
       setSelectedParticipants([]);
     } else {
-      setSelectedParticipants(participants.map(p => p.id));
+      setSelectedParticipants(availableParticipants.map(p => p.id));
     }
   };
 
@@ -201,6 +232,11 @@ const AssignQuiz = () => {
       setSelectedParticipants([]);
       setDueDate('');
       setNotes('');
+      
+      // Reload assigned participants
+      if (studyContext) {
+        await loadAssignedParticipants(studyContext.studyId, studyContext.studyQuizId);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to assign quiz');
       console.error(err);
@@ -209,12 +245,29 @@ const AssignQuiz = () => {
     }
   };
 
-  const showSnackbar = (message, severity) => {
-    setSnackbar({ open: true, message, severity });
+  const handleUnassign = async (assignmentId, participantName) => {
+    if (!window.confirm(`Are you sure you want to unassign ${participantName} from this quiz?`)) {
+      return;
+    }
+
+    setUnassigning(true);
+    try {
+      await studyService.deleteQuizAssignment(assignmentId);
+      
+      // Reload assigned participants
+      if (studyContext) {
+        await loadAssignedParticipants(studyContext.studyId, studyContext.studyQuizId);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to unassign participant');
+      console.error(err);
+    } finally {
+      setUnassigning(false);
+    }
   };
 
   const handleCloseSnackbar = () => {
-    setSnackbar({ ...snackbar, open: false });
+    // Removed snackbar functionality
   };
 
   const navigateBack = () => {
@@ -234,269 +287,460 @@ const AssignQuiz = () => {
 
   if (loading) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+      <AppTheme>
+        <CssBaseline />
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
           <CircularProgress />
         </Box>
-      </Container>
+      </AppTheme>
     );
   }
 
   if (!questionnaire) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="error">Questionnaire not found</Alert>
-      </Container>
+      <AppTheme>
+        <CssBaseline />
+        <Box sx={{ p: 4, maxWidth: 800, mx: 'auto' }}>
+          <Alert severity="error">Questionnaire not found</Alert>
+        </Box>
+      </AppTheme>
     );
   }
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Box sx={{ mb: 3 }}>
-          <Button
-            startIcon={<ArrowBackIcon />}
-            onClick={navigateBack}
-            sx={{ mb: 2 }}
-          >
-            {studyContext ? 'Back to Study' : 'Back to Questionnaire'}
-          </Button>
+    <AppTheme>
+      <CssBaseline />
+      <Box sx={{ bgcolor: 'background.default', minHeight: '100vh', py: 4 }}>
+        <Box sx={{ maxWidth: 1200, mx: 'auto', px: 3 }}>
+          {/* Header */}
+          <Box sx={{ mb: 4 }}>
+            <IconButton onClick={navigateBack} sx={{ mb: 2 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h4" fontWeight={700} gutterBottom>
+              Assign Quiz to Participants
+            </Typography>
+            <Typography variant="body1" color="text.secondary">
+              Select participants and configure assignment settings for "{questionnaire.title}"
+            </Typography>
+          </Box>
 
-          <Typography variant="h4" fontWeight={700} gutterBottom>
-            Assign Quiz to Participants
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Select participants and configure assignment settings for "{questionnaire.title}"
-          </Typography>
-        </Box>
+          {error && (
+            <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+              {error}
+            </Alert>
+          )}
+          
+          {studyContext && (
+            <Alert severity="info" icon={<AssignmentIcon />} sx={{ mb: 3 }}>
+              Assigning quiz within study: <strong>{studyContext.studyTitle}</strong>
+            </Alert>
+          )}
 
-        {error && (
-          <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
-            {error}
-          </Alert>
-        )}
-        {studyContext && (
-          <Alert severity="info" sx={{ mb: 3 }}>
-            Assigning quiz within study "{studyContext.studyTitle}"
-          </Alert>
-        )}
-
-        <Stack spacing={3}>
-          {/* Questionnaire Info */}
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Questionnaire Details
-              </Typography>
-              <Divider sx={{ mb: 2 }} />
-              <Stack spacing={1}>
-                <Typography variant="body2">
-                  <strong>Title:</strong> {questionnaire.title}
-                </Typography>
-                <Typography variant="body2">
-                  <strong>Type:</strong>{' '}
-                  <Chip
-                    label={questionnaire.type === 'COMPETENCY' ? 'Competency' : 'Background'}
-                    size="small"
-                    color={questionnaire.type === 'COMPETENCY' ? 'primary' : 'secondary'}
-                  />
-                </Typography>
-                <Typography variant="body2">
-                  <strong>Questions:</strong> {questionnaire.questionCount}
-                </Typography>
-                {questionnaire.timeLimitMinutes && (
-                  <Typography variant="body2">
-                    <strong>Time Limit:</strong> {questionnaire.timeLimitMinutes} minutes
-                  </Typography>
-                )}
-                {questionnaire.totalPoints && (
-                  <Typography variant="body2">
-                    <strong>Total Points:</strong> {questionnaire.totalPoints}
-                  </Typography>
-                )}
-                {questionnaire.passingThreshold && (
-                  <Typography variant="body2">
-                    <strong>Passing Threshold:</strong> {questionnaire.passingThreshold}%
-                  </Typography>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
-
-          {/* Assignment Settings */}
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Assignment Settings
-              </Typography>
-              <Divider sx={{ mb: 3 }} />
-
+          <Grid container spacing={3}>
+            {/* Left Column - Questionnaire Details & Settings */}
+            <Grid item xs={12} md={7}>
               <Stack spacing={3}>
-                <TextField
-                  label="Study"
-                  value={studyContext?.studyTitle || 'Not linked to a study'}
-                  fullWidth
-                  InputProps={{ readOnly: true }}
-                  helperText="Quizzes can only be assigned within their study."
-                  error={!studyContext}
-                />
+                {/* Questionnaire Info Card */}
+                <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
+                  <CardContent>
+                    <Stack direction="row" alignItems="center" spacing={1} mb={2}>
+                      <AssignmentIcon color="primary" />
+                      <Typography variant="h6" fontWeight={600}>
+                        Questionnaire Details
+                      </Typography>
+                    </Stack>
+                    <Divider sx={{ mb: 2 }} />
+                    
+                    <Stack spacing={2}>
+                      <Box>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                          Title
+                        </Typography>
+                        <Typography variant="body1" fontWeight={500}>
+                          {questionnaire.title}
+                        </Typography>
+                      </Box>
 
-                <TextField
-                  type="datetime-local"
-                  label="Due Date (Optional)"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  fullWidth
-                  InputLabelProps={{
-                    shrink: true,
-                  }}
-                  inputProps={{
-                    min: new Date().toISOString().slice(0, 16)
-                  }}
-                  helperText="Set a deadline for completing the quiz"
-                />
-
-                <TextField
-                  label="Notes for Participants (Optional)"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  multiline
-                  rows={3}
-                  fullWidth
-                  helperText="Additional instructions or information for participants"
-                />
-              </Stack>
-            </CardContent>
-          </Card>
-
-          {/* Participant Selection */}
-          <Card>
-            <CardContent>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-                <Typography variant="h6">
-                  Select Participants ({selectedParticipants.length} selected)
-                </Typography>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  onClick={handleSelectAll}
-                >
-                  {selectedParticipants.length === participants.length ? 'Deselect All' : 'Select All'}
-                </Button>
-              </Stack>
-              <Divider sx={{ mb: 2 }} />
-              <Alert severity="info" sx={{ mb: 2 }}>
-                Participants must accept the study invitation before they can be assigned quizzes.
-              </Alert>
-
-              {participants.length === 0 ? (
-                <Alert severity="info">No active participants available</Alert>
-              ) : (
-                <Paper variant="outlined" sx={{ maxHeight: 400, overflow: 'auto' }}>
-                  <List>
-                    {participants.map((participant) => (
-                      <ListItem
-                        key={participant.id}
-                        button
-                        onClick={() => handleParticipantToggle(participant.id)}
-                        selected={selectedParticipants.includes(participant.id)}
-                      >
-                        <ListItemIcon>
-                          <Checkbox
-                            edge="start"
-                            checked={selectedParticipants.includes(participant.id)}
-                            tabIndex={-1}
-                            disableRipple
-                          />
-                        </ListItemIcon>
-                        <ListItemIcon>
-                          <PersonIcon />
-                        </ListItemIcon>
-                        <ListItemText
-                          primary={participant.fullName}
-                          secondary={participant.email}
+                      <Box>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                          Type
+                        </Typography>
+                        <Chip
+                          label={questionnaire.type === 'COMPETENCY' ? 'Competency' : 'Background'}
+                          size="small"
+                          color={questionnaire.type === 'COMPETENCY' ? 'primary' : 'secondary'}
+                          sx={{ fontWeight: 500 }}
                         />
-                      </ListItem>
-                    ))}
-                  </List>
-                </Paper>
-              )}
-            </CardContent>
-          </Card>
+                      </Box>
 
-          {/* Submit Button */}
-          <Stack direction="row" spacing={2} justifyContent="flex-end">
-            <Button
-              variant="outlined"
-              onClick={navigateBack}
-              disabled={submitting}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="contained"
-              startIcon={submitting ? <CircularProgress size={20} /> : <SendIcon />}
-              onClick={handleSubmit}
-              disabled={submitting || !studyContext || selectedParticipants.length === 0}
-            >
-              {submitting ? 'Assigning...' : 'Assign Quiz'}
-            </Button>
-          </Stack>
-        </Stack>
+                      <Grid container spacing={2}>
+                        <Grid item xs={6}>
+                          <Typography variant="body2" color="text.secondary" gutterBottom>
+                            Questions
+                          </Typography>
+                          <Stack direction="row" alignItems="center" spacing={0.5}>
+                            <AssignmentIcon fontSize="small" color="action" />
+                            <Typography variant="body1" fontWeight={500}>
+                              {questionnaire.questionCount}
+                            </Typography>
+                          </Stack>
+                        </Grid>
 
-        {/* Result Dialog */}
-        <Dialog
-          open={resultDialog.open}
-          onClose={handleCloseResultDialog}
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle>
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <CheckCircleIcon color="success" />
-              <span>Quiz Assignment Result</span>
-            </Stack>
-          </DialogTitle>
-          <DialogContent>
-            {resultDialog.result && (
-              <Box>
-                <Alert severity="success" sx={{ mb: 2 }}>
-                  {resultDialog.result.message}
-                </Alert>
-                <Stack spacing={1}>
-                  <Typography variant="body2">
-                    <strong>Total Participants:</strong> {resultDialog.result.totalAssigned}
-                  </Typography>
-                  <Typography variant="body2" color="success.main">
-                    <strong>Successfully Assigned:</strong> {resultDialog.result.successCount}
-                  </Typography>
-                  {resultDialog.result.failureCount > 0 && (
-                    <Typography variant="body2" color="error.main">
-                      <strong>Failed:</strong> {resultDialog.result.failureCount}
+                        {questionnaire.timeLimitMinutes && (
+                          <Grid item xs={6}>
+                            <Typography variant="body2" color="text.secondary" gutterBottom>
+                              Time Limit
+                            </Typography>
+                            <Stack direction="row" alignItems="center" spacing={0.5}>
+                              <TimerIcon fontSize="small" color="action" />
+                              <Typography variant="body1" fontWeight={500}>
+                                {questionnaire.timeLimitMinutes} min
+                              </Typography>
+                            </Stack>
+                          </Grid>
+                        )}
+
+                        {questionnaire.totalPoints && (
+                          <Grid item xs={6}>
+                            <Typography variant="body2" color="text.secondary" gutterBottom>
+                              Total Points
+                            </Typography>
+                            <Stack direction="row" alignItems="center" spacing={0.5}>
+                              <TrophyIcon fontSize="small" color="action" />
+                              <Typography variant="body1" fontWeight={500}>
+                                {questionnaire.totalPoints}
+                              </Typography>
+                            </Stack>
+                          </Grid>
+                        )}
+
+                        {questionnaire.passingThreshold && (
+                          <Grid item xs={6}>
+                            <Typography variant="body2" color="text.secondary" gutterBottom>
+                              Passing Score
+                            </Typography>
+                            <Typography variant="body1" fontWeight={500} color="success.main">
+                              {questionnaire.passingThreshold}%
+                            </Typography>
+                          </Grid>
+                        )}
+                      </Grid>
+                    </Stack>
+                  </CardContent>
+                </Card>
+
+                {/* Assignment Settings Card */}
+                <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
+                  <CardContent>
+                    <Typography variant="h6" fontWeight={600} gutterBottom>
+                      Assignment Settings
                     </Typography>
-                  )}
-                </Stack>
-              </Box>
-            )}
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={handleCloseResultDialog} variant="contained">
-              Done
-            </Button>
-          </DialogActions>
-        </Dialog>
+                    <Divider sx={{ mb: 3 }} />
 
-        {/* Snackbar */}
-        <Snackbar
-          open={snackbar.open}
-          autoHideDuration={6000}
-          onClose={handleCloseSnackbar}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
-            {snackbar.message}
-          </Alert>
-        </Snackbar>
-      </Container>
+                    <Stack spacing={3}>
+                      <TextField
+                        label="Study"
+                        value={studyContext?.studyTitle || 'Not linked to a study'}
+                        fullWidth
+                        InputProps={{ readOnly: true }}
+                        helperText="Quizzes can only be assigned within their study"
+                        error={!studyContext}
+                        size="small"
+                      />
+
+                      <TextField
+                        type="datetime-local"
+                        label="Due Date (Optional)"
+                        value={dueDate}
+                        onChange={(e) => setDueDate(e.target.value)}
+                        fullWidth
+                        size="small"
+                        InputLabelProps={{ shrink: true }}
+                        inputProps={{ min: new Date().toISOString().slice(0, 16) }}
+                        helperText="Set a deadline for completing the quiz"
+                      />
+
+                      <TextField
+                        label="Notes for Participants (Optional)"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        fullWidth
+                        size="small"
+                        helperText="Additional instructions or information"
+                      />
+                    </Stack>
+                  </CardContent>
+                </Card>
+              </Stack>
+            </Grid>
+
+            {/* Right Column - Participant Selection */}
+            <Grid item xs={12} md={5}>
+              <Stack spacing={3}>
+                {/* Already Assigned Participants */}
+                {assignedParticipants.length > 0 && (
+                  <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
+                    <CardContent>
+                      <Stack direction="row" alignItems="center" spacing={1} mb={2}>
+                        <CheckCircleIcon color="success" />
+                        <Typography variant="h6" fontWeight={600}>
+                          Already Assigned
+                        </Typography>
+                        <Chip 
+                          label={assignedParticipants.length} 
+                          color="success" 
+                          size="small"
+                        />
+                      </Stack>
+                      <Divider sx={{ mb: 2 }} />
+
+                      <Paper 
+                        variant="outlined" 
+                        sx={{ 
+                          maxHeight: 300, 
+                          overflow: 'auto',
+                          '&::-webkit-scrollbar': { width: 8 },
+                          '&::-webkit-scrollbar-thumb': { 
+                            backgroundColor: 'divider', 
+                            borderRadius: 4 
+                          }
+                        }}
+                      >
+                        <List disablePadding>
+                          {assignedParticipants.map((participant, index) => (
+                            <React.Fragment key={participant.assignmentId}>
+                              <ListItem
+                                sx={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  bgcolor: 'success.lighter',
+                                  '&:hover': {
+                                    bgcolor: 'action.hover',
+                                  }
+                                }}
+                              >
+                                <Stack direction="row" alignItems="center" spacing={1} flex={1}>
+                                  <CheckCircleIcon fontSize="small" color="success" />
+                                  <ListItemText
+                                    primary={participant.participantName}
+                                    secondary={participant.participantEmail}
+                                    primaryTypographyProps={{ fontWeight: 500, fontSize: '0.875rem' }}
+                                    secondaryTypographyProps={{ fontSize: '0.75rem' }}
+                                  />
+                                </Stack>
+                                <IconButton
+                                  size="small"
+                                  onClick={() => handleUnassign(participant.assignmentId, participant.participantName)}
+                                  disabled={unassigning}
+                                  color="error"
+                                  sx={{ ml: 1 }}
+                                >
+                                  <DeleteIcon fontSize="small" />
+                                </IconButton>
+                              </ListItem>
+                              {index < assignedParticipants.length - 1 && <Divider />}
+                            </React.Fragment>
+                          ))}
+                        </List>
+                      </Paper>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Available Participants to Assign */}
+                <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
+                  <CardContent>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <PersonIcon color="primary" />
+                        <Typography variant="h6" fontWeight={600}>
+                          Available to Assign
+                        </Typography>
+                      </Stack>
+                      <Chip 
+                        label={`${selectedParticipants.length} selected`} 
+                        color="primary" 
+                        size="small"
+                      />
+                    </Stack>
+                    <Divider sx={{ mb: 2 }} />
+
+                    {participants.filter(p => !assignedParticipants.find(ap => ap.participantId === p.id)).length === 0 ? (
+                      <Alert severity="info" icon={<PersonOffIcon />}>
+                        All participants are already assigned
+                      </Alert>
+                    ) : (
+                      <>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          onClick={handleSelectAll}
+                          fullWidth
+                          sx={{ mb: 2 }}
+                        >
+                          {selectedParticipants.length === participants.filter(p => !assignedParticipants.find(ap => ap.participantId === p.id)).length 
+                            ? 'Deselect All' 
+                            : 'Select All'}
+                        </Button>
+                        
+                        <Paper 
+                          variant="outlined" 
+                          sx={{ 
+                            maxHeight: 400, 
+                            overflow: 'auto',
+                            '&::-webkit-scrollbar': { width: 8 },
+                            '&::-webkit-scrollbar-thumb': { 
+                              backgroundColor: 'divider', 
+                              borderRadius: 4 
+                            }
+                          }}
+                        >
+                          <List disablePadding>
+                            {participants
+                              .filter(participant => !assignedParticipants.find(ap => ap.participantId === participant.id))
+                              .map((participant, index, filteredArray) => (
+                                <React.Fragment key={participant.id}>
+                                  <ListItem
+                                    button
+                                    onClick={() => handleParticipantToggle(participant.id)}
+                                    selected={selectedParticipants.includes(participant.id)}
+                                    sx={{
+                                      '&.Mui-selected': {
+                                        bgcolor: 'action.selected',
+                                      },
+                                      '&:hover': {
+                                        bgcolor: 'action.hover',
+                                      }
+                                    }}
+                                  >
+                                    <ListItemIcon>
+                                      <Checkbox
+                                        edge="start"
+                                        checked={selectedParticipants.includes(participant.id)}
+                                        tabIndex={-1}
+                                        disableRipple
+                                      />
+                                    </ListItemIcon>
+                                    <ListItemIcon>
+                                      <PersonIcon color="action" />
+                                    </ListItemIcon>
+                                    <ListItemText
+                                      primary={participant.fullName}
+                                      secondary={participant.email}
+                                      primaryTypographyProps={{ fontWeight: 500 }}
+                                    />
+                                  </ListItem>
+                                  {index < filteredArray.length - 1 && <Divider />}
+                                </React.Fragment>
+                              ))}
+                          </List>
+                        </Paper>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              </Stack>
+            </Grid>
+          </Grid>
+
+          {/* Action Buttons */}
+          <Paper 
+            elevation={3} 
+            sx={{ 
+              position: 'sticky', 
+              bottom: 0, 
+              mt: 4, 
+              p: 2, 
+              borderTop: '1px solid', 
+              borderColor: 'divider',
+              bgcolor: 'background.paper'
+            }}
+          >
+            <Stack direction="row" spacing={2} justifyContent="flex-end">
+              <Button
+                variant="outlined"
+                onClick={navigateBack}
+                disabled={submitting}
+                size="large"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="contained"
+                startIcon={submitting ? <CircularProgress size={20} /> : <SendIcon />}
+                onClick={handleSubmit}
+                disabled={submitting || !studyContext || selectedParticipants.length === 0}
+                size="large"
+              >
+                {submitting ? 'Assigning...' : `Assign to ${selectedParticipants.length} Participant${selectedParticipants.length !== 1 ? 's' : ''}`}
+              </Button>
+            </Stack>
+          </Paper>
+
+          {/* Result Dialog */}
+          <Dialog
+            open={resultDialog.open}
+            onClose={handleCloseResultDialog}
+            maxWidth="sm"
+            fullWidth
+          >
+            <DialogTitle>
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <CheckCircleIcon color="success" />
+                <Typography variant="h6" fontWeight={600}>
+                  Quiz Assignment Complete
+                </Typography>
+              </Stack>
+            </DialogTitle>
+            <DialogContent>
+              {resultDialog.result && (
+                <Stack spacing={2}>
+                  <Alert severity="success">
+                    {resultDialog.result.message}
+                  </Alert>
+                  <Paper variant="outlined" sx={{ p: 2 }}>
+                    <Grid container spacing={2}>
+                      <Grid item xs={12}>
+                        <Typography variant="body2" color="text.secondary">
+                          Total Participants
+                        </Typography>
+                        <Typography variant="h6" fontWeight={600}>
+                          {resultDialog.result.totalAssigned}
+                        </Typography>
+                      </Grid>
+                      <Grid item xs={6}>
+                        <Typography variant="body2" color="text.secondary">
+                          Successfully Assigned
+                        </Typography>
+                        <Typography variant="h6" fontWeight={600} color="success.main">
+                          {resultDialog.result.successCount}
+                        </Typography>
+                      </Grid>
+                      {resultDialog.result.failureCount > 0 && (
+                        <Grid item xs={6}>
+                          <Typography variant="body2" color="text.secondary">
+                            Failed
+                          </Typography>
+                          <Typography variant="h6" fontWeight={600} color="error.main">
+                            {resultDialog.result.failureCount}
+                          </Typography>
+                        </Grid>
+                      )}
+                    </Grid>
+                  </Paper>
+                </Stack>
+              )}
+            </DialogContent>
+            <DialogActions sx={{ p: 2 }}>
+              <Button onClick={handleCloseResultDialog} variant="contained" fullWidth>
+                Done
+              </Button>
+            </DialogActions>
+          </Dialog>
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
 

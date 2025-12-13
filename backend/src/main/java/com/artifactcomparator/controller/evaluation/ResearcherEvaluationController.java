@@ -100,6 +100,16 @@ public class ResearcherEvaluationController {
         return ResponseEntity.ok(participants);
     }
 
+    @DeleteMapping("/tasks/{taskId}/participants/{assignmentId}")
+    public ResponseEntity<Void> removeTaskParticipant(
+            @PathVariable Long taskId,
+            @PathVariable Long assignmentId,
+            Authentication authentication) {
+        Long researcherId = getCurrentUserId(authentication);
+        evaluationTaskService.removeTaskParticipant(taskId, assignmentId, researcherId);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/tasks/{id}/participants/export/pdf")
     public ResponseEntity<byte[]> exportTaskParticipantsAsPDF(@PathVariable Long id) {
         try {
