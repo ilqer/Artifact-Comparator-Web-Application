@@ -374,11 +374,36 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                     )}
                   </Stack>
                   <Box sx={{ mb: 2 }}>
-                    <Stack direction="row" justifyContent="space-between" mb={1}>
-                      <Typography variant="caption" color="text.secondary">Progress</Typography>
-                      <Typography variant="caption" fontWeight={600}>{study.progress ?? 0}%</Typography>
+                    <Stack direction="row" alignItems="center" spacing={1} sx={{ width: '100%' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ minWidth: 60 }}>Progress</Typography>
+                      <Box sx={{ flexGrow: 1, position: 'relative' }}>
+                        <LinearProgress 
+                          variant="determinate" 
+                          value={100} 
+                          sx={{ 
+                            height: 6, 
+                            borderRadius: 1,
+                            backgroundColor: 'action.disabledBackground',
+                            position: 'absolute',
+                            width: '100%'
+                          }} 
+                        />
+                        <LinearProgress 
+                          variant="determinate" 
+                          value={study.progress ?? 0} 
+                          sx={{ 
+                            height: 6, 
+                            borderRadius: 1,
+                            position: 'relative',
+                            zIndex: 1
+                          }} 
+                          color="primary"
+                        />
+                      </Box>
+                      <Typography variant="caption" fontWeight={600} sx={{ minWidth: 40, textAlign: 'right' }}>
+                        {study.progress ?? 0}%
+                      </Typography>
                     </Stack>
-                    <LinearProgress variant="determinate" value={study.progress ?? 0} sx={{ height: 6, borderRadius: 1 }} />
                   </Box>
                   <Stack direction="row" spacing={1}>
                     <Button 
@@ -388,14 +413,6 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                       onClick={() => navigate(`/participant/study/${study.studyId}`)}
                     >
                       View Study
-                    </Button>
-                    <Button 
-                      size="small" 
-                      variant="contained" 
-                      startIcon={<Quiz />}
-                      onClick={() => navigate(`/participant/quiz/${study.studyId}`)}
-                    >
-                      Take Quiz
                     </Button>
                   </Stack>
                 </Box>
