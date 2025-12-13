@@ -420,13 +420,6 @@ const QuestionnaireBuilder = () => {
                     <MenuItem value="BACKGROUND">Background Survey</MenuItem>
                   </Select>
                 </FormControl>
-
-                <TextField
-                  label="Description"
-                  value={questionnaire.description}
-                  onChange={(e) => handleBasicInfoChange('description', e.target.value)}
-                  fullWidth
-                />
               </Stack>
             </CardContent>
           </Card>

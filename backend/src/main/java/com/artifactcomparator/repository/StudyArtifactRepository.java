@@ -17,6 +17,8 @@ public interface StudyArtifactRepository extends JpaRepository<StudyArtifact, Lo
     
     List<StudyArtifact> findByArtifactId(UUID artifactId);
 
+    List<StudyArtifact> findByStudyIdIn(List<Long> studyIds);
+
     void deleteByStudy(Study study);
     
     void deleteByStudyIdAndArtifactId(Long studyId, UUID artifactId);

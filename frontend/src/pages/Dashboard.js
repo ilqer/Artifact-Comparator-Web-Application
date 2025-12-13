@@ -104,6 +104,10 @@ export default function Dashboard(props) {
       navigate('/participant/evaluation-tasks');
       return;
     }
+    if (newTab === 'Statistics' && user?.role === 'RESEARCHER') {
+      navigate('/researcher/statistics');
+      return;
+    }
     
     // For other tabs, just update the state (Quizzes shows on Overview dashboard)
     setCurrentTab(newTab);

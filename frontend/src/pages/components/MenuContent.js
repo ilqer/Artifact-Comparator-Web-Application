@@ -19,6 +19,7 @@ import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import HistoryIcon from '@mui/icons-material/History';
 import ChecklistIcon from '@mui/icons-material/Checklist';
+import AssessmentIcon from '@mui/icons-material/Assessment';
 import { useAuth } from '../../context/AuthContext';
 
 const getRoleSpecificItems = (role) => {
@@ -38,6 +39,7 @@ const getRoleSpecificItems = (role) => {
         { text: 'Questionnaires', icon: <QuizIcon /> },
         { text: 'AI Artifacts', icon: <AutoAwesomeIcon /> },
         { text: 'AI Questions', icon: <QuizIcon /> },
+        { text: 'Statistics', icon: <AssessmentIcon /> },
       ];
     case 'PARTICIPANT':
       return [
