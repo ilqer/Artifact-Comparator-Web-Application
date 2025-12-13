@@ -226,8 +226,19 @@ const EvaluationTaskSubmissions = () => {
     handleExportClose();
     try {
       const response = await researcherEvaluationService.exportTaskSubmissions(taskId, format);
+      
+      // Determine content type based on format
+      let contentType = 'text/csv';
+      if (format === 'json') {
+        contentType = 'application/json';
+      } else if (format === 'pdf') {
+        contentType = 'application/pdf';
+      } else if (format === 'xlsx' || format === 'excel') {
+        contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      }
+      
       const blob = new Blob([response.data], {
-        type: response.headers['content-type'] || (format === 'json' ? 'application/json' : 'text/csv')
+        type: response.headers['content-type'] || contentType
       });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -410,6 +421,8 @@ const EvaluationTaskSubmissions = () => {
           >
             <MenuItem onClick={() => handleExport('csv')}>Download CSV</MenuItem>
             <MenuItem onClick={() => handleExport('json')}>Download JSON</MenuItem>
+            <MenuItem onClick={() => handleExport('pdf')}>Download PDF</MenuItem>
+            <MenuItem onClick={() => handleExport('xlsx')}>Download Excel (XLSX)</MenuItem>
           </Menu>
         </Stack>
       </Box>

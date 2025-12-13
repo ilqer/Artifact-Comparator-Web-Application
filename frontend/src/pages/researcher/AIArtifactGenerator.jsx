@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { aiArtifactService } from '../../services/aiArtifactService';
@@ -10,7 +10,6 @@ import CssBaseline from '@mui/material/CssBaseline';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Container from '@mui/material/Container';
-import Paper from '@mui/material/Paper';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -24,18 +23,19 @@ import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Divider from '@mui/material/Divider';
 import Alert from '@mui/material/Alert';
-import LinearProgress from '@mui/material/LinearProgress';
 import CircularProgress from '@mui/material/CircularProgress';
 import Tooltip from '@mui/material/Tooltip';
+import Accordion from '@mui/material/Accordion';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import AccordionDetails from '@mui/material/AccordionDetails';
 import { alpha } from '@mui/material/styles';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import CodeIcon from '@mui/icons-material/Code';
 import DescriptionIcon from '@mui/icons-material/Description';
 import SettingsIcon from '@mui/icons-material/Settings';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import SaveIcon from '@mui/icons-material/Save';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 
 const AIArtifactGenerator = ({ embedded = false }) => {
   const navigate = useNavigate();
@@ -43,20 +43,43 @@ const AIArtifactGenerator = ({ embedded = false }) => {
   
   const [programmingLanguage, setProgrammingLanguage] = useState('java');
   const [complexity, setComplexity] = useState('medium');
-  const [description, setDescription] = useState('');
+  const [promptTitle, setPromptTitle] = useState('');
+  const [contextDetails, setContextDetails] = useState('');
+  const [coreTask, setCoreTask] = useState('');
+  const [technicalRequirements, setTechnicalRequirements] = useState('');
+  const [acceptanceCriteria, setAcceptanceCriteria] = useState('');
   const [generating, setGenerating] = useState(false);
   const [includeComments, setIncludeComments] = useState(false);
   const [followBestPractices, setFollowBestPractices] = useState(false);
   const [addErrorHandling, setAddErrorHandling] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const hasDescription = description.trim().length > 0;
+  const composedPrompt = useMemo(() => {
+    const sections = [];
+    if (promptTitle.trim()) {
+      sections.push(`Title: ${promptTitle.trim()}`);
+    }
+    if (contextDetails.trim()) {
+      sections.push(`Context:\n${contextDetails.trim()}`);
+    }
+    if (coreTask.trim()) {
+      sections.push(`Core Task:\n${coreTask.trim()}`);
+    }
+    if (technicalRequirements.trim()) {
+      sections.push(`Technical Requirements:\n${technicalRequirements.trim()}`);
+    }
+    if (acceptanceCriteria.trim()) {
+      sections.push(`Acceptance Criteria:\n${acceptanceCriteria.trim()}`);
+    }
+    return sections.join('\n\n');
+  }, [promptTitle, contextDetails, coreTask, technicalRequirements, acceptanceCriteria]);
+  const hasPrompt = coreTask.trim().length > 0;
   const hasApiKey = Boolean(user?.geminiApiKey);
-  const isGenerateDisabled = generating || !hasDescription || !hasApiKey;
+  const isGenerateDisabled = generating || !hasPrompt || !hasApiKey;
   const generateDisabledReason = generating
     ? 'Code generation is currently running.'
-    : !hasDescription
-      ? 'Add a short description so the AI knows what to build.'
+    : !hasPrompt
+      ? 'Describe the core task so the AI knows what to build.'
       : !hasApiKey
         ? 'Save your Gemini API key in Profile Settings to enable code generation.'
         : '';
@@ -77,8 +100,8 @@ const AIArtifactGenerator = ({ embedded = false }) => {
       return;
     }
 
-    if (!description.trim()) {
-      setError('Please enter an artifact description.');
+    if (!coreTask.trim()) {
+      setError('Please describe the core task you want to generate.');
       return;
     }
 
@@ -88,7 +111,7 @@ const AIArtifactGenerator = ({ embedded = false }) => {
 
     try {
       const response = await aiArtifactService.generateArtifact({
-        description,
+        description: composedPrompt || coreTask,
         programmingLanguage,
         complexity,
         includeComments,
@@ -126,12 +149,12 @@ const AIArtifactGenerator = ({ embedded = false }) => {
     }
   };
 
-  const handleSave = () => {
-    alert('Artifact saved successfully! (Demo)');
-  };
-
   const handleReset = () => {
-    setDescription('');
+    setPromptTitle('');
+    setContextDetails('');
+    setCoreTask('');
+    setTechnicalRequirements('');
+    setAcceptanceCriteria('');
     setProgrammingLanguage('java');
     setComplexity('medium');
     setIncludeComments(false);
@@ -141,18 +164,73 @@ const AIArtifactGenerator = ({ embedded = false }) => {
     setSuccess('');
   };
 
+  const filledFieldSx = (theme) => ({
+    '& .MuiFilledInput-root': {
+      borderRadius: 2,
+      backgroundColor:
+        theme.palette.mode === 'dark'
+          ? theme.palette.background.paper
+          : theme.palette.common.white,
+      border: `1px solid ${theme.palette.divider}`,
+      transition: 'border-color 0.2s, box-shadow 0.2s',
+      alignItems: 'flex-start',
+      paddingRight: 1,
+      minWidth: 0,
+      '&:hover': {
+        borderColor: theme.palette.primary.light,
+      },
+      '&.Mui-focused': {
+        borderColor: theme.palette.primary.main,
+        boxShadow: `0 0 0 2px ${alpha(theme.palette.primary.main, 0.15)}`,
+      },
+    },
+    '& .MuiFilledInput-input': {
+      paddingTop: theme.spacing(1.5),
+      paddingBottom: theme.spacing(1.5),
+      minWidth: 0,
+    },
+    '& .MuiFilledInput-inputMultiline': {
+      padding: theme.spacing(1.5),
+      whiteSpace: 'pre-wrap',
+      wordBreak: 'break-all',
+      overflowWrap: 'anywhere',
+    },
+    '& textarea': {
+      whiteSpace: 'pre-wrap',
+      wordBreak: 'break-all',
+      overflowWrap: 'anywhere',
+    },
+    '& .MuiFilledInput-underline:before, & .MuiFilledInput-underline:after': {
+      display: 'none',
+    },
+  });
+
   const content = (
     <Container maxWidth="xl" sx={embedded ? { py: 3 } : undefined}>
       <Box>
-        {/* Header Section */}
-        <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-            AI Code Generator
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Generate high-quality code using AI - describe what you want and let AI create it
-          </Typography>
-        </Box>
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          justifyContent="space-between"
+          alignItems={{ xs: 'flex-start', md: 'center' }}
+          spacing={2}
+          sx={{ mb: 4 }}
+        >
+          <Box>
+            <Typography variant="h4" fontWeight={700} gutterBottom>
+              AI Artifact Generator
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Focus on the core task, add context if needed, then generate code.
+            </Typography>
+          </Box>
+          <Chip
+            icon={<AutoAwesomeIcon />}
+            label={hasApiKey ? 'Gemini API key connected' : 'API key not configured'}
+            color={hasApiKey ? 'success' : 'warning'}
+            variant={hasApiKey ? 'filled' : 'outlined'}
+            sx={{ alignSelf: { xs: 'flex-start', md: 'center' } }}
+          />
+        </Stack>
 
         {!user?.geminiApiKey && (
           <Alert 
@@ -164,7 +242,7 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                 color="warning" 
                 size="small" 
                 variant="text"
-                onClick={() => navigate('/dashboard/profile')}
+                onClick={() => navigate('/dashboard')}
               >
                 Go to Profile Settings
               </Button>
@@ -221,113 +299,106 @@ const AIArtifactGenerator = ({ embedded = false }) => {
           </Card>
         )}
 
-        <Grid container spacing={3} alignItems="stretch">
-          {/* Configuration Panel */}
-          <Grid item xs={12} lg={7}>
-            <Card 
-              elevation={0}
-              sx={{ 
-                border: 1,
-                borderColor: 'divider'
-              }}
-            >
-              <CardContent sx={{ p: 3 }}>
-                <Typography variant="h6" sx={{ mb: 3, fontWeight: 600 }}>
-                  Code Generation Settings
-                </Typography>
+        <Grid
+          container
+          spacing={3}
+          sx={{
+            width: '100%',
+            maxWidth: '100%',
+            overflow: 'hidden',
+            flexWrap: 'wrap',
+          }}
+        >
+          <Grid item xs={12} lg={8} sx={{ minWidth: 0 }}>
+            <Stack spacing={3} sx={{ minWidth: 0 }}>
+              <Card elevation={0} sx={{ border: 1, borderColor: 'divider', minWidth: 0 }}>
+                <CardContent sx={{ p: 3, minWidth: 0 }}>
+                  <Stack spacing={3}>
+                    <Box>
+                      <Typography variant="h6" fontWeight={600} gutterBottom>
+                        Prompt Builder
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Break down the artifact you need. We’ll stitch these fields into a clean AI prompt.
+                      </Typography>
+                    </Box>
 
-                <Stack spacing={3}>
-                  {/* Description */}
-                  <TextField
-                    label="What do you want to create?"
-                    placeholder="e.g., 'A binary search algorithm' or 'A REST API endpoint for user authentication'"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    fullWidth
-                    variant="outlined"
-                    required
-                    multiline
-                    minRows={4}
-                    helperText="Describe the algorithm, feature, or service you want the AI to implement. Include inputs, outputs, constraints, or edge cases."
-                    FormHelperTextProps={{
-                      sx: { color: 'text.secondary', mt: 1 }
-                    }}
-                  />
-
-                  <Grid container spacing={2}>
-                    {/* Programming Language */}
-                    <Grid item xs={12} md={6}>
-                      <TextField
-                        select
-                        label="Programming Language"
-                        value={programmingLanguage}
-                        onChange={(e) => setProgrammingLanguage(e.target.value)}
-                        fullWidth
-                      >
-                        {languages.map((lang) => (
-                          <MenuItem key={lang} value={lang.toLowerCase()}>
-                            {lang}
-                          </MenuItem>
-                        ))}
-                      </TextField>
-                    </Grid>
-
-                    {/* Complexity Level */}
-                    <Grid item xs={12} md={6}>
-                      <Box>
+                    <Grid container spacing={2}>
+                      <Grid item xs={12} md={5} sx={{ minWidth: 0 }}>
+                        <TextField
+                          label="Title"
+                          variant="filled"
+                          value={promptTitle}
+                          onChange={(e) => setPromptTitle(e.target.value)}
+                          InputProps={{ disableUnderline: true }}
+                          InputLabelProps={{ shrink: true }}
+                          sx={filledFieldSx}
+                        />
+                      </Grid>
+                      <Grid item xs={12} sm={6} md={4} sx={{ minWidth: 0 }}>
+                        <TextField
+                          select
+                          label=""
+                          variant="filled"
+                          value={programmingLanguage}
+                          onChange={(e) => setProgrammingLanguage(e.target.value)}
+                          InputProps={{ disableUnderline: true }}
+                          InputLabelProps={{ shrink: true }}
+                          sx={filledFieldSx}
+                          inputProps={{ 'aria-label': 'Language' }}
+                        >
+                          {languages.map((lang) => (
+                            <MenuItem key={lang} value={lang.toLowerCase()}>
+                              {lang}
+                            </MenuItem>
+                          ))}
+                        </TextField>
+                      </Grid>
+                      <Grid item xs={12} sm={6} md={3} sx={{ minWidth: 0 }}>
                         <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>
-                          Complexity Level
+                          Complexity
                         </Typography>
                         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                           {complexityLevels.map((level) => {
                             const isSelected = complexity === level.value;
                             return (
-                              <Tooltip 
+                              <Tooltip
                                 key={level.value}
                                 title={
                                   level.value === 'beginner'
-                                    ? 'Great for simple scripts and students getting started.'
+                                    ? 'Great for scripts, labs, and onboarding'
                                     : level.value === 'medium'
-                                      ? 'Balanced difficulty with moderate abstractions and best practices.'
-                                      : 'Enterprise-grade solutions with optimizations and custom patterns.'
+                                      ? 'Balanced defaults for most tasks'
+                                      : 'Adds architectural patterns and optimization hints'
                                 }
-                                enterTouchDelay={0}
                               >
                                 <Chip
-                                  component="button"
-                                  type="button"
                                   label={level.label}
                                   onClick={() => setComplexity(level.value)}
+                                  component="button"
+                                  type="button"
                                   role="button"
                                   aria-pressed={isSelected}
-                                  variant={isSelected ? 'filled' : 'outlined'}
                                   sx={(theme) => {
                                     const paletteColor = theme.palette[level.color] || theme.palette.primary;
-                                    const selectedBg = alpha(
-                                      paletteColor.main,
-                                      theme.palette.mode === 'dark' ? 0.55 : 0.25
-                                    );
-                                    const hoverBg = alpha(
-                                      paletteColor.main,
-                                      theme.palette.mode === 'dark' ? 0.75 : 0.4
-                                    );
+                                    const baseColor = paletteColor.main;
                                     return {
                                       fontWeight: 600,
-                                      cursor: 'pointer',
-                                      borderWidth: 2,
-                                      borderColor: isSelected ? paletteColor.main : theme.palette.divider,
-                                      bgcolor: isSelected ? selectedBg : theme.palette.background.paper,
-                                      color: isSelected
-                                        ? theme.palette.getContrastText(paletteColor.main)
-                                        : theme.palette.text.primary,
-                                      transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+                                      borderWidth: 1.5,
+                                      borderColor: isSelected ? baseColor : theme.palette.divider,
+                                      bgcolor: isSelected
+                                        ? alpha(baseColor, theme.palette.mode === 'dark' ? 0.35 : 0.16)
+                                        : 'transparent',
+                                      color: isSelected ? (theme.palette.mode === 'dark' ? paletteColor.light : baseColor) : theme.palette.text.primary,
                                       '&:hover': {
-                                        bgcolor: isSelected ? hoverBg : theme.palette.action.hover,
-                                        borderColor: paletteColor.main
+                                        borderColor: baseColor,
+                                        bgcolor: isSelected
+                                          ? alpha(baseColor, theme.palette.mode === 'dark' ? 0.5 : 0.24)
+                                          : theme.palette.action.hover,
                                       },
                                       '&:focus-visible': {
-                                        outline: `2px solid ${paletteColor.main}`
-                                      }
+                                        outline: `2px solid ${alpha(baseColor, 0.7)}`,
+                                      },
                                     };
                                   }}
                                 />
@@ -335,197 +406,300 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                             );
                           })}
                         </Stack>
-                      </Box>
+                      </Grid>
                     </Grid>
-                  </Grid>
 
-                  {/* Additional Options */}
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600 }}>
-                      Additional Options
-                    </Typography>
-                    <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
-                      <Chip 
-                        label="Include Comments" 
-                        size="medium"
-                        variant={includeComments ? 'filled' : 'outlined'}
-                        color={includeComments ? 'primary' : 'default'}
-                        onClick={() => setIncludeComments(!includeComments)}
-                        component="button"
-                        type="button"
-                        role="button"
-                        aria-pressed={includeComments}
+                    <Box>
+                      <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 700 }}>
+                        Core task *
+                      </Typography>
+                      <TextField
+                        placeholder="Describe the functionality, flows, or endpoints you expect."
+                        variant="filled"
+                        value={coreTask}
+                        onChange={(e) => setCoreTask(e.target.value)}
+                        required
+                        InputProps={{ disableUnderline: true }}
+                        multiline
+                        minRows={5}
                         sx={(theme) => ({
-                          cursor: 'pointer',
-                          transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
-                          borderColor: includeComments ? theme.palette.primary.main : theme.palette.divider,
-                          bgcolor: includeComments
-                            ? theme.palette.mode === 'dark'
-                              ? theme.palette.primary.dark
-                              : theme.palette.primary.light
-                            : 'transparent',
-                          color: includeComments
-                            ? theme.palette.primary.contrastText
-                            : theme.palette.text.primary,
-                          '&:hover': {
-                            bgcolor: includeComments ? theme.palette.primary.main : theme.palette.action.hover
+                          ...filledFieldSx(theme),
+                          '& textarea': {
+                            wordBreak: 'break-word',
+                            overflowWrap: 'anywhere',
                           },
-                          '&:focus-visible': {
-                            outline: `2px solid ${theme.palette.primary.main}`
-                          }
                         })}
+                        helperText={hasPrompt ? ' ' : 'This field is required to run generation.'}
+                        FormHelperTextProps={{ sx: { color: hasPrompt ? 'transparent' : 'error.main', mt: 0.5 } }}
                       />
-                      <Chip 
-                        label="Follow Best Practices" 
-                        size="medium"
-                        variant={followBestPractices ? 'filled' : 'outlined'}
-                        color={followBestPractices ? 'primary' : 'default'}
-                        onClick={() => setFollowBestPractices(!followBestPractices)}
-                        component="button"
-                        type="button"
-                        role="button"
-                        aria-pressed={followBestPractices}
-                        sx={(theme) => ({
-                          cursor: 'pointer',
-                          transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
-                          borderColor: followBestPractices ? theme.palette.primary.main : theme.palette.divider,
-                          bgcolor: followBestPractices
-                            ? theme.palette.mode === 'dark'
-                              ? theme.palette.primary.dark
-                              : theme.palette.primary.light
-                            : 'transparent',
-                          color: followBestPractices
-                            ? theme.palette.primary.contrastText
-                            : theme.palette.text.primary,
-                          '&:hover': {
-                            bgcolor: followBestPractices ? theme.palette.primary.main : theme.palette.action.hover
-                          },
-                          '&:focus-visible': {
-                            outline: `2px solid ${theme.palette.primary.main}`
-                          }
-                        })}
-                      />
-                      <Chip 
-                        label="Add Error Handling" 
-                        size="medium"
-                        variant={addErrorHandling ? 'filled' : 'outlined'}
-                        color={addErrorHandling ? 'primary' : 'default'}
-                        onClick={() => setAddErrorHandling(!addErrorHandling)}
-                        component="button"
-                        type="button"
-                        role="button"
-                        aria-pressed={addErrorHandling}
-                        sx={(theme) => ({
-                          cursor: 'pointer',
-                          transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
-                          borderColor: addErrorHandling ? theme.palette.primary.main : theme.palette.divider,
-                          bgcolor: addErrorHandling
-                            ? theme.palette.mode === 'dark'
-                              ? theme.palette.primary.dark
-                              : theme.palette.primary.light
-                            : 'transparent',
-                          color: addErrorHandling
-                            ? theme.palette.primary.contrastText
-                            : theme.palette.text.primary,
-                          '&:hover': {
-                            bgcolor: addErrorHandling ? theme.palette.primary.main : theme.palette.action.hover
-                          },
-                          '&:focus-visible': {
-                            outline: `2px solid ${theme.palette.primary.main}`
-                          }
-                        })}
-                      />
-                    </Stack>
-                  </Box>
-                </Stack>
-              </CardContent>
-              
-              <Divider />
-
-              <CardActions 
-                sx={{ 
-                  p: 2, 
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 2
-                }}
-              >
-                <Button
-                  variant="outlined"
-                  startIcon={<RefreshIcon />}
-                  onClick={handleReset}
-                  disabled={generating}
-                >
-                  Reset
-                </Button>
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: { xs: 'flex-start', sm: 'flex-end' }, flex: 1 }}>
-                  <Tooltip 
-                    title={isGenerateDisabled ? generateDisabledReason : ''}
-                    placement="top"
-                    disableHoverListener={!isGenerateDisabled}
-                  >
-                    <Box component="span" sx={{ width: '100%', display: 'inline-flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
-                      <Button
-                        variant="contained"
-                        size="large"
-                        startIcon={generating ? <CircularProgress size={20} color="inherit" /> : <AutoAwesomeIcon />}
-                        onClick={handleGenerate}
-                        disabled={isGenerateDisabled}
-                        aria-disabled={isGenerateDisabled}
-                        sx={(theme) => ({
-                          minWidth: 200,
-                          bgcolor: theme.palette.primary.main,
-                          color: theme.palette.primary.contrastText,
-                          boxShadow: 'none',
-                          '&:hover': {
-                            bgcolor: theme.palette.primary.dark
-                          },
-                          '&.Mui-disabled': {
-                            color: theme.palette.text.primary,
-                            bgcolor: alpha(theme.palette.text.primary, 0.08),
-                            border: `1px solid ${theme.palette.divider}`,
-                            opacity: 1
-                          }
-                        })}
-                      >
-                        {generating ? 'Generating Code...' : 'Generate Code'}
-                      </Button>
                     </Box>
-                  </Tooltip>
-                  {isGenerateDisabled && generateDisabledReason && (
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, textAlign: { xs: 'left', sm: 'right' } }}>
-                      {generateDisabledReason}
-                    </Typography>
-                  )}
-                </Box>
-              </CardActions>
-            </Card>
-          </Grid>
-          <Grid item xs={12} lg={5}>
-            <Card
-              elevation={0}
-              sx={(theme) => ({
-                border: 1,
-                borderColor: 'divider',
-                height: '100%',
-                bgcolor: theme.palette.mode === 'dark' ? 'background.paper' : 'grey.50'
-              })}
-            >
-              <CardContent sx={{ height: '100%' }}>
-                <Stack height="100%" alignItems="center" justifyContent="center" spacing={2} textAlign="center">
-                  <CodeIcon color="primary" sx={{ fontSize: 56 }} />
-                  <Box>
-                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                      Output Preview
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Generated code will appear here after you run the AI generator.
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      This panel stays empty until code is ready.
-                    </Typography>
+
+                    <Accordion disableGutters sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
+                      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                        <Typography variant="subtitle1" fontWeight={600}>
+                          Advanced details (optional)
+                        </Typography>
+                      </AccordionSummary>
+                      <AccordionDetails>
+                        <Stack spacing={2}>
+                          <TextField
+                            label="Project context"
+                            placeholder="Explain where this code runs, stakeholders, or business constraints..."
+                            variant="filled"
+                            value={contextDetails}
+                            onChange={(e) => setContextDetails(e.target.value)}
+                            InputProps={{ disableUnderline: true }}
+                            multiline
+                            minRows={3}
+                            sx={(theme) => ({
+                              ...filledFieldSx(theme),
+                              '& textarea': {
+                                wordBreak: 'break-word',
+                                overflowWrap: 'anywhere',
+                              },
+                            })}
+                            helperText="Adds signals that help the AI choose patterns."
+                            FormHelperTextProps={{ sx: { color: 'text.secondary', mt: 0.5 } }}
+                          />
+                          <Grid container spacing={2}>
+                            <Grid item xs={12} md={6} sx={{ minWidth: 0 }}>
+                              <TextField
+                                label="Technical requirements"
+                                placeholder="Frameworks, data models, performance targets..."
+                                variant="filled"
+                                value={technicalRequirements}
+                                onChange={(e) => setTechnicalRequirements(e.target.value)}
+                                InputProps={{ disableUnderline: true }}
+                                multiline
+                                minRows={3}
+                                sx={(theme) => ({
+                                  ...filledFieldSx(theme),
+                                  '& textarea': {
+                                    wordBreak: 'break-word',
+                                    overflowWrap: 'anywhere',
+                                  },
+                                })}
+                              />
+                            </Grid>
+                            <Grid item xs={12} md={6} sx={{ minWidth: 0 }}>
+                              <TextField
+                                label="Acceptance criteria"
+                                placeholder="Edge cases, error handling, testing expectations..."
+                                variant="filled"
+                                value={acceptanceCriteria}
+                                onChange={(e) => setAcceptanceCriteria(e.target.value)}
+                                InputProps={{ disableUnderline: true }}
+                                multiline
+                                minRows={3}
+                                sx={(theme) => ({
+                                  ...filledFieldSx(theme),
+                                  '& textarea': {
+                                    wordBreak: 'break-word',
+                                    overflowWrap: 'anywhere',
+                                  },
+                                })}
+                              />
+                            </Grid>
+                          </Grid>
+                        </Stack>
+                      </AccordionDetails>
+                    </Accordion>
+
+                    <Box>
+                      <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600 }}>
+                        Generation options
+                      </Typography>
+                      <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
+                        {[
+                          {
+                            label: 'Include comments',
+                            active: includeComments,
+                            toggle: () => setIncludeComments(!includeComments),
+                          },
+                          {
+                            label: 'Follow best practices',
+                            active: followBestPractices,
+                            toggle: () => setFollowBestPractices(!followBestPractices),
+                          },
+                          {
+                            label: 'Add error handling',
+                            active: addErrorHandling,
+                            toggle: () => setAddErrorHandling(!addErrorHandling),
+                          }
+                        ].map((chip) => (
+                          <Chip
+                            key={chip.label}
+                            label={chip.label}
+                            onClick={chip.toggle}
+                            component="button"
+                            type="button"
+                            role="switch"
+                            aria-checked={chip.active}
+                            sx={(theme) => ({
+                              textTransform: 'capitalize',
+                              fontWeight: 600,
+                              borderWidth: 1.5,
+                              borderColor: chip.active ? theme.palette.primary.main : theme.palette.divider,
+                              bgcolor: chip.active
+                                ? alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.4 : 0.12)
+                                : 'transparent',
+                              color: chip.active ? theme.palette.primary.main : theme.palette.text.primary,
+                              '&:hover': {
+                                borderColor: theme.palette.primary.main,
+                                bgcolor: chip.active
+                                  ? alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.55 : 0.18)
+                                  : theme.palette.action.hover
+                              }
+                            })}
+                          />
+                        ))}
+                      </Stack>
+                    </Box>
+                  </Stack>
+                </CardContent>
+                <Divider />
+                <CardActions 
+                  sx={{ 
+                    p: 2, 
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 2
+                  }}
+                >
+                  <Button
+                    variant="outlined"
+                    startIcon={<RefreshIcon />}
+                    onClick={handleReset}
+                    disabled={generating}
+                  >
+                    Reset
+                  </Button>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: { xs: 'flex-start', sm: 'flex-end' }, flex: 1 }}>
+                    <Tooltip 
+                      title={isGenerateDisabled ? generateDisabledReason : ''}
+                      placement="top"
+                      disableHoverListener={!isGenerateDisabled}
+                    >
+                      <Box component="span" sx={{ width: '100%', display: 'inline-flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
+                        <Button
+                          variant="contained"
+                          size="large"
+                          startIcon={generating ? <CircularProgress size={20} color="inherit" /> : <AutoAwesomeIcon />}
+                          onClick={handleGenerate}
+                          disabled={isGenerateDisabled}
+                          aria-disabled={isGenerateDisabled}
+                          sx={(theme) => ({
+                            minWidth: 220,
+                            fontWeight: 600,
+                            borderRadius: 2,
+                            bgcolor: isGenerateDisabled
+                              ? theme.palette.grey[300]
+                              : theme.palette.mode === 'dark'
+                                ? theme.palette.primary.light
+                                : theme.palette.primary.light,
+                            color: isGenerateDisabled
+                              ? theme.palette.text.disabled
+                              : theme.palette.primary.contrastText,
+                            boxShadow: 'none',
+                            '&:hover': {
+                              bgcolor: isGenerateDisabled ? theme.palette.grey[300] : theme.palette.primary.main
+                            },
+                            '&.Mui-disabled': {
+                              border: `1px dashed ${theme.palette.divider}`,
+                              color: theme.palette.text.disabled,
+                              bgcolor: theme.palette.mode === 'dark'
+                                ? alpha(theme.palette.text.primary, 0.2)
+                                : theme.palette.grey[200],
+                              opacity: 1
+                            }
+                          })}
+                        >
+                          {generating ? 'Generating Code...' : 'Generate Code'}
+                        </Button>
+                      </Box>
+                    </Tooltip>
+                    {isGenerateDisabled && generateDisabledReason && (
+                      <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, textAlign: { xs: 'left', sm: 'right' } }}>
+                        {generateDisabledReason}
+                      </Typography>
+                    )}
                   </Box>
+                </CardActions>
+              </Card>
+            </Stack>
+          </Grid>
+          <Grid item xs={12} lg={4} sx={{ minWidth: 0, display: 'flex' }}>
+            <Card elevation={0} sx={{ border: 1, borderColor: 'divider', height: '100%', width: '100%' }}>
+              <CardContent sx={{ p: 3, minWidth: 0 }}>
+                <Typography variant="h6" fontWeight={600} gutterBottom>
+                  Generation status
+                </Typography>
+                <Stack spacing={1.5} mb={2}>
+                  <Stack direction="row" spacing={1.5} alignItems="center">
+                    <SettingsIcon color="primary" />
+                    <Box>
+                      <Typography variant="body2" fontWeight={600}>
+                        Prompt ready
+                      </Typography>
+                      <Typography variant="caption" color={hasPrompt ? 'text.secondary' : 'error.main'}>
+                        {hasPrompt ? 'Looks good—review the preview below.' : 'Fill the core task to enable generation.'}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Stack direction="row" spacing={1.5} alignItems="center">
+                    <DescriptionIcon color={hasApiKey ? 'success' : 'warning'} />
+                    <Box>
+                      <Typography variant="body2" fontWeight={600}>
+                        API access
+                      </Typography>
+                      <Typography variant="caption" color={hasApiKey ? 'text.secondary' : 'warning.main'}>
+                        {hasApiKey ? 'Gemini key detected.' : 'Add your Gemini key from dashboard settings.'}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Stack direction="row" spacing={1.5} alignItems="center">
+                    <PlayArrowIcon color="info" />
+                    <Box>
+                      <Typography variant="body2" fontWeight={600}>
+                        Review flow
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Generated files go to AI Artifact Approval for sign-off.
+                      </Typography>
+                    </Box>
+                  </Stack>
                 </Stack>
+                <Accordion defaultExpanded disableGutters sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                  <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                    <Typography variant="subtitle2" fontWeight={600}>
+                      Prompt preview
+                    </Typography>
+                  </AccordionSummary>
+                  <AccordionDetails sx={{ minWidth: 0 }}>
+                    <Box
+                      component="pre"
+                      sx={(theme) => ({
+                        p: 2,
+                        borderRadius: 2,
+                        bgcolor: theme.palette.mode === 'dark' ? theme.palette.background.paper : theme.palette.grey[50],
+                        border: `1px solid ${theme.palette.divider}`,
+                        maxHeight: 280,
+                        overflowY: 'auto',
+                        overflowX: 'hidden',
+                        width: '100%',
+                        maxWidth: '100%',
+                        display: 'block',
+                        fontFamily: 'Menlo, Consolas, monospace',
+                        fontSize: 13,
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-all',
+                        overflowWrap: 'anywhere',
+                      })}
+                    >
+                      {composedPrompt || 'Title:\n\nContext:\n\nCore Task:\n\nTechnical Requirements:\n\nAcceptance Criteria:'}
+                    </Box>
+                  </AccordionDetails>
+                </Accordion>
               </CardContent>
             </Card>
           </Grid>
@@ -578,7 +752,9 @@ const AIArtifactGenerator = ({ embedded = false }) => {
             minHeight: '100vh',
             pt: 3,
             pb: 6,
-            px: 3
+            px: 3,
+            width: '100%',
+            overflowX: 'hidden'
           }}
         >
           <Toolbar />

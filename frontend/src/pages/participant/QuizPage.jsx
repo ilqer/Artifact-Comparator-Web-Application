@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AppTheme from '../../shared-theme/AppTheme';
@@ -39,6 +39,7 @@ import {
   NavigateNext,
   NavigateBefore,
   Send,
+  Save,
 } from '@mui/icons-material';
 import { quizSubmissionService } from '../../services/api';
 
@@ -59,6 +60,16 @@ const QuizPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [result, setResult] = useState(null);
+  const [lastSavedTime, setLastSavedTime] = useState(null);
+  const [autosaveStatus, setAutosaveStatus] = useState('idle');
+  const [autosaveError, setAutosaveError] = useState(null);
+  const [saveAndExitLoading, setSaveAndExitLoading] = useState(false);
+  const [saveProgressLoading, setSaveProgressLoading] = useState(false);
+
+  const pendingSaveIdsRef = useRef(new Set());
+  const answersRef = useRef({});
+  const questionMapRef = useRef({});
+  const isFlushingRef = useRef(false);
 
   // Initialize quiz
   useEffect(() => {
@@ -81,6 +92,23 @@ const QuizPage = () => {
 
         if (!isMounted) return; // Prevent state updates if component unmounted
 
+        const restoredAnswers = {};
+        (quizResponse.data.answers || []).forEach((savedAnswer) => {
+          if (savedAnswer.selectedOptionIds && savedAnswer.selectedOptionIds.length > 0) {
+            restoredAnswers[savedAnswer.questionId] = savedAnswer.selectedOptionIds[0];
+          } else if (savedAnswer.answerText !== undefined && savedAnswer.answerText !== null) {
+            restoredAnswers[savedAnswer.questionId] = savedAnswer.answerText;
+          }
+        });
+        setAnswers(restoredAnswers);
+        answersRef.current = restoredAnswers;
+        pendingSaveIdsRef.current.clear();
+        setAutosaveStatus('idle');
+        setAutosaveError(null);
+        setLastSavedTime(null);
+        if ((quizResponse.data.answers || []).length > 0) {
+          setLastSavedTime(new Date());
+        }
         setQuiz(quizResponse.data);
 
         // Initialize timer if time limit exists
@@ -132,31 +160,122 @@ const QuizPage = () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    if (quiz?.questions) {
+      const lookup = {};
+      quiz.questions.forEach((question) => {
+        lookup[question.id] = question;
+      });
+      questionMapRef.current = lookup;
+    }
+  }, [quiz]);
+
+  useEffect(() => {
+    pendingSaveIdsRef.current.clear();
+  }, [submission?.id]);
+
+  const flushPendingAnswers = useCallback(async () => {
+    if (!submission) {
+      return true;
+    }
+
+    if (isFlushingRef.current) {
+      await isFlushingRef.current;
+      return pendingSaveIdsRef.current.size === 0;
+    }
+
+    const pendingIds = Array.from(pendingSaveIdsRef.current);
+    if (pendingIds.length === 0) {
+      setAutosaveStatus('idle');
+      return true;
+    }
+
+    setAutosaveStatus('saving');
+    setAutosaveError(null);
+
+    const questionLookup = questionMapRef.current || {};
+
+    const flushPromise = (async () => {
+      try {
+        await Promise.all(
+          pendingIds.map((questionId) => {
+            const question = questionLookup[questionId];
+            if (!question) return Promise.resolve();
+
+            const value = answersRef.current[questionId];
+            if (value === undefined) return Promise.resolve();
+
+            const payload = {
+              submissionId: submission.id,
+              questionId,
+            };
+
+            if (question.type === 'MULTIPLE_CHOICE') {
+              if (value === '' || value === null || value === undefined) {
+                return Promise.resolve();
+              }
+              payload.selectedOptionIds = Array.isArray(value) ? value : [value];
+            } else {
+              payload.answerText = value ?? '';
+            }
+
+            return quizSubmissionService.submitAnswer(payload);
+          })
+        );
+
+        pendingIds.forEach((id) => pendingSaveIdsRef.current.delete(id));
+        setLastSavedTime(new Date());
+        setAutosaveStatus('idle');
+        return true;
+      } catch (err) {
+        console.error('Auto-save failed', err);
+        setAutosaveError(err?.response?.data?.message || 'Auto-save failed. Will retry shortly.');
+        setAutosaveStatus('error');
+        return false;
+      }
+    })();
+
+    isFlushingRef.current = flushPromise;
+    const result = await flushPromise;
+    isFlushingRef.current = null;
+    return result;
+  }, [submission]);
+
+  useEffect(() => {
+    if (!submission || submitted) {
+      return undefined;
+    }
+
+    const interval = setInterval(() => {
+      flushPendingAnswers();
+    }, 10000);
+
+    return () => {
+      clearInterval(interval);
+      flushPendingAnswers();
+    };
+  }, [submission, submitted, flushPendingAnswers]);
+
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      flushPendingAnswers();
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [flushPendingAnswers]);
+
   const currentQuestion = quiz?.questions[currentQuestionIndex];
 
-  const handleAnswerChange = async (questionId, value) => {
+  const handleAnswerChange = (questionId, value) => {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
-
-    // Auto-save answer to backend
-    try {
-      const answerData = {
-        submissionId: submission.id,
-        questionId: questionId,
-      };
-
-      const question = quiz.questions.find((q) => q.id === questionId);
-
-      if (question.type === 'MULTIPLE_CHOICE') {
-        answerData.selectedOptionIds = Array.isArray(value) ? value : [value];
-      } else {
-        answerData.answerText = value;
-      }
-
-      await quizSubmissionService.submitAnswer(answerData);
-    } catch (err) {
-      console.error('Error saving answer:', err);
-      // Don't show error to user, they can resubmit on final submit
-    }
+    pendingSaveIdsRef.current.add(questionId);
+    setAutosaveStatus('dirty');
+    setAutosaveError(null);
   };
 
   const handleNextQuestion = () => {
@@ -176,8 +295,44 @@ const QuizPage = () => {
     handleSubmitQuiz();
   };
 
+  const handleManualSave = async () => {
+    setSaveProgressLoading(true);
+    const saved = await flushPendingAnswers();
+    setSaveProgressLoading(false);
+
+    if (!saved) {
+      setError('Failed to save your progress. Please check your connection and try again.');
+    }
+  };
+
+  const handleSaveAndExit = async () => {
+    if (!submission) {
+      navigate('/dashboard');
+      return;
+    }
+
+    setSaveAndExitLoading(true);
+    const saved = await flushPendingAnswers();
+    setSaveAndExitLoading(false);
+
+    if (!saved) {
+      setError('Failed to save your latest answers. Please check your connection and try again.');
+      return;
+    }
+
+    navigate('/dashboard');
+  };
+
   const handleSubmitQuiz = async () => {
+    if (!submission) return;
+
     try {
+      const saved = await flushPendingAnswers();
+      if (!saved) {
+        setError('Some answers could not be saved. Please check your connection and try again.');
+        return;
+      }
+
       setSubmitting(true);
       const response = await quizSubmissionService.submitQuiz(submission.id);
       setSubmitted(true);
@@ -203,8 +358,8 @@ const QuizPage = () => {
         return (
           <FormControl component="fieldset" fullWidth sx={{ mt: 2 }}>
             <RadioGroup
-              value={answer || ''}
-              onChange={(e) => handleAnswerChange(question.id, parseInt(e.target.value))}
+              value={answer ?? ''}
+              onChange={(e) => handleAnswerChange(question.id, parseInt(e.target.value, 10))}
             >
               {question.options.map((option) => (
                 <Paper
@@ -241,7 +396,7 @@ const QuizPage = () => {
         return (
           <FormControl component="fieldset" fullWidth sx={{ mt: 2 }}>
             <RadioGroup
-              value={answer || ''}
+              value={answer ?? ''}
               onChange={(e) => handleAnswerChange(question.id, e.target.value)}
             >
               {['true', 'false'].map((value) => (
@@ -283,7 +438,7 @@ const QuizPage = () => {
             rows={6}
             variant="outlined"
             placeholder="Type your answer here..."
-            value={answer || ''}
+            value={answer ?? ''}
             onChange={(e) => handleAnswerChange(question.id, e.target.value)}
             sx={{ mt: 2 }}
           />
@@ -473,6 +628,21 @@ const QuizPage = () => {
                 sx={{ height: 8, borderRadius: 1 }}
               />
             </Paper>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+              <Typography
+                variant="caption"
+                color={autosaveStatus === 'error' ? 'error.main' : 'text.secondary'}
+              >
+                {autosaveStatus === 'saving' && 'Saving changes...'}
+                {autosaveStatus === 'dirty' && 'Changes not saved yet'}
+                {autosaveStatus === 'error' && (autosaveError || 'Auto-save failed. Retrying...')}
+                {autosaveStatus === 'idle' && lastSavedTime && `Saved at ${lastSavedTime.toLocaleTimeString()}`}
+                {autosaveStatus === 'idle' && !lastSavedTime && 'All changes saved'}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Autosaves every 10 seconds
+              </Typography>
+            </Box>
 
             {/* Question Card */}
             <Paper sx={{ p: 4, mb: 3 }}>
@@ -501,6 +671,22 @@ const QuizPage = () => {
               </Button>
 
               <Stack direction="row" spacing={2}>
+                <Button
+                  variant="outlined"
+                  startIcon={saveProgressLoading ? <CircularProgress size={20} /> : <Save />}
+                  onClick={handleManualSave}
+                  disabled={saveProgressLoading}
+                >
+                  {saveProgressLoading ? 'Saving...' : 'Save Progress'}
+                </Button>
+                <Button
+                  variant="outlined"
+                  startIcon={saveAndExitLoading ? <CircularProgress size={20} /> : <Save />}
+                  onClick={handleSaveAndExit}
+                  disabled={saveAndExitLoading}
+                >
+                  {saveAndExitLoading ? 'Saving...' : 'Save & Exit'}
+                </Button>
                 {currentQuestionIndex === quiz?.questions.length - 1 ? (
                   <Button
                     variant="contained"

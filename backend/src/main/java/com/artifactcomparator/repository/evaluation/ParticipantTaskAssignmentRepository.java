@@ -34,4 +34,6 @@ public interface ParticipantTaskAssignmentRepository extends JpaRepository<Parti
     long countByParticipantIdAndStatus(Long participantId, ParticipantTaskAssignment.AssignmentStatus status);
 
     boolean existsByEvaluationTaskIdAndParticipantId(Long evaluationTaskId, Long participantId);
+
+    List<ParticipantTaskAssignment> findByEvaluationTaskCreatedById(Long createdById);
 }

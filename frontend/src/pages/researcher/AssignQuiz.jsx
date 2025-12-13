@@ -107,7 +107,6 @@ const AssignQuiz = () => {
       setQuestionnaire(questionnaireRes.data);
 
       const eligibleStatuses = new Set([
-        'INVITED',
         'ENROLLED',
         'IN_PROGRESS',
         'COMPLETED'
@@ -161,7 +160,6 @@ const AssignQuiz = () => {
   const loadStudyParticipants = async (studyId) => {
     const enrollmentsRes = await studyService.getStudyEnrollments(studyId);
     const eligibleStatuses = new Set([
-      'INVITED',
       'ENROLLED',
       'IN_PROGRESS',
       'COMPLETED'

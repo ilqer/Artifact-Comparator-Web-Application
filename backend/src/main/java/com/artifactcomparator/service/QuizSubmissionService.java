@@ -147,6 +147,12 @@ public class QuizSubmissionService {
                 .map(this::convertQuestionForTaking)
                 .collect(Collectors.toList());
 
+        List<QuestionAnswerDTO> savedAnswers = answerRepository
+                .findBySubmissionIdOrderByQuestionIdAsc(submission.getId())
+                .stream()
+                .map(this::convertAnswerForTaking)
+                .collect(Collectors.toList());
+
         return QuizTakingDTO.builder()
                 .submissionId(submission.getId())
                 .questionnaireId(questionnaire.getId())
@@ -158,6 +164,7 @@ public class QuizSubmissionService {
                 .allowReview(questionnaire.getAllowReview())
                 .startedAt(submission.getStartedAt())
                 .questions(questions)
+                .answers(savedAnswers)
                 .build();
     }
 
