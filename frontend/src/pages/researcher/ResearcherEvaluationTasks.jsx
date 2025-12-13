@@ -10,10 +10,10 @@ import { researcherEvaluationService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
-const ResearcherEvaluationTasks = () => {
+const ResearcherEvaluationTasks = ({ embedded = false, studyIdProp = null }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const studyId = searchParams.get('studyId');
+  const studyId = studyIdProp || searchParams.get('studyId');
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -225,6 +225,11 @@ const ResearcherEvaluationTasks = () => {
       )}
     </Container>
   );
+
+  // Return embedded version without AppTheme and AppBar
+  if (embedded) {
+    return <Box sx={{ mx: -3, mt: -2 }}>{content}</Box>;
+  }
 
   return (
     <AppTheme>

@@ -31,8 +31,9 @@ import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import Divider from '@mui/material/Divider';
 
-const CreateEditStudy = () => {
-  const { studyId } = useParams();
+const CreateEditStudy = ({ embedded = false, studyIdProp = null, onSave = null }) => {
+  const { studyId: studyIdParam } = useParams();
+  const studyId = studyIdProp || studyIdParam;
   const navigate = useNavigate();
   const { user } = useAuth();
   const isEdit = !!studyId;
@@ -168,15 +169,21 @@ const CreateEditStudy = () => {
       if (isEdit) {
         await studyService.updateStudy(studyId, studyData);
         setSuccess('Study updated successfully!');
+        // Call onSave callback if provided (for embedded mode)
+        if (onSave) {
+          setTimeout(() => onSave(), 1000);
+        }
       } else {
         await studyService.createStudy(studyData);
         setSuccess('Study created successfully! The study is saved as a draft.');
       }
       
-      // Redirect after a short delay
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 1500);
+      // Redirect after a short delay (only in standalone mode)
+      if (!embedded) {
+        setTimeout(() => {
+          navigate('/dashboard');
+        }, 1500);
+      }
     } catch (err) {
       console.error('Error saving study:', err);
       setError(
@@ -189,39 +196,24 @@ const CreateEditStudy = () => {
     }
   };
 
-  return (
-    <AppTheme>
-      <Box sx={{ display: 'flex' }}>
-        <CssBaseline />
-        <AppBar position="fixed" color="default" elevation={0}>
-          <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
-              <ArrowBackIcon />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
-              {isEdit ? 'Edit Study' : 'Create New Study'}
-            </Typography>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
-        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
-          <Toolbar />
-          <Container maxWidth="md">
-            {loading && !isEdit ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-                <CircularProgress />
-              </Box>
-            ) : (
-              <Paper sx={{ p: 3 }}>
-                {error && (
-                  <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
-                    {error}
-                  </Alert>
-                )}
-                {success && (
-                  <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess('')}>
-                    {success}
-                  </Alert>
+  // Main form content
+  const formContent = (
+    <>
+      {loading && !isEdit ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+          <CircularProgress />
+        </Box>
+      ) : (
+        <Paper sx={{ p: 3 }}>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
+              {error}
+            </Alert>
+          )}
+          {success && (
+            <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess('')}>
+              {success}
+            </Alert>
                 )}
                 
                 <Stack spacing={3}>
@@ -320,7 +312,7 @@ const CreateEditStudy = () => {
                         isEdit ? 'Update Study' : 'Create Study'
                       )}
                     </Button>
-                    {isEdit && (
+                    {isEdit && !embedded && (
                       <Button
                         variant="contained"
                         color="primary"
@@ -332,18 +324,48 @@ const CreateEditStudy = () => {
                         Create Evaluation Task
                       </Button>
                     )}
-                    <Button
-                      variant="outlined"
-                      onClick={() => navigate(-1)}
-                      fullWidth
-                      disabled={loading}
-                    >
-                      Cancel
-                    </Button>
+                    {!embedded && (
+                      <Button
+                        variant="outlined"
+                        onClick={() => navigate(-1)}
+                        fullWidth
+                        disabled={loading}
+                      >
+                        Cancel
+                      </Button>
+                    )}
                   </Stack>
                 </Stack>
               </Paper>
             )}
+    </>
+  );
+
+  // Return embedded version without AppTheme and AppBar
+  if (embedded) {
+    return formContent;
+  }
+
+  // Return standalone version with AppTheme and AppBar
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 1 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              {isEdit ? 'Edit Study' : 'Create New Study'}
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          <Container maxWidth="md">
+            {formContent}
           </Container>
         </Box>
       </Box>

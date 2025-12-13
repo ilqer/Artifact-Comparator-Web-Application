@@ -15,6 +15,13 @@ import Rejected from './pages/Rejected';
 // ==================== NEW IMPORTS - Researcher Pages ====================
 import CreateEditStudy from './pages/researcher/CreateEditStudy';
 import StudyPreview from './pages/researcher/StudyPreview';
+import StudyLayout from './pages/researcher/StudyLayout';
+import StudyOverviewTab from './pages/researcher/study/StudyOverviewTab';
+import StudyEditTab from './pages/researcher/study/StudyEditTab';
+import StudyEvaluationTasksTab from './pages/researcher/study/StudyEvaluationTasksTab';
+import StudyParticipantsTab from './pages/researcher/study/StudyParticipantsTab';
+import StudyReviewersTab from './pages/researcher/study/StudyReviewersTab';
+import StudyQuizzesTab from './pages/researcher/study/StudyQuizzesTab';
 import AssignArtifacts from './pages/researcher/AssignArtifacts';
 import ParticipantEnrollment from './pages/researcher/ParticipantEnrollment';
 import StudyStatistics from './pages/researcher/StudyStatistics';
@@ -231,21 +238,21 @@ function App() {
               }
             />
             <Route
-              path="/researcher/study/:studyId/edit"
-              element={
-                <PrivateRoute allowedRoles={['RESEARCHER']}>
-                  <CreateEditStudy />
-                </PrivateRoute>
-              }
-            />
-            <Route
               path="/researcher/study/:studyId"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
-                  <StudyPreview />
+                  <StudyLayout />
                 </PrivateRoute>
               }
-            />
+            >
+              {/* Nested routes for study tabs */}
+              <Route index element={<StudyOverviewTab />} />
+              <Route path="edit" element={<StudyEditTab />} />
+              <Route path="evaluation-tasks" element={<StudyEvaluationTasksTab />} />
+              <Route path="participants" element={<StudyParticipantsTab />} />
+              <Route path="reviewers" element={<StudyReviewersTab />} />
+              <Route path="quizzes" element={<StudyQuizzesTab />} />
+            </Route>
             <Route
               path="/researcher/study/:studyId/artifacts"
               element={
@@ -437,10 +444,6 @@ function App() {
                   <GradeSubmissionDetail />
                 </PrivateRoute>
               }
-            />
-            <Route
-              path="/researcher/study/:studyId/reviewers"
-              element={<AssignReviewers />}
             />
             {/* ==================== PARTICIPANT ROUTES ==================== */}
             <Route

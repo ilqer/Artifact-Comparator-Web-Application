@@ -50,9 +50,10 @@ import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 import { userService, studyService, reviewerAssignmentService } from '../../services/api';
 
-const AssignReviewers = () => {
+const AssignReviewers = ({ embedded = false, studyIdProp = null }) => {
   const navigate = useNavigate();
-  const { studyId } = useParams();
+  const { studyId: studyIdParam } = useParams();
+  const studyId = studyIdProp || studyIdParam;
 
   const [study, setStudy] = useState(null);
   const [reviewers, setReviewers] = useState([]);
@@ -242,101 +243,86 @@ const AssignReviewers = () => {
   };
 
   if (loading) {
-    return (
-      <AppTheme>
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            minHeight: '100vh',
-          }}
-        >
-          <CircularProgress />
-        </Box>
-      </AppTheme>
+    const loadingContent = (
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: embedded ? '200px' : '100vh',
+        }}
+      >
+        <CircularProgress />
+      </Box>
     );
+
+    if (embedded) return loadingContent;
+    return <AppTheme>{loadingContent}</AppTheme>;
   }
 
   if (!study) {
-    return (
-      <AppTheme>
-        <Container maxWidth="md" sx={{ mt: 8 }}>
-          <Alert severity="error">
-            {error || 'Study not found or failed to load'}
-          </Alert>
+    const errorContent = (
+      <Container maxWidth="md" sx={{ mt: embedded ? 2 : 8 }}>
+        <Alert severity="error">
+          {error || 'Study not found or failed to load'}
+        </Alert>
+        {!embedded && (
           <Button onClick={() => navigate(-1)} sx={{ mt: 2 }}>
             Go Back
           </Button>
-        </Container>
-      </AppTheme>
+        )}
+      </Container>
     );
+
+    if (embedded) return errorContent;
+    return <AppTheme>{errorContent}</AppTheme>;
   }
 
   const filteredReviewers = getFilteredReviewers();
 
-  return (
-    <AppTheme>
-      <Box sx={{ display: 'flex' }}>
-        <CssBaseline />
-        <AppBar position="fixed" color="default" elevation={0}>
-          <Toolbar>
-            <IconButton
-              edge="start"
-              color="inherit"
-              onClick={() => navigate(-1)}
-              sx={{ mr: 1 }}
-            >
-              <ArrowBackIcon />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
-              Assign Reviewers to Study
-            </Typography>
-            <ColorModeSelect />
-          </Toolbar>
-        </AppBar>
+  // Main content that can be rendered standalone or embedded
+  const mainContent = (
+    <>
+      {error && (
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          onClose={() => setError('')}
+        >
+          {error}
+        </Alert>
+      )}
 
-        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
-          <Toolbar />
-          <Container maxWidth="lg">
-            {error && (
-              <Alert
-                severity="error"
-                sx={{ mb: 3 }}
-                onClose={() => setError('')}
-              >
-                {error}
-              </Alert>
-            )}
-
-            <Stack spacing={3}>
-              {/* Study info */}
-              <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom fontWeight={600}>
-                    Study Details
-                  </Typography>
-                  <Divider sx={{ mb: 2 }} />
-                  <Typography variant="body2">
-                    <strong>Title:</strong> {study.title}
-                  </Typography>
-                  {study.description && (
-                    <Typography variant="body2" sx={{ mt: 1 }}>
-                      <strong>Description:</strong> {study.description}
-                    </Typography>
-                  )}
-                  <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                    <Chip label={study.status} size="small" />
-                    {study.maxParticipants && (
-                      <Chip
-                        label={`Max Participants: ${study.maxParticipants}`}
-                        size="small"
-                        variant="outlined"
-                      />
-                    )}
-                  </Stack>
-                </CardContent>
-              </Card>
+      <Stack spacing={3}>
+        {/* Study info - only show in standalone mode */}
+        {!embedded && (
+          <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+            <CardContent>
+              <Typography variant="h6" gutterBottom fontWeight={600}>
+                Study Details
+              </Typography>
+              <Divider sx={{ mb: 2 }} />
+              <Typography variant="body2">
+                <strong>Title:</strong> {study.title}
+              </Typography>
+              {study.description && (
+                <Typography variant="body2" sx={{ mt: 1 }}>
+                  <strong>Description:</strong> {study.description}
+                </Typography>
+              )}
+              <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                <Chip label={study.status} size="small" />
+                {study.maxParticipants && (
+                  <Chip
+                    label={`Max Participants: ${study.maxParticipants}`}
+                    size="small"
+                    variant="outlined"
+                  />
+                )}
+              </Stack>
+            </CardContent>
+          </Card>
+        )}
 
               {/* Reviewer selection */}
               <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
@@ -511,9 +497,6 @@ const AssignReviewers = () => {
                 </Button>
               </Stack>
             </Stack>
-          </Container>
-        </Box>
-      </Box>
 
       {/* Withdraw Assignment Dialog */}
       <Dialog open={withdrawDialog.open} onClose={handleCloseWithdrawDialog}>
@@ -550,6 +533,42 @@ const AssignReviewers = () => {
           {snackbar.message}
         </Alert>
       </Snackbar>
+    </>
+  );
+
+  // Return embedded or standalone version
+  if (embedded) {
+    return mainContent;
+  }
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton
+              edge="start"
+              color="inherit"
+              onClick={() => navigate(-1)}
+              sx={{ mr: 1 }}
+            >
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              Assign Reviewers to Study
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          <Container maxWidth="lg">
+            {mainContent}
+          </Container>
+        </Box>
+      </Box>
     </AppTheme>
   );
 };
