@@ -12,12 +12,24 @@ import {
   Alert,
   Stack,
   Divider,
-  Button
+  Button,
+  AppBar,
+  Toolbar,
+  CssBaseline,
+  Card,
+  CardContent,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow
 } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
 import { researcherEvaluationService } from '../../services/api';
-import ArtifactViewer from '../../components/evaluation/ArtifactViewer';
 import AnnotationPanel from '../../components/evaluation/AnnotationPanel';
+import ArtifactCard from '../../components/evaluation/ArtifactCard';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const formatDuration = (seconds) => {
   if (seconds === undefined || seconds === null) return '—';
@@ -106,6 +118,14 @@ const SubmissionReviewDetail = () => {
     return map;
   }, [detail]);
 
+  const scoresWithCriteria = useMemo(() => {
+    if (!detail) return [];
+    return (detail.scores || []).map((score) => ({
+      ...score,
+      criteria: criteriaMap.get(score.criteriaItemId)
+    }));
+  }, [detail, criteriaMap]);
+
   const formatScoreValue = (value) => {
     if (value === null || value === undefined) return '—';
     if (typeof value === 'object') {
@@ -122,24 +142,62 @@ const SubmissionReviewDetail = () => {
 
   if (loading) {
     return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-          <CircularProgress />
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Submission Review
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Container maxWidth="xl" sx={{ py: 4 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                <CircularProgress />
+              </Box>
+            </Container>
+          </Box>
         </Box>
-      </Container>
+      </AppTheme>
     );
   }
 
   if (error || !detail) {
     return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error || 'Submission not found.'}
-        </Alert>
-        <Button variant="outlined" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)}>
-          Back to submissions
-        </Button>
-      </Container>
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Submission Review
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Container maxWidth="xl" sx={{ py: 4 }}>
+              <Alert severity="error" sx={{ mb: 3 }}>
+                {error || 'Submission not found.'}
+              </Alert>
+              <Button variant="outlined" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)}>
+                Back to submissions
+              </Button>
+            </Container>
+          </Box>
+        </Box>
+      </AppTheme>
     );
   }
 
@@ -151,234 +209,325 @@ const SubmissionReviewDetail = () => {
   const combinedAnnotations = (snapshotAnnotations && snapshotAnnotations.length)
     ? snapshotAnnotations
     : (detail.annotations || []);
+  const dynamicCriteria = detail?.dynamicCriteria || [];
+  const answers = submission?.answers || {};
 
-  return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)}>
-            <ArrowBack />
-          </IconButton>
-          <Box>
-            <Typography variant="h4" fontWeight={700}>
-              Submission Review
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {detail.task?.title} — {assignment?.participantName}
-            </Typography>
-          </Box>
+  const renderDynamicAnswer = (criterion) => {
+    const value = answers[criterion.id];
+    if (value === null || value === undefined) {
+      return '—';
+    }
+    if (Array.isArray(value)) {
+      return value.length ? value.join(', ') : '—';
+    }
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+    return String(value);
+  };
+
+  const renderScoreValue = (value) => {
+    if (value === null || value === undefined) {
+      return '—';
+    }
+    if (typeof value === 'object') {
+      if (Array.isArray(value)) {
+        return value.join(', ');
+      }
+      if (value.value !== undefined) {
+        return renderScoreValue(value.value);
+      }
+      return JSON.stringify(value);
+    }
+    return String(value);
+  };
+
+  const viewerArtifacts = detail?.viewerArtifacts || detail?.artifacts || [];
+  const annotationArtifacts = viewerArtifacts.map((artifact) => ({
+    ...artifact,
+    id: artifact.artifactId || artifact.id
+  }));
+
+  const content = (
+    <Container maxWidth="lg" sx={{ py: 4, mx: 'auto' }}>
+      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            Submission Review
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {detail.task?.title} — {assignment?.participantName || `Participant #${assignment?.participantId}`}
+          </Typography>
         </Box>
         <Chip
           label={assignment?.status}
           color={statusColor(assignment?.status)}
-          size="medium"
+          variant="outlined"
+          sx={{ ml: 'auto' }}
         />
-      </Box>
+      </Stack>
 
-      <Grid container spacing={3}>
-        <Grid item xs={12} lg={8}>
-          <Paper sx={{ p: 2, height: '100%' }} elevation={0}>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Artifacts
-            </Typography>
-            <ArtifactViewer
-              artifacts={detail.artifacts || []}
-              layoutMode={layoutMode}
-              annotations={detail.annotations || []}
-              readOnly
-              imageLoader={(imageId) => researcherEvaluationService.getImage(imageId)}
-            />
-          </Paper>
-        </Grid>
-        <Grid item xs={12} lg={4}>
-          <Stack spacing={2}>
-            <Paper sx={{ p: 2 }} elevation={0}>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Submission Summary
-              </Typography>
-              <Stack spacing={1}>
-                <Typography variant="h5" fontWeight={700}>
-                  {formatDuration(submission?.timeSpentSeconds)}
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+          {error}
+        </Alert>
+      )}
+
+      <Grid container spacing={3} sx={{ mb: 3 }} justifyContent="center">
+        <Grid item xs={12} md={6} lg={4} sx={{ 
+          ml: { 
+            xs: 0, 
+            md: 0, 
+            lg: 'calc((100% - 66.666%) / 2)' 
+          } 
+        }}>
+          <Stack spacing={3}>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography variant="subtitle2" color="text.secondary">
+                  Participant
+                </Typography>
+                <Typography variant="h6" fontWeight={700}>
+                  {assignment?.participantName}
+                  {assignment?.participantUsername ? ` (${assignment?.participantUsername})` : ''}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Time spent
+                  Participant ID #{assignment?.participantId}
                 </Typography>
-                <Divider sx={{ my: 1 }} />
-                <Typography variant="body2">
-                  Submitted: {formatDateTime(submission?.submittedAt || assignment?.submittedAt)}
-                </Typography>
-                <Typography variant="body2">
-                  Started: {formatDateTime(assignment?.startedAt)}
-                </Typography>
-                <Typography variant="body2">
-                  Due: {formatDateTime(assignment?.dueDate)}
-                </Typography>
-                <Typography variant="body2">
-                  Annotations: {detail.annotations?.length || 0}
-                </Typography>
-              </Stack>
-            </Paper>
-
-            <Paper sx={{ p: 2 }} elevation={0}>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Participant Answer
-              </Typography>
-              {isSnapshotTask ? (
-                <Stack spacing={1}>
-                  <Typography variant="h6" fontWeight={600}>
-                    {decisionLabels[detail.snapshotDecision] || 'No decision'}
-                  </Typography>
+                {detail.participantEmail && (
                   <Typography variant="body2" color="text.secondary">
-                    Confidence: {detail.snapshotConfidence || '—'}
+                    {detail.participantEmail}
                   </Typography>
-                  <Typography variant="body2">
-                    {detail.snapshotExplanation || 'No explanation provided.'}
-                  </Typography>
-                </Stack>
-              ) : isCloneTask ? (
-                <Stack spacing={1}>
-                  <Typography variant="h6" fontWeight={600}>
-                    {cloneRelationshipLabels[detail.cloneRelationship] || detail.cloneRelationship || 'No relationship selected'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Similarity: {detail.cloneSimilarity !== undefined && detail.cloneSimilarity !== null
-                      ? `${detail.cloneSimilarity}%`
-                      : '—'}
-                  </Typography>
-                  <Typography variant="body2">
-                    {detail.cloneNotes || 'No additional notes were provided.'}
-                  </Typography>
-                </Stack>
-              ) : isBugTask ? (
-                <Stack spacing={1}>
-                  <Typography variant="h6" fontWeight={600}>
-                    {detail.bugSeverity || 'No severity selected'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Reproducible: {detail.bugReproducible ? bugReproLabels[detail.bugReproducible] || detail.bugReproducible : '—'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Category: {detail.bugCategory || '—'}
-                  </Typography>
-                  <Typography variant="body2">
-                    {detail.bugNotes || 'No notes were provided.'}
-                  </Typography>
-                </Stack>
-              ) : isSolidTask ? (
-                <Stack spacing={1}>
-                  <Typography variant="h6" fontWeight={600}>
-                    {detail.solidViolatedPrinciple || 'No principle selected'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Severity: {detail.solidViolationSeverity || '—'}
-                  </Typography>
-                  <Typography variant="body2">
-                    {detail.solidExplanation || 'No explanation was provided.'}
-                  </Typography>
-                  <Typography variant="body2">
-                    Suggested Fix: {detail.solidSuggestedFix || '—'}
-                  </Typography>
-                </Stack>
-              ) : (
-                <Typography variant="body2" color="text.secondary">
-                  This task does not have snapshot-specific answers.
+                )}
+                <Divider sx={{ my: 2 }} />
+                <Typography variant="subtitle2" color="text.secondary">
+                  Task
                 </Typography>
-              )}
-            </Paper>
-
-            <Paper sx={{ p: 2 }} elevation={0}>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Submission Metadata
-              </Typography>
-              <Stack spacing={1}>
-                <Typography variant="body2">
-                  Study: <strong>{detail.studyTitle || '—'}</strong>
+                <Typography variant="body1" fontWeight={600}>
+                  {detail?.task?.title}
                 </Typography>
-                <Typography variant="body2">
-                  Task ID: {detail.task?.id}
+                <Typography variant="caption" color="text.secondary">
+                  Task ID #{detail?.task?.id} · {detail?.taskType?.artifactType}
                 </Typography>
-                <Typography variant="body2">
-                  Assignment ID: {assignment?.id}
-                </Typography>
-                <Typography variant="body2">
-                  Participant ID: {assignment?.participantId}
-                </Typography>
-                <Typography variant="body2">
-                  Participant Email: {detail.participantEmail}
-                </Typography>
-              </Stack>
-            </Paper>
+                {detail.studyTitle && (
+                  <>
+                    <Divider sx={{ my: 2 }} />
+                    <Typography variant="subtitle2" color="text.secondary">
+                      Study
+                    </Typography>
+                    <Typography variant="body1" fontWeight={600}>
+                      {detail.studyTitle}
+                    </Typography>
+                  </>
+                )}
+              </CardContent>
+            </Card>
 
             {detail.task?.instructions && (
-              <Paper sx={{ p: 2 }} elevation={0}>
-                <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                  Task Instructions
-                </Typography>
-                <Typography variant="body2">
-                  {detail.task.instructions}
-                </Typography>
-              </Paper>
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="h6" fontWeight={600} gutterBottom>
+                    Task Instructions
+                  </Typography>
+                  <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+                    {detail.task.instructions}
+                  </Typography>
+                </CardContent>
+              </Card>
             )}
           </Stack>
         </Grid>
       </Grid>
 
-      <Grid container spacing={3} sx={{ mt: 2 }}>
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 2 }} elevation={0}>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Evaluation Criteria
-            </Typography>
-            {detail.scores && detail.scores.length > 0 ? (
-              <Stack spacing={2}>
-                {detail.scores.map((score) => {
-                  const criteria = criteriaMap.get(score.criteriaItemId);
-                  return (
-                    <Box key={score.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
-                      <Typography variant="subtitle2" fontWeight={600}>
-                        {criteria?.name || `Criteria ${score.criteriaItemId}`}
+      <Grid container spacing={3} justifyContent="center">
+        <Grid item xs={12} lg={8} sx={{ maxWidth: '100%' }}>
+          <Stack spacing={3}>
+            <Paper sx={{ p: 2 }} elevation={0}>
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                Participant Notes & Metadata
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Submitted At"
+                    value={formatDateTime(submission?.submittedAt || assignment?.submittedAt)}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Time Spent"
+                    value={formatDuration(submission?.timeSpentSeconds)}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Snapshot Decision"
+                    value={submission?.snapshotDecision || '—'}
+                    subtitle={submission?.snapshotExplanation}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Bug Severity"
+                    value={submission?.bugSeverity || '—'}
+                    subtitle={submission?.bugNotes}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Clone Relationship"
+                    value={submission?.cloneRelationship || '—'}
+                    subtitle={submission?.cloneNotes}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="SOLID Violation"
+                    value={submission?.solidViolatedPrinciple || '—'}
+                    subtitle={submission?.solidExplanation}
+                  />
+                </Grid>
+              </Grid>
+            </Paper>
+
+            <Paper sx={{ p: 2 }} elevation={0}>
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                Artifacts
+              </Typography>
+              <Grid container spacing={2}>
+                {viewerArtifacts.map((artifact) => (
+                  <Grid
+                    item
+                    xs={12}
+                    md={layoutMode === 'THREE_WAY' ? 4 : layoutMode === 'SIDE_BY_SIDE' ? 6 : 12}
+                    key={(artifact.artifactId || '') + artifact.displayName || artifact.id}
+                  >
+                    <ArtifactCard
+                      artifact={artifact}
+                      annotations={combinedAnnotations}
+                      readOnly
+                    />
+                  </Grid>
+                ))}
+              </Grid>
+            </Paper>
+
+            <Paper sx={{ p: 2 }} elevation={0}>
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                Participant Criteria Responses
+              </Typography>
+              {dynamicCriteria.length > 0 ? (
+                <Stack spacing={2}>
+                  {dynamicCriteria.map((criterion) => (
+                    <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
+                      <Typography variant="subtitle1" fontWeight={600}>
+                        {criterion.name || 'Criterion'}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {formatScoreValue(score.value)}
-                      </Typography>
-                      {score.notes && (
-                        <Typography variant="body2" sx={{ mt: 1 }}>
-                          Notes: {score.notes}
+                      {criterion.description && (
+                        <Typography variant="body2" color="text.secondary">
+                          {criterion.description}
                         </Typography>
                       )}
-                    </Box>
-                  );
-                })}
+                      <Typography variant="body2" sx={{ mt: 1 }}>
+                        <strong>Response:</strong> {renderDynamicAnswer(criterion)}
+                      </Typography>
+                      {criterion.required && (
+                        <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
+                      )}
+                    </Paper>
+                  ))}
+                </Stack>
+              ) : scoresWithCriteria.length > 0 ? (
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Criterion</TableCell>
+                      <TableCell>Response</TableCell>
+                      <TableCell>Notes</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {scoresWithCriteria.map((score) => (
+                      <TableRow key={score.id}>
+                        <TableCell sx={{ maxWidth: 240 }}>
+                          <Typography variant="subtitle2">{score.criteria?.name || 'Criterion'}</Typography>
+                          {score.criteria?.isRequired && (
+                            <Chip label="Required" size="small" color="warning" sx={{ mt: 0.5 }} />
+                          )}
+                        </TableCell>
+                        <TableCell>{renderScoreValue(score.value)}</TableCell>
+                        <TableCell>{score.notes || '—'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  No criteria responses were recorded.
+                </Typography>
+              )}
+            </Paper>
+
+            <Paper sx={{ p: 2 }} elevation={0}>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+                <Typography variant="h6" fontWeight={600}>
+                  Participant Annotations
+                </Typography>
+                <Chip label={`${combinedAnnotations.length} annotations`} size="small" />
               </Stack>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                No structured criteria responses were recorded for this submission.
-              </Typography>
-            )}
-          </Paper>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 2 }} elevation={0}>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Annotations
-            </Typography>
-            {combinedAnnotations && combinedAnnotations.length > 0 ? (
               <AnnotationPanel
                 annotations={combinedAnnotations}
-                artifacts={detail.artifacts || []}
+                artifacts={annotationArtifacts}
                 readOnly
                 allowTagging
               />
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                No annotations were attached to this submission.
-              </Typography>
-            )}
-          </Paper>
+            </Paper>
+          </Stack>
         </Grid>
       </Grid>
     </Container>
   );
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}/submissions`)} sx={{ mr: 1 }}>
+              <ArrowBack />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              Submission Review
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh', bgcolor: 'background.default' }}>
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+    </AppTheme>
+  );
 };
+
+const InfoCard = ({ title, value, subtitle }) => (
+  <Card variant="outlined">
+    <CardContent>
+      <Typography variant="caption" color="text.secondary">
+        {title}
+      </Typography>
+      <Typography variant="h6" fontWeight={600}>
+        {value || '—'}
+      </Typography>
+      {subtitle && (
+        <Typography variant="body2" color="text.secondary">
+          {subtitle}
+        </Typography>
+      )}
+    </CardContent>
+  </Card>
+);
 
 export default SubmissionReviewDetail;
