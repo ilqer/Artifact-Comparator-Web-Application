@@ -1,6 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Box, Typography, Card, CardContent, Button, Chip, TextField, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, IconButton, Stack, Grid, Dialog, DialogTitle, DialogContent, DialogActions, FormControl, InputLabel, Select, Switch, FormControlLabel } from '@mui/material';
-import { Search, MoreVert, CheckCircle, Cancel, PersonAdd, Refresh } from '@mui/icons-material';
+import {
+  Container,
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  Button,
+  Chip,
+  TextField,
+  MenuItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
+  Stack,
+  Grid,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  FormControl,
+  InputLabel,
+  Select,
+  Switch,
+  FormControlLabel,
+} from '@mui/material';
+import { Search, CheckCircle, Cancel, PersonAdd, Refresh } from '@mui/icons-material';
 import { userService } from '../../../services/api';
 
 const UserManagement = () => {
@@ -13,12 +41,55 @@ const UserManagement = () => {
   const [editDialog, setEditDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
-  const [formData, setFormData] = useState({ username: '', email: '', fullName: '', newPassword: '', role: '' });
+  const [formData, setFormData] = useState({
+    username: '',
+    email: '',
+    fullName: '',
+    newPassword: '',
+    role: '',
+  });
 
+  // ----------------------------
+  // CSV Helpers
+  // ----------------------------
+  const toCsvValue = (v) => {
+    if (v === null || v === undefined) return '""';
+    const s = String(v).replace(/"/g, '""');
+    return `"${s}"`;
+  };
+
+  const downloadCsv = (filename, rows) => {
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    URL.revokeObjectURL(url);
+  };
+
+  const formatBackendDate = (iso) => {
+    if (!iso) return null;
+
+    // Backend timezone göndermiyorsa UTC varsay
+    const hasTimezone = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso);
+    const date = new Date(hasTimezone ? iso : iso + 'Z');
+
+    return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+  };
+
+  // Load Users
   const loadUsers = async () => {
     try {
+      setLoading(true);
+      setError('');
       const res = await userService.getAllUsers();
-      const nonAdmins = res.data.filter(u => u.role !== 'ADMIN');
+      const nonAdmins = (res.data || []).filter((u) => u.role !== 'ADMIN');
       setUsers(nonAdmins);
     } catch (e) {
       setError(e.response?.data?.message || 'Failed to load users');
@@ -31,6 +102,45 @@ const UserManagement = () => {
     loadUsers();
   }, []);
 
+  // Filters
+  const filteredUsers = users.filter((user) => {
+    const matchesSearch =
+      user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (user.fullName && user.fullName.toLowerCase().includes(searchTerm.toLowerCase()));
+
+    const matchesRole = roleFilter === 'all' || user.role === roleFilter;
+
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'active' && user.active) ||
+      (statusFilter === 'inactive' && !user.active);
+
+    return matchesSearch && matchesRole && matchesStatus;
+  });
+
+  const handleExportUsersCsv = () => {
+    const data = filteredUsers;
+
+    const header = ['ID', 'Username', 'Full Name', 'Email', 'Role', 'Status', 'Last Login', 'Joined'];
+
+    const rows = data.map((u) => [
+      toCsvValue(u.id),
+      toCsvValue(u.username),
+      toCsvValue(u.fullName),
+      toCsvValue(u.email),
+      toCsvValue(u.role),
+      toCsvValue(u.active ? 'Active' : 'Inactive'),
+      toCsvValue(u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : ''),
+      toCsvValue(u.createdAt ? new Date(u.createdAt).toISOString() : ''),
+    ]);
+
+    downloadCsv(`users_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+  };
+
+  // ----------------------------
+  // Actions
+  // ----------------------------
   const handleApproveResearcher = async (userId) => {
     try {
       await userService.approveResearcher(userId);
@@ -81,7 +191,13 @@ const UserManagement = () => {
 
   const handleEdit = (u) => {
     setSelectedUser(u);
-    setFormData({ username: u.username, email: u.email, fullName: u.fullName, newPassword: '', role: u.role });
+    setFormData({
+      username: u.username,
+      email: u.email,
+      fullName: u.fullName,
+      newPassword: '',
+      role: u.role,
+    });
     setEditDialog(true);
   };
 
@@ -92,7 +208,13 @@ const UserManagement = () => {
 
   const handleSave = async () => {
     try {
-      const updateData = { username: formData.username, email: formData.email, fullName: formData.fullName, newPassword: formData.newPassword || undefined, role: formData.role };
+      const updateData = {
+        username: formData.username,
+        email: formData.email,
+        fullName: formData.fullName,
+        newPassword: formData.newPassword || undefined,
+        role: formData.role,
+      };
       await userService.adminUpdateUser(selectedUser.id, updateData);
       setEditDialog(false);
       loadUsers();
@@ -111,15 +233,9 @@ const UserManagement = () => {
     }
   };
 
-  const researcherRequests = users.filter(u => u.researcherRequested && u.active);
-  const reactivationRequests = users.filter(u => u.reactivationRequested && !u.active);
-
-  const filteredUsers = users.filter((user) => {
-    const matchesSearch = user.username.toLowerCase().includes(searchTerm.toLowerCase()) || user.email.toLowerCase().includes(searchTerm.toLowerCase()) || (user.fullName && user.fullName.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesRole = roleFilter === 'all' || user.role === roleFilter;
-    const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' && user.active) || (statusFilter === 'inactive' && !user.active);
-    return matchesSearch && matchesRole && matchesStatus;
-  });
+  // Requests
+  const researcherRequests = users.filter((u) => u.researcherRequested && u.active);
+  const reactivationRequests = users.filter((u) => u.reactivationRequested && !u.active);
 
   const getRoleBadgeColor = (role) => {
     const colors = { ADMIN: 'error', RESEARCHER: 'primary', REVIEWER: 'secondary', PARTICIPANT: 'success' };
@@ -129,11 +245,19 @@ const UserManagement = () => {
   return (
     <Container maxWidth="xl">
       <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>User Management</Typography>
-        <Typography variant="body1" color="text.secondary">Manage users, roles, and access requests</Typography>
+        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+          User Management
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          Manage users, roles, and access requests
+        </Typography>
       </Box>
 
-      {error && <Typography color="error" sx={{ mb: 2 }}>{error}</Typography>}
+      {error && (
+        <Typography color="error" sx={{ mb: 2 }}>
+          {error}
+        </Typography>
+      )}
 
       {researcherRequests.length > 0 && (
         <Card elevation={0} sx={{ mb: 4, border: 1, borderColor: 'primary.light', bgcolor: 'primary.50' }}>
@@ -148,12 +272,20 @@ const UserManagement = () => {
                   <Paper sx={{ p: 2, border: 1, borderColor: 'primary.light' }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="center">
                       <Box>
-                        <Typography variant="body1" fontWeight={600}>{user.fullName}</Typography>
-                        <Typography variant="body2" color="text.secondary">{user.email}</Typography>
+                        <Typography variant="body1" fontWeight={600}>
+                          {user.fullName}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {user.email}
+                        </Typography>
                       </Box>
                       <Stack direction="row" spacing={1}>
-                        <Button size="small" variant="contained" startIcon={<CheckCircle />} onClick={() => handleApproveResearcher(user.id)}>Approve</Button>
-                        <Button size="small" variant="outlined" startIcon={<Cancel />} onClick={() => handleRejectResearcher(user.id)}>Reject</Button>
+                        <Button size="small" variant="contained" startIcon={<CheckCircle />} onClick={() => handleApproveResearcher(user.id)}>
+                          Approve
+                        </Button>
+                        <Button size="small" variant="outlined" startIcon={<Cancel />} onClick={() => handleRejectResearcher(user.id)}>
+                          Reject
+                        </Button>
                       </Stack>
                     </Stack>
                   </Paper>
@@ -177,12 +309,20 @@ const UserManagement = () => {
                   <Paper sx={{ p: 2, border: 1, borderColor: 'warning.light' }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="center">
                       <Box>
-                        <Typography variant="body1" fontWeight={600}>{user.fullName || user.username}</Typography>
-                        <Typography variant="body2" color="text.secondary">{user.email}</Typography>
+                        <Typography variant="body1" fontWeight={600}>
+                          {user.fullName || user.username}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {user.email}
+                        </Typography>
                       </Box>
                       <Stack direction="row" spacing={1}>
-                        <Button size="small" variant="contained" startIcon={<CheckCircle />} onClick={() => handleApproveReactivation(user.id)}>Approve</Button>
-                        <Button size="small" variant="outlined" startIcon={<Cancel />} onClick={() => handleRejectReactivation(user.id)}>Reject</Button>
+                        <Button size="small" variant="contained" startIcon={<CheckCircle />} onClick={() => handleApproveReactivation(user.id)}>
+                          Approve
+                        </Button>
+                        <Button size="small" variant="outlined" startIcon={<Cancel />} onClick={() => handleRejectReactivation(user.id)}>
+                          Reject
+                        </Button>
                       </Stack>
                     </Stack>
                   </Paper>
@@ -195,7 +335,7 @@ const UserManagement = () => {
 
       <Card elevation={0} sx={{ mb: 3, border: 1, borderColor: 'divider' }}>
         <CardContent sx={{ p: 3 }}>
-          <Stack direction="row" spacing={2}>
+          <Stack direction="row" spacing={2} alignItems="center">
             <TextField
               placeholder="Search users..."
               value={searchTerm}
@@ -215,6 +355,10 @@ const UserManagement = () => {
               <MenuItem value="active">Active</MenuItem>
               <MenuItem value="inactive">Inactive</MenuItem>
             </TextField>
+
+            <Button variant="outlined" onClick={handleExportUsersCsv}>
+              Export CSV
+            </Button>
           </Stack>
         </CardContent>
       </Card>
@@ -233,50 +377,81 @@ const UserManagement = () => {
                   <TableCell align="right">Actions</TableCell>
                 </TableRow>
               </TableHead>
+
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={6} align="center">Loading...</TableCell></TableRow>
-                ) : filteredUsers.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} align="center">No users found</TableCell></TableRow>
-                ) : filteredUsers.map((user) => (
-                  <TableRow key={user.id} hover>
-                    <TableCell>
-                      <Box>
-                        <Typography variant="body2" fontWeight={600}>{user.fullName}</Typography>
-                        <Typography variant="caption" color="text.secondary">{user.email}</Typography>
-                        <Typography variant="caption" display="block" color="text.secondary">@{user.username}</Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell>
-                      <Chip label={user.role} color={getRoleBadgeColor(user.role)} size="small" />
-                    </TableCell>
-                    <TableCell>
-                      <Stack direction="row" spacing={1}>
-                        <Chip label={user.active ? 'Active' : 'Inactive'} color={user.active ? 'success' : 'default'} size="small" />
-                        {user.researcherRequested && <Chip label="Researcher Request" color="primary" size="small" />}
-                        {user.reactivationRequested && <Chip label="Reactivation Request" color="warning" size="small" />}
-                      </Stack>
-                    </TableCell>
-                    <TableCell><Typography variant="body2">{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'Never'}</Typography></TableCell>
-                    <TableCell><Typography variant="body2">{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}</Typography></TableCell>
-                    <TableCell align="right">
-                      <Stack direction="row" spacing={1} justifyContent="flex-end">
-                        <FormControlLabel
-                          control={<Switch checked={user.active} onChange={() => handleToggleStatus(user)} color="success" size="small" />}
-                          label=""
-                        />
-                        <Button size="small" variant="outlined" onClick={() => handleEdit(user)}>Edit</Button>
-                        <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(user)}>Delete</Button>
-                      </Stack>
+                  <TableRow>
+                    <TableCell colSpan={6} align="center">
+                      Loading...
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : filteredUsers.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center">
+                      No users found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredUsers.map((user) => (
+                    <TableRow key={user.id} hover>
+                      <TableCell>
+                        <Box>
+                          <Typography variant="body2" fontWeight={600}>
+                            {user.fullName}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {user.email}
+                          </Typography>
+                          <Typography variant="caption" display="block" color="text.secondary">
+                            @{user.username}
+                          </Typography>
+                        </Box>
+                      </TableCell>
+
+                      <TableCell>
+                        <Chip label={user.role} color={getRoleBadgeColor(user.role)} size="small" />
+                      </TableCell>
+
+                      <TableCell>
+                        <Stack direction="row" spacing={1}>
+                          <Chip label={user.active ? 'Active' : 'Inactive'} color={user.active ? 'success' : 'default'} size="small" />
+                          {user.researcherRequested && <Chip label="Researcher Request" color="primary" size="small" />}
+                          {user.reactivationRequested && <Chip label="Reactivation Request" color="warning" size="small" />}
+                        </Stack>
+                      </TableCell>
+
+                      <TableCell>
+                        <Typography variant="body2">{formatBackendDate(user.lastLoginAt) || 'Not logged in yet'}</Typography>
+                      </TableCell>
+
+                      <TableCell>
+                        <Typography variant="body2">{formatBackendDate(user.createdAt) || 'N/A'}</Typography>
+                      </TableCell>
+
+                      <TableCell align="right">
+                        <Stack direction="row" spacing={1} justifyContent="flex-end" alignItems="center">
+                          <FormControlLabel
+                            control={<Switch checked={user.active} onChange={() => handleToggleStatus(user)} color="success" size="small" />}
+                            label=""
+                          />
+                          <Button size="small" variant="outlined" onClick={() => handleEdit(user)}>
+                            Edit
+                          </Button>
+                          <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(user)}>
+                            Delete
+                          </Button>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </TableContainer>
         </CardContent>
       </Card>
 
+      {/* Edit Dialog */}
       <Dialog open={editDialog} onClose={() => setEditDialog(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Edit User</DialogTitle>
         <DialogContent>
@@ -292,23 +467,36 @@ const UserManagement = () => {
                 <MenuItem value="REVIEWER">Reviewer</MenuItem>
               </Select>
             </FormControl>
-            <TextField label="New Password (leave empty to keep current)" type="password" value={formData.newPassword} onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })} fullWidth />
+            <TextField
+              label="New Password (leave empty to keep current)"
+              type="password"
+              value={formData.newPassword}
+              onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
+              fullWidth
+            />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setEditDialog(false)}>Cancel</Button>
-          <Button onClick={handleSave} variant="contained">Save</Button>
+          <Button onClick={handleSave} variant="contained">
+            Save
+          </Button>
         </DialogActions>
       </Dialog>
 
+      {/* Delete Dialog */}
       <Dialog open={deleteDialog} onClose={() => setDeleteDialog(false)}>
         <DialogTitle>Delete User</DialogTitle>
         <DialogContent>
-          <Typography>Are you sure you want to delete {selectedUser?.fullName || selectedUser?.username}? This action cannot be undone.</Typography>
+          <Typography>
+            Are you sure you want to delete {selectedUser?.fullName || selectedUser?.username}? This action cannot be undone.
+          </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleteDialog(false)}>Cancel</Button>
-          <Button onClick={confirmDelete} variant="contained" color="error">Delete</Button>
+          <Button onClick={confirmDelete} variant="contained" color="error">
+            Delete
+          </Button>
         </DialogActions>
       </Dialog>
     </Container>

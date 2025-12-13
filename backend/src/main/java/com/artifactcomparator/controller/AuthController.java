@@ -85,6 +85,7 @@ public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
         );
         
+        userService.updateLastLogin(request.getUsername());
         UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUsername());
         String token = jwtUtil.generateToken(userDetails);
         UserDTO userDTO = userService.getUserByUsername(request.getUsername());

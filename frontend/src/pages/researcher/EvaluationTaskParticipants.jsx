@@ -26,11 +26,16 @@ import {
   TableHead,
   TableRow,
   TextField,
-  Typography
+  Typography,
+  AppBar,
+  Toolbar,
+  CssBaseline
 } from '@mui/material';
 
 import { ArrowBack, Visibility, PictureAsPdf, TableChart } from '@mui/icons-material';
 import { researcherEvaluationService, studyService } from '../../services/api';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const EvaluationTaskParticipants = () => {
   const { id } = useParams();
@@ -208,18 +213,8 @@ const EvaluationTaskParticipants = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-          <CircularProgress />
-        </Box>
-      </Container>
-    );
-  }
-
-  return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
+  const content = (
+    <Container maxWidth="xl">
       {/* Header */}
       <Box sx={{
         display: 'flex',
@@ -229,14 +224,18 @@ const EvaluationTaskParticipants = () => {
         flexWrap: 'wrap',
         gap: 2
       }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton onClick={() => navigate(`/researcher/evaluation-tasks/${id}`)}>
-            <ArrowBack />
-          </IconButton>
-          <Box>
+        <Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
             <Typography variant="h4" fontWeight={700}>Task Participants</Typography>
-            {task && <Typography variant="body2" color="text.secondary">{task.title}</Typography>}
+            {task && (
+              <Chip
+                label={task.status}
+                color={task.status === 'ACTIVE' ? 'success' : task.status === 'DRAFT' ? 'default' : task.status === 'COMPLETED' ? 'primary' : 'default'}
+                size="small"
+              />
+            )}
           </Box>
+          {task && <Typography variant="body2" color="text.secondary">{task.title}</Typography>}
         </Box>
 
         <Stack direction="row" spacing={2}>
@@ -454,6 +453,56 @@ const EvaluationTaskParticipants = () => {
         </DialogActions>
       </Dialog>
     </Container>
+  );
+
+  if (loading) {
+    return (
+      <AppTheme>
+        <Box sx={{ display: 'flex' }}>
+          <CssBaseline />
+          <AppBar position="fixed" color="default" elevation={0}>
+            <Toolbar>
+              <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${id}`)} sx={{ mr: 1 }}>
+                <ArrowBack />
+              </IconButton>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+                Task Participants
+              </Typography>
+              <ColorModeSelect />
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+            <Toolbar />
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+              <CircularProgress />
+            </Box>
+          </Box>
+        </Box>
+      </AppTheme>
+    );
+  }
+
+  return (
+    <AppTheme>
+      <Box sx={{ display: 'flex' }}>
+        <CssBaseline />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${id}`)} sx={{ mr: 1 }}>
+              <ArrowBack />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+              Task Participants
+            </Typography>
+            <ColorModeSelect />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          {content}
+        </Box>
+      </Box>
+    </AppTheme>
   );
 };
 

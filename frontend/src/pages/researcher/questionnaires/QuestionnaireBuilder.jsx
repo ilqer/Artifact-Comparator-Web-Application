@@ -401,6 +401,14 @@ const QuestionnaireBuilder = () => {
                   fullWidth
                 />
 
+                
+                <TextField
+                  label="Description"
+                  value={questionnaire.description}
+                  onChange={(e) => handleBasicInfoChange('description', e.target.value)}
+                  fullWidth
+                />
+                
                 <FormControl fullWidth required>
                   <InputLabel>Questionnaire Type</InputLabel>
                   <Select
