@@ -23,4 +23,5 @@ public class QuizTakingDTO {
     private Boolean allowReview;
     private LocalDateTime startedAt;
     private List<QuizQuestionDTO> questions;
+    private List<QuestionAnswerDTO> answers;
 }

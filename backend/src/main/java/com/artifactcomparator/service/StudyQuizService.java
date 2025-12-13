@@ -39,7 +39,6 @@ public class StudyQuizService {
 
     private static final Set<StudyEnrollment.EnrollmentStatus> ASSIGNMENT_ELIGIBLE_STATUSES =
             EnumSet.of(
-                    StudyEnrollment.EnrollmentStatus.INVITED,
                     StudyEnrollment.EnrollmentStatus.ENROLLED,
                     StudyEnrollment.EnrollmentStatus.IN_PROGRESS,
                     StudyEnrollment.EnrollmentStatus.COMPLETED

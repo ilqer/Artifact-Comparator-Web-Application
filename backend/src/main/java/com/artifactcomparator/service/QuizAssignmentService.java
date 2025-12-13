@@ -12,7 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -23,7 +25,14 @@ public class QuizAssignmentService {
     private final QuestionnaireRepository questionnaireRepository;
     private final UserRepository userRepository;
     private final StudyRepository studyRepository;
+    private final StudyEnrollmentRepository studyEnrollmentRepository;
     private final NotificationService notificationService;
+    private static final Set<StudyEnrollment.EnrollmentStatus> STUDY_ASSIGNABLE_STATUSES =
+            EnumSet.of(
+                    StudyEnrollment.EnrollmentStatus.ENROLLED,
+                    StudyEnrollment.EnrollmentStatus.IN_PROGRESS,
+                    StudyEnrollment.EnrollmentStatus.COMPLETED
+            );
 
     @Transactional
     public QuizAssignmentResponseDTO assignQuizToParticipants(QuizAssignmentCreateDTO dto) {
@@ -59,6 +68,24 @@ public class QuizAssignmentService {
                     errors.add("User " + participantId + " is not a participant");
                     failureCount++;
                     continue;
+                }
+
+                if (study != null) {
+                    StudyEnrollment enrollment = studyEnrollmentRepository
+                            .findByStudyIdAndParticipantId(study.getId(), participantId)
+                            .orElse(null);
+
+                    if (enrollment == null) {
+                        errors.add("Participant " + participant.getFullName() + " is not enrolled in this study");
+                        failureCount++;
+                        continue;
+                    }
+
+                    if (!STUDY_ASSIGNABLE_STATUSES.contains(enrollment.getStatus())) {
+                        errors.add("Participant " + participant.getFullName() + " must accept the study invitation before receiving quizzes");
+                        failureCount++;
+                        continue;
+                    }
                 }
 
                 // Check if already assigned
