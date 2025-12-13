@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import './styles/App.css';
 import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
+import VerifyEmail from './pages/VerifyEmail';
 import AdminPanel from './pages/AdminPanel';
 import AdminResearcherRequests from './pages/AdminResearcherRequests';
 import AdminReactivationRequests from './pages/AdminReactivationRequests';
@@ -132,6 +133,14 @@ function App() {
               element={
                 <PublicRoute>
                   <SignUp />
+                </PublicRoute>
+              }
+            />
+            <Route
+              path="/verify-email"
+              element={
+                <PublicRoute>
+                  <VerifyEmail />
                 </PublicRoute>
               }
             />

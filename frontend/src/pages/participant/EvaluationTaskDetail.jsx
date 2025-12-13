@@ -352,9 +352,10 @@ const EvaluationTaskDetail = () => {
       };
 
       await evaluationService.submitEvaluation(assignmentId, submissionData);
+      navigate('/participant/evaluation-tasks');
 
       setSubmitDialogOpen(false);
-      navigate('/participant/evaluation-tasks');
+
     } catch (err) {
       console.error('Error submitting evaluation:', err);
       if (err.response && err.response.data && err.response.data.message) {
@@ -1128,6 +1129,7 @@ function DynamicEvaluationTaskView({
   const [timeSpent, setTimeSpent] = useState(0);
   const [editorState, setEditorState] = useState({ open: false, annotation: null });
 
+  const navigate = useNavigate();
   const criteria = taskData?.dynamicCriteria || [];
   const viewerArtifacts = taskData?.viewerArtifacts || [];
   const allowHighlight = Boolean(taskData?.task?.allowHighlight);
@@ -1194,7 +1196,8 @@ function DynamicEvaluationTaskView({
       });
       onAnswersChange(answers);
       setMessage('Evaluation submitted successfully.');
-      await reload();
+      navigate('/participant/evaluation-tasks', { replace: true });
+      return;
     } catch (err) {
       console.error('Failed to submit evaluation', err);
       setMessage(err.response?.data?.message || 'Unable to submit evaluation.');
@@ -1472,4 +1475,4 @@ function DynamicEvaluationTaskView({
   );
 }
 
-export default EvaluationTaskDetail;
+export default EvaluationTaskDetail;    

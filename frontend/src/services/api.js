@@ -41,6 +41,8 @@ export const authService = {
   register: (userData) => api.post('/api/auth/register', userData),
   login: (credentials) => api.post('/api/auth/login', credentials),
   requestReactivation: (credentials) => api.post('/api/auth/request-reactivation', credentials),
+  verifyEmail: (email, code) => api.post('/api/auth/verify-email', { email, code }),
+  resendCode: (email) => api.post('/api/auth/resend-verification', { email }),
 };
 
 export const userService = {

@@ -672,6 +672,19 @@ const AssignQuiz = () => {
                 onClick={handleSubmit}
                 disabled={submitting || !studyContext || selectedParticipants.length === 0}
                 size="large"
+                sx={{
+                  '&.Mui-disabled': {
+                    backgroundColor: 'action.disabledBackground',
+                    color: (theme) => 
+                      theme.palette.mode === 'dark' 
+                        ? 'rgba(255, 255, 255, 0.5)' 
+                        : 'rgba(0, 0, 0, 0.6)',
+                    opacity: 1,
+                    '& .MuiButton-startIcon': {
+                      opacity: 0.8,
+                    }
+                  }
+                }}
               >
                 {submitting ? 'Assigning...' : `Assign to ${selectedParticipants.length} Participant${selectedParticipants.length !== 1 ? 's' : ''}`}
               </Button>

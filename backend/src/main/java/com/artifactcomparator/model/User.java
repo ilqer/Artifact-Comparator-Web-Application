@@ -60,6 +60,21 @@ public class User {
 
     @Column(name = "gemini_api_key", columnDefinition = "TEXT")
     private String geminiApiKey; // Only for researchers
+
+    @Column(name = "email_verified")
+    private boolean emailVerified = false;
+
+    @Column(name = "verification_code")
+    private String verificationCode;
+
+    @Column(name = "verification_expiry")
+    private LocalDateTime verificationExpiry;
+
+    @Column(name = "password_reset_token")
+    private String passwordResetToken;
+
+    @Column(name = "password_reset_expiry")
+    private LocalDateTime passwordResetExpiry;
         
     @PrePersist
     protected void onCreate() {

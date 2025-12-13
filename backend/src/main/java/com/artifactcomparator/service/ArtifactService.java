@@ -72,6 +72,18 @@ public class ArtifactService {
                 "csv", "txt", "diff", "pkl", "java", "pdf"
         );
 
+        // ✅ NEW: Study içindeki mevcut artifact ID'lerini çek (asıl duplicate kontrol burada)
+        final Set<UUID> existingStudyArtifactIds = new HashSet<>();
+        if (studyOpt != null) {
+            List<StudyArtifact> existing = studyArtifactRepository
+                    .findByStudyIdOrderByDisplayOrderAsc(studyOpt.getId());
+
+            for (StudyArtifact sa : existing) {
+                if (sa.getArtifact() != null && sa.getArtifact().getId() != null) {
+                    existingStudyArtifactIds.add(sa.getArtifact().getId());
+                }
+            }
+        }
         List<ArtifactResponseDTO> saved = new ArrayList<>();
 
         for (MultipartFile mf : files) {
@@ -134,8 +146,20 @@ public class ArtifactService {
                                 zis,
                                 allowedMime
                         );
+                        if (studyOpt != null && Boolean.TRUE.equals(dto.getDuplicate())) {
+                            if (dto.getId() != null && existingStudyArtifactIds.contains(dto.getId())) {
+                                throw new IllegalStateException(
+                                        "This study already contains this artifact (duplicate upload is not allowed): "
+                                                + (dto.getOriginalFilename() != null ? dto.getOriginalFilename() : entryName)
+                                );
+                            }
+                        }
                         saved.add(dto);
-                    }
+                        // ✅ NEW: aynı batch içinde tekrar gelmesini engelle (zip içi)
+                        if (studyOpt != null && dto.getId() != null) {
+                            existingStudyArtifactIds.add(dto.getId());
+                        }
+                                            }
                 } catch (IOException e) {
                     throw new RuntimeException("Failed processing zip file: " + originalName, e);
                 }
@@ -157,7 +181,20 @@ public class ArtifactService {
                             in,
                             allowedMime
                     );
+                    // ✅ NEW: Study içinde aynı artifact (SHA aynı => same artifact id) varsa ENGELLE
+                    if (studyOpt != null && Boolean.TRUE.equals(dto.getDuplicate())) {
+                        if (dto.getId() != null && existingStudyArtifactIds.contains(dto.getId())) {
+                            throw new IllegalStateException(
+                                    "This study already contains this artifact (duplicate upload is not allowed): "
+                                            + (dto.getOriginalFilename() != null ? dto.getOriginalFilename() : originalName)
+                            );
+                        }
+                    }
                     saved.add(dto);
+                    // ✅ NEW: aynı batch içinde tekrar gelmesini engelle
+                    if (studyOpt != null && dto.getId() != null) {
+                        existingStudyArtifactIds.add(dto.getId());
+                    }
                 } catch (IOException e) {
                     throw new RuntimeException("Failed reading file " + originalName, e);
                 }

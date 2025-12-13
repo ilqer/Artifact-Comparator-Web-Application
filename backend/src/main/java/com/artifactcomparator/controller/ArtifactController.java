@@ -9,15 +9,14 @@ import com.artifactcomparator.model.Study;
 import com.artifactcomparator.model.User;
 import com.artifactcomparator.repository.StudyRepository;
 import com.artifactcomparator.security.CustomUserDetailsService;
-import com.artifactcomparator.service.ArtifactService;
 import com.artifactcomparator.service.ArtifactAnalysisService;
+import com.artifactcomparator.service.ArtifactService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -40,7 +39,8 @@ public class ArtifactController {
     public ResponseEntity<List<ArtifactResponseDTO>> upload(
             @RequestParam("files") List<MultipartFile> files,
             @RequestParam(value = "studyId", required = false) Long studyId,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         if (files == null || files.isEmpty())
             throw new IllegalArgumentException("No files received");
@@ -54,18 +54,24 @@ public class ArtifactController {
         User user = principal.getUser();
         var saved = artifactService.upload(user, files, study);
 
+        // ✅ FIX: Study içindeyken duplicate olanları tekrar assign ETME
         if (study != null) {
             for (ArtifactResponseDTO dto : saved) {
+                if (Boolean.TRUE.equals(dto.getDuplicate())) {
+                    continue; // 🚫 zaten var (sha256 duplicate) -> study'e ekleme
+                }
                 artifactService.assignToStudy(dto.getId(), study.getId(), user, null);
             }
         }
+
         return ResponseEntity.ok(saved);
     }
 
     @GetMapping("/mine")
     @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<List<ArtifactResponseDTO>> mine(
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         return ResponseEntity.ok(artifactService.listMine(user));
@@ -76,13 +82,14 @@ public class ArtifactController {
     @GetMapping("/search")
     @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<List<ArtifactResponseDTO>> searchArtifacts(
-        @RequestParam(value = "query", required = false) String query,
+            @RequestParam(value = "query", required = false) String query,
 
-        // Axios çoğu zaman ?tagIds[]=1&tagIds[]=2 şeklinde gönderiyor
-        @RequestParam(value = "tagIds", required = false) List<Long> tagIds,
-        @RequestParam(value = "tagIds[]", required = false) List<Long> tagIdsBracket,
+            // Axios çoğu zaman ?tagIds[]=1&tagIds[]=2 şeklinde gönderiyor
+            @RequestParam(value = "tagIds", required = false) List<Long> tagIds,
+            @RequestParam(value = "tagIds[]", required = false) List<Long> tagIdsBracket,
 
-        @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
 
@@ -99,7 +106,8 @@ public class ArtifactController {
     @GetMapping("/{id}")
     public ResponseEntity<ArtifactResponseDTO> getById(
             @PathVariable UUID id,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         ArtifactResponseDTO artifact = artifactService.getArtifactById(id, user);
@@ -109,7 +117,8 @@ public class ArtifactController {
     @GetMapping("/{id}/analytics")
     public ResponseEntity<ArtifactAnalyticsResponse> getAnalytics(
             @PathVariable UUID id,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         ArtifactAnalyticsResponse analytics = artifactAnalysisService.analyzeArtifact(id, user);
@@ -119,7 +128,8 @@ public class ArtifactController {
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ArtifactResponseDTO>> getAll(
-        @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         return ResponseEntity.ok(artifactService.listAll(user));
@@ -130,7 +140,8 @@ public class ArtifactController {
     @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<Resource> download(
             @PathVariable UUID id,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
 
@@ -155,7 +166,8 @@ public class ArtifactController {
     @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<Void> delete(
             @PathVariable UUID id,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         artifactService.deleteById(id, user);
@@ -169,7 +181,8 @@ public class ArtifactController {
             @PathVariable UUID id,
             @PathVariable Long studyId,
             @RequestParam(required = false) String displayLabel,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         artifactService.assignToStudy(id, studyId, user, displayLabel);
@@ -182,7 +195,8 @@ public class ArtifactController {
     public ResponseEntity<Void> unassignFromStudy(
             @PathVariable UUID id,
             @PathVariable Long studyId,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         artifactService.unassignFromStudy(id, studyId, user);
@@ -194,7 +208,8 @@ public class ArtifactController {
     @PreAuthorize("hasAnyRole('RESEARCHER','ADMIN')")
     public ResponseEntity<List<StudyResponseDTO>> getArtifactStudies(
             @PathVariable UUID id,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         List<StudyResponseDTO> studies = artifactService.getArtifactStudies(id, user);
@@ -207,7 +222,8 @@ public class ArtifactController {
     public ResponseEntity<ArtifactResponseDTO> addTagsToArtifact(
             @PathVariable("id") UUID artifactId,
             @RequestBody AddTagsToArtifactRequest request,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         ArtifactResponseDTO dto = artifactService.addTagsToArtifact(artifactId, request.getTagIds(), user);
@@ -220,7 +236,8 @@ public class ArtifactController {
     public ResponseEntity<ArtifactResponseDTO> removeTagFromArtifact(
             @PathVariable("id") UUID artifactId,
             @PathVariable Long tagId,
-            @AuthenticationPrincipal CustomUserDetailsService.CustomUserPrincipal principal
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            CustomUserDetailsService.CustomUserPrincipal principal
     ) {
         User user = principal.getUser();
         ArtifactResponseDTO dto = artifactService.removeTagFromArtifact(artifactId, tagId, user);
