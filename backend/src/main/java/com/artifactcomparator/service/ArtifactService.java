@@ -68,7 +68,9 @@ public class ArtifactService {
         // Uzantı bazlı whitelist (mock artifact'lere göre geniş)
         final Set<String> allowedExtensions = Set.of(
                 "json", "md", "zip", "png", "jpg", "jpeg", "webp",
-                "csv", "txt", "diff", "pkl", "java", "pdf"
+                "csv", "txt", "diff", "pkl", "java", "js", "jsx",
+                "ts", "tsx", "py", "rb", "go", "c", "cpp", "h",
+                "hpp", "cs", "kt", "swift", "scala", "rs", "sh", "pdf"
         );
 
         List<ArtifactResponseDTO> saved = new ArrayList<>();

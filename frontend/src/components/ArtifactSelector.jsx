@@ -233,7 +233,7 @@ const ArtifactSelector = ({ selectedArtifacts, onChange, disabled }) => {
               style={{ display: 'none' }}
               id="artifact-upload-input"
               // Backend ile uyumlu olacak şekilde yeni uzantılar
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.zip,.json,.md,.diff,.pkl,.java"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.zip,.json,.md,.diff,.pkl,.java,.js,.jsx,.ts,.tsx,.py,.rb,.go,.c,.cpp,.h,.hpp,.cs,.kt,.swift,.scala,.rs,.sh"
             />
             <label htmlFor="artifact-upload-input">
               <Button
@@ -247,8 +247,10 @@ const ArtifactSelector = ({ selectedArtifacts, onChange, disabled }) => {
             </label>
 
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Supported: PDF, images (JPG, PNG, WEBP), JSON, Markdown (.md),
-              CSV, ZIP, PKL, DIFF, Java source (.java), text files (.txt)
+              Supported: PDF, images (JPG, PNG, WEBP), JSON, Markdown (.md), CSV,
+              ZIP, PKL, DIFF, and code/text files (.txt, .java, .js, .jsx, .ts,
+              .tsx, .py, .rb, .go, .c, .cpp, .h, .hpp, .cs, .kt, .swift, .scala,
+              .rs, .sh)
             </Typography>
 
             {selectedFiles.length > 0 && (
