@@ -75,10 +75,25 @@ const statusColor = (status) => {
   }
 };
 
+// ✅ timezone yoksa UTC kabul et (3 saat geride görünme bug'ını düzeltir)
+const parseIsoAssumeUtcIfNoTz = (iso) => {
+  if (!iso) return null;
+  const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso);
+  return new Date(hasTz ? iso : iso + 'Z');
+};
+
 function formatDate(d) {
   if (!d) return 'N/A';
-  return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const dateObj = parseIsoAssumeUtcIfNoTz(d);
+  if (!dateObj || Number.isNaN(dateObj.getTime())) return 'N/A';
+  return dateObj.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
+
+const formatDateTimeLocal = (iso) => {
+  const d = parseIsoAssumeUtcIfNoTz(iso);
+  if (!d || Number.isNaN(d.getTime())) return 'N/A';
+  return d.toLocaleString(); // local timezone (TR)
+};
 
 export default function MonitorStudies({ embedded = false }) {
   const navigate = useNavigate();
@@ -214,9 +229,11 @@ export default function MonitorStudies({ embedded = false }) {
     if (!study.startDate) return 0;
     if (!study.endDate) return 50;
 
-    const start = new Date(study.startDate);
-    const end = new Date(study.endDate);
+    const start = parseIsoAssumeUtcIfNoTz(study.startDate);
+    const end = parseIsoAssumeUtcIfNoTz(study.endDate);
     const now = new Date();
+
+    if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
 
     if (now < start) return 0;
     if (now > end) return 100;
@@ -250,13 +267,13 @@ export default function MonitorStudies({ embedded = false }) {
       const matchesQ =
         !q ||
         s.title.toLowerCase().includes(q.toLowerCase()) ||
-        s.owner.name.toLowerCase().includes(q.toLowerCase());
+        (s.owner?.name || '').toLowerCase().includes(q.toLowerCase());
 
       const matchesStatus =
         status === 'all' || (s.status || '').toUpperCase() === status.toUpperCase();
 
-      const sStart = s.startDate ? new Date(s.startDate) : null;
-      const sEnd = s.deadline ? new Date(s.deadline) : null;
+      const sStart = s.startDate ? parseIsoAssumeUtcIfNoTz(s.startDate) : null;
+      const sEnd = s.deadline ? parseIsoAssumeUtcIfNoTz(s.deadline) : null;
 
       const startOk = !fromDate || (sStart && sStart >= fromDate);
       const endOk = !toDate || (sEnd && sEnd <= toDate);
@@ -271,15 +288,15 @@ export default function MonitorStudies({ embedded = false }) {
       let av, bv;
       switch (orderBy) {
         case 'title': av = a.title; bv = b.title; break;
-        case 'owner': av = a.owner.name; bv = b.owner.name; break;
+        case 'owner': av = a.owner?.name || ''; bv = b.owner?.name || ''; break;
         case 'status': av = a.status; bv = b.status; break;
         case 'startDate': av = a.startDate; bv = b.startDate; break;
         case 'deadline': av = a.deadline; bv = b.deadline; break;
         case 'completionPct': av = a.completionPct; bv = b.completionPct; break;
         case 'lastUpdate':
         default:
-          av = new Date(a.lastUpdate).getTime();
-          bv = new Date(b.lastUpdate).getTime();
+          av = parseIsoAssumeUtcIfNoTz(a.lastUpdate)?.getTime() ?? 0;
+          bv = parseIsoAssumeUtcIfNoTz(b.lastUpdate)?.getTime() ?? 0;
           break;
       }
       if (av < bv) return order === 'asc' ? -1 : 1;
@@ -315,25 +332,19 @@ export default function MonitorStudies({ embedded = false }) {
     const { action, study } = confirm;
 
     if (action === 'delete') {
-      try {
-        await studyService.deleteStudy(study.id);
-        setConfirm({ open: false, action: null, study: null });
-        setSnack({
-          open: true,
-          message: `Study "${study.title}" has been permanently deleted.`,
-          severity: 'success'
-        });
-        loadStudies();
-      } catch (err) {
-        console.error('Error deleting study:', err);
-        setConfirm({ open: false, action: null, study: null });
-        setSnack({
-          open: true,
-          message: `Failed to delete study: ${err.response?.data?.message || err.message}`,
-          severity: 'error'
-        });
-      }
-    } else if (action === 'archive') {
+      // ✅ SADECE LISTEDEN KALDIR (backend'de hiç bir şey silme)
+      setStudies((prev) => prev.filter((x) => x.id !== study.id));
+
+      setConfirm({ open: false, action: null, study: null });
+      setSnack({
+        open: true,
+        message: `Study "${study.title}" is deleted.`,
+        severity: 'success'
+      });
+      return;
+    }
+
+    if (action === 'archive') {
       setConfirm({ open: false, action: null, study: null });
       setSnack({
         open: true,
@@ -664,7 +675,8 @@ export default function MonitorStudies({ embedded = false }) {
 
                   <TableCell>
                     <Typography variant="body2" color="text.secondary">
-                      {s.lastUpdate ? new Date(s.lastUpdate).toLocaleString() : 'N/A'}
+                      {/* ✅ fixed: timezone yoksa UTC kabul edip local göster */}
+                      {formatDateTimeLocal(s.lastUpdate)}
                     </Typography>
                   </TableCell>
 
@@ -688,7 +700,7 @@ export default function MonitorStudies({ embedded = false }) {
                         </span>
                       </Tooltip>
 
-                      <Tooltip title="Delete">
+                      <Tooltip title="Delete study">
                         <IconButton size="small" color="error" onClick={() => onDelete(s)}>
                           <DeleteIcon fontSize="small" />
                         </IconButton>
@@ -740,7 +752,7 @@ export default function MonitorStudies({ embedded = false }) {
             <DialogContentText>
               {confirm.action === 'archive'
                 ? 'Demo only. This will archive:'
-                : 'This will permanently delete:'}
+                : 'This will delete the study'}
               <br />
               <b>{confirm.study?.title}</b>
             </DialogContentText>
@@ -806,21 +818,21 @@ export default function MonitorStudies({ embedded = false }) {
 
       <Dialog open={confirm.open} onClose={handleCancel} maxWidth="sm" fullWidth>
         <DialogTitle>
-          {confirm.action === 'archive' ? 'Archive Study' : 'Permanently Delete Study?'}
+          {confirm.action === 'archive' ? 'Archive Study' : 'Delete Study'}
         </DialogTitle>
         <DialogContent>
           {confirm.action === 'delete' ? (
             <>
-              <Alert severity="error" sx={{ mb: 2 }}>
+              <Alert severity="warning" sx={{ mb: 2 }}>
                 <Typography variant="body2" fontWeight={600}>
-                  ⚠️ This action is IRREVERSIBLE!
+                  This does NOT delete any data.
                 </Typography>
                 <Typography variant="body2">
-                  All study data, configuration, and associated records will be permanently deleted.
+                  It only removes the study from the current list view.
                 </Typography>
               </Alert>
               <DialogContentText>
-                Are you sure you want to permanently delete:<br />
+                Remove from the list:<br />
                 <strong>{confirm.study?.title}</strong>
               </DialogContentText>
             </>
@@ -839,7 +851,7 @@ export default function MonitorStudies({ embedded = false }) {
             onClick={handleConfirm}
             startIcon={confirm.action === 'delete' ? <DeleteIcon /> : null}
           >
-            {confirm.action === 'delete' ? 'Delete Permanently' : 'Confirm'}
+            {confirm.action === 'delete' ? 'Remove' : 'Confirm'}
           </Button>
         </DialogActions>
       </Dialog>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Button, Box, Typography, List, ListItem, ListItemIcon,
@@ -10,15 +10,25 @@ import {
   InsertDriveFile as FileIcon,
   CheckCircle as CheckCircleIcon,
   Warning as WarningIcon,
-  Error as ErrorIcon
 } from '@mui/icons-material';
 import { artifactService } from '../services/artifactService';
 
-const ArtifactUploader = ({ open, onClose, onUploaded, studyId = null }) => {
+const ArtifactUploader = ({
+  open,
+  onClose,
+  onUploaded,
+  studyId = null,
+  existingArtifacts = [], // ✅ NEW: parent'tan mevcut artifact listesi
+}) => {
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [uploadResults, setUploadResults] = useState([]);
   const [error, setError] = useState('');
+
+  // ✅ NEW: mevcut isimleri hızlı kontrol için set'e çevir
+  const existingNames = useMemo(() => {
+    return new Set((existingArtifacts || []).map(a => a.originalFilename));
+  }, [existingArtifacts]);
 
   const handleFileSelect = (event) => {
     const files = Array.from(event.target.files);
@@ -34,26 +44,35 @@ const ArtifactUploader = ({ open, onClose, onUploaded, studyId = null }) => {
   const handleUpload = async () => {
     if (selectedFiles.length === 0) return;
 
+    // ✅ NEW: Aynı isim kontrolü (backend'e gitmeden)
+    const nameConflicts = selectedFiles.filter(f => existingNames.has(f.name));
+    if (nameConflicts.length > 0) {
+      setError(
+        `Bu isimde artifact zaten var: ${nameConflicts.map(f => f.name).join(', ')}. Yükleme iptal edildi.`
+      );
+      return; // ❌ upload çağrısı yok
+    }
+
     try {
       setUploading(true);
       setError('');
-      
+
       const response = await artifactService.upload(selectedFiles, studyId);
-      
-      // Process results to separate duplicates
-      const results = response.data.map(artifact => ({
+
+      // Process results to separate duplicates (SHA-256 duplicate)
+      const results = (response.data || []).map(artifact => ({
         ...artifact,
-        isDuplicate: artifact.duplicate === true
+        isDuplicate: artifact.duplicate === true,
       }));
-      
+
       setUploadResults(results);
-      
+
       // If there are any successful uploads (non-duplicates), notify parent
       const successfulUploads = results.filter(r => !r.isDuplicate);
       if (successfulUploads.length > 0) {
         onUploaded?.();
       }
-      
+
       // Clear selected files after showing results
       setTimeout(() => {
         if (results.every(r => r.isDuplicate)) {
@@ -66,10 +85,16 @@ const ArtifactUploader = ({ open, onClose, onUploaded, studyId = null }) => {
           }, 2000);
         }
       }, 1500);
-      
+
     } catch (err) {
       console.error('Upload error:', err);
-      setError(err.response?.data?.message || 'Failed to upload files');
+
+      const status = err?.response?.status;
+      if (status === 409) {
+        setError('Bu isimde artifact zaten var. Yükleme iptal edildi.');
+      } else {
+        setError(err.response?.data?.message || 'Failed to upload files');
+      }
     } finally {
       setUploading(false);
     }
@@ -114,8 +139,8 @@ const ArtifactUploader = ({ open, onClose, onUploaded, studyId = null }) => {
         )}
 
         {uploadResults.length > 0 && (
-          <Alert 
-            severity={duplicateCount > 0 ? "warning" : "success"} 
+          <Alert
+            severity={duplicateCount > 0 ? "warning" : "success"}
             sx={{ mb: 2 }}
             icon={duplicateCount > 0 ? <WarningIcon /> : <CheckCircleIcon />}
           >
@@ -242,18 +267,18 @@ const ArtifactUploader = ({ open, onClose, onUploaded, studyId = null }) => {
                           {result.originalFilename}
                         </Typography>
                         {result.isDuplicate && (
-                          <Chip 
-                            label="Duplicate" 
-                            size="small" 
-                            color="warning" 
+                          <Chip
+                            label="Duplicate"
+                            size="small"
+                            color="warning"
                             variant="outlined"
                           />
                         )}
                       </Stack>
                     }
                     secondary={
-                      result.isDuplicate 
-                        ? `This file already exists (SHA-256: ${result.sha256.substring(0, 12)}...)` 
+                      result.isDuplicate
+                        ? `This file already exists in the system.`
                         : `Uploaded successfully • ${formatFileSize(result.sizeBytes)}`
                     }
                   />
