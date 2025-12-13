@@ -4,7 +4,6 @@ import { useAuth } from '../../context/AuthContext';
 import { studyService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
-import CustomCriteriaBuilder from '../../components/CustomCriteriaBuilder';
 import ArtifactSelector from '../../components/ArtifactSelector';
 import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
@@ -49,14 +48,9 @@ const CreateEditStudy = () => {
     objective: '',
     startDate: '',
     endDate: '',
-    comparisonType: '',
-    blindedMode: false,
     maxParticipants: '',
-    customCriteria: [],
     artifacts: [],
   });
-
-  const comparisonTypes = ['side-by-side', '3-way', 'sequential', 'semantic'];
 
   useEffect(() => {
     if (isEdit) {
@@ -83,10 +77,7 @@ const CreateEditStudy = () => {
         objective: study.objective || '',
         startDate: study.startDate || '',
         endDate: study.endDate || '',
-        comparisonType: study.comparisonType || '',
-        blindedMode: study.blindedMode || false,
         maxParticipants: study.maxParticipants || '',
-        customCriteria: study.customCriteria || [],
         artifacts: study.artifacts || [],
       });
     } catch (err) {
@@ -136,10 +127,10 @@ const CreateEditStudy = () => {
   };
 
   const handleChange = (e) => {
-    const { name, value, checked } = e.target;
+    const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: name === 'blindedMode' ? checked : value
+      [name]: value
     }));
     
     // Clear field error when user starts typing
@@ -170,10 +161,7 @@ const CreateEditStudy = () => {
         objective: formData.objective.trim(),
         startDate: formData.startDate,
         endDate: formData.endDate || null,
-        comparisonType: formData.comparisonType || null,
-        blindedMode: formData.blindedMode,
         maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
-        customCriteria: formData.customCriteria.filter(c => c.name.trim()), // Only include criteria with names
         artifacts: formData.artifacts,
       };
 
@@ -298,37 +286,6 @@ const CreateEditStudy = () => {
                     disabled={loading}
                   />
 
-                  <FormControl fullWidth disabled={loading}>
-                    <InputLabel>Comparison Type</InputLabel>
-                    <Select
-                      name="comparisonType"
-                      value={formData.comparisonType}
-                      label="Comparison Type"
-                      onChange={handleChange}
-                    >
-                      <MenuItem value="">
-                        <em>None</em>
-                      </MenuItem>
-                      {comparisonTypes.map(type => (
-                        <MenuItem key={type} value={type}>
-                          {type.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={formData.blindedMode}
-                        onChange={handleChange}
-                        name="blindedMode"
-                        disabled={loading}
-                      />
-                    }
-                    label="Blinded Evaluation Mode (hide artifact authorship)"
-                  />
-
                   <TextField
                     label="Maximum Participants"
                     name="maxParticipants"
@@ -346,14 +303,6 @@ const CreateEditStudy = () => {
                   <ArtifactSelector
                     selectedArtifacts={formData.artifacts}
                     onChange={(artifacts) => setFormData(prev => ({ ...prev, artifacts }))}
-                    disabled={loading}
-                  />
-
-                  <Divider sx={{ my: 2 }} />
-
-                  <CustomCriteriaBuilder
-                    criteria={formData.customCriteria}
-                    onChange={(criteria) => setFormData(prev => ({ ...prev, customCriteria: criteria }))}
                     disabled={loading}
                   />
 
