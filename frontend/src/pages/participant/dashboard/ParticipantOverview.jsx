@@ -359,9 +359,11 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                 <Box key={study.id} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                   <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
                     <Box>
-                      <Typography variant="body1" fontWeight={600}>{study.studyTitle}</Typography>
+                      <Typography variant="body1" fontWeight={600}>
+                        {study.studyTitle || study.title || 'Untitled Study'}
+                      </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {study.studyDescription || 'No description'}
+                        {study.studyDescription || study.description || 'No description'}
                       </Typography>
                     </Box>
                     {study.endDate && (
@@ -564,8 +566,8 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
               <Grid item xs={12} md={6} lg={4} key={enrollment.id}>
                 <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
                   <CardContent sx={{ p: 3 }}>
-                    <Typography variant="h6" gutterBottom fontWeight={600} noWrap title={enrollment.study?.title}>
-                      {enrollment.study?.title || 'Untitled Study'}
+                    <Typography variant="h6" gutterBottom fontWeight={600} noWrap title={enrollment.studyTitle || enrollment.study?.title}>
+                      {enrollment.studyTitle || enrollment.study?.title || enrollment.title || 'Untitled Study'}
                     </Typography>
                     <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
                       {getStatusChip(enrollment.status)}
@@ -574,7 +576,7 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                       )}
                     </Stack>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                      {enrollment.study?.description || enrollment.study?.objective || 'No description'}
+                      {enrollment.studyDescription || enrollment.study?.description || enrollment.study?.objective || enrollment.description || 'No description'}
                     </Typography>
                     {enrollment.completionPercentage !== undefined && (
                       <LinearProgress variant="determinate" value={enrollment.completionPercentage} sx={{ height: 8, borderRadius: 4 }} />
