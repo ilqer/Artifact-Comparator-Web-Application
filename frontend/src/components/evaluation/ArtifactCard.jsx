@@ -38,6 +38,59 @@ const getExtension = (filename) => {
   return idx >= 0 ? filename.slice(idx + 1).toLowerCase() : '';
 };
 
+const highlightCode = (code, extension) => {
+  // Handle null/undefined/empty code
+  if (!code) return '';
+  
+  // Simple syntax highlighting for common languages
+  const keywords = {
+    java: /\b(public|private|protected|static|final|class|interface|extends|implements|import|package|void|int|long|double|float|boolean|String|return|if|else|for|while|try|catch|throw|new|this|super|null|true|false)\b/g,
+    js: /\b(const|let|var|function|return|if|else|for|while|try|catch|throw|new|this|null|true|false|async|await|class|extends|import|export|default)\b/g,
+    jsx: /\b(const|let|var|function|return|if|else|for|while|try|catch|throw|new|this|null|true|false|async|await|class|extends|import|export|default|React)\b/g,
+    ts: /\b(const|let|var|function|return|if|else|for|while|try|catch|throw|new|this|null|true|false|async|await|class|extends|import|export|default|interface|type|enum)\b/g,
+    tsx: /\b(const|let|var|function|return|if|else|for|while|try|catch|throw|new|this|null|true|false|async|await|class|extends|import|export|default|interface|type|enum|React)\b/g,
+    py: /\b(def|class|import|from|return|if|elif|else|for|while|try|except|raise|with|as|True|False|None|self|lambda|yield)\b/g,
+    cpp: /\b(public|private|protected|static|class|void|int|long|double|float|bool|return|if|else|for|while|try|catch|throw|new|this|nullptr|true|false|include|using|namespace)\b/g,
+    c: /\b(static|void|int|long|double|float|char|return|if|else|for|while|switch|case|break|continue|struct|typedef|include|define)\b/g,
+    cs: /\b(public|private|protected|static|class|interface|void|int|long|double|float|bool|string|return|if|else|for|while|foreach|try|catch|throw|new|this|null|true|false|using|namespace)\b/g,
+    go: /\b(package|import|func|var|const|type|struct|interface|return|if|else|for|range|switch|case|break|continue|go|defer|chan|make|new|nil|true|false)\b/g
+  };
+
+  const strings = /(["'`])(?:(?=(\\?))\2.)*?\1/g;
+  const comments = {
+    java: /\/\/.*$|\/\*[\s\S]*?\*\//gm,
+    js: /\/\/.*$|\/\*[\s\S]*?\*\//gm,
+    jsx: /\/\/.*$|\/\*[\s\S]*?\*\//gm,
+    ts: /\/\/.*$|\/\*[\s\S]*?\*\//gm,
+    tsx: /\/\/.*$|\/\*[\s\S]*?\*\//gm,
+    py: /#.*$/gm,
+    cpp: /\/\/.*$|\/\*[\s\S]*?\*\//gm,
+    c: /\/\/.*$|\/\*[\s\S]*?\*\//gm,
+    cs: /\/\/.*$|\/\*[\s\S]*?\*\//gm,
+    go: /\/\/.*$/gm
+  };
+
+  const keyword = keywords[extension];
+  const comment = comments[extension];
+  
+  if (!keyword) return code;
+
+  let result = code;
+  
+  // Highlight comments
+  if (comment) {
+    result = result.replace(comment, (match) => `<span style="color: #6A9955;">${match}</span>`);
+  }
+  
+  // Highlight strings
+  result = result.replace(strings, (match) => `<span style="color: #CE9178;">${match}</span>`);
+  
+  // Highlight keywords
+  result = result.replace(keyword, (match) => `<span style="color: #569CD6;">${match}</span>`);
+  
+  return result;
+};
+
 const isImage = (mimeType = '', filename = '') => {
   const ext = getExtension(filename);
   return mimeType.startsWith('image/') || IMAGE_EXT.has(ext);
@@ -432,7 +485,9 @@ const ArtifactCard = ({
       );
     }
     
-    // For plain text/JSON files
+    // For plain text/JSON files or code with annotation enabled
+    const isCodeFile = isCode(mimeType, filename);
+    
     return (
       <Box
         ref={textRef}
@@ -451,11 +506,24 @@ const ArtifactCard = ({
           lineHeight: 1.6,
           whiteSpace: 'pre-wrap',
           cursor: allowHighlight && !readOnly ? 'text' : 'default',
-          boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.1)'
+          boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.1)',
+          '& span': {
+            fontFamily: 'inherit'
+          }
         }}
       >
         {textSegments.map((segment, index) => {
           if (!segment.highlight) {
+            // Apply syntax highlighting for code files
+            if (isCodeFile) {
+              const highlighted = highlightCode(segment.text, ext);
+              return (
+                <span 
+                  key={`plain-${index}`}
+                  dangerouslySetInnerHTML={{ __html: highlighted }}
+                />
+              );
+            }
             return <React.Fragment key={`plain-${index}`}>{segment.text}</React.Fragment>;
           }
           return (
