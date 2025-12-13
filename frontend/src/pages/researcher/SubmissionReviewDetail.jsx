@@ -80,6 +80,12 @@ const bugReproLabels = {
   UNCLEAR: 'Unclear'
 };
 
+const reviewerStatusLabels = {
+  VALID: 'Valid Evaluation',
+  SUSPICIOUS: 'Suspicious Evaluation',
+  INCOMPLETE: 'Incomplete Evaluation'
+};
+
 const SubmissionReviewDetail = () => {
   const { taskId, assignmentId } = useParams();
   const navigate = useNavigate();
@@ -482,6 +488,61 @@ const SubmissionReviewDetail = () => {
                 allowTagging
               />
             </Paper>
+
+            {(detail.reviewerStatus || detail.reviewerNotes || detail.reviewerQualityScore) && (
+              <Paper sx={{ p: 2 }} elevation={0}>
+                <Typography variant="h6" fontWeight={600} gutterBottom>
+                  Reviewer Evaluation
+                </Typography>
+                <Grid container spacing={2}>
+                  <Grid item xs={12} md={6}>
+                    <InfoCard
+                      title="Review Status"
+                      value={detail.reviewerStatus ? (reviewerStatusLabels[detail.reviewerStatus] || detail.reviewerStatus) : '—'}
+                    />
+                  </Grid>
+                  <Grid item xs={12} md={6}>
+                    <InfoCard
+                      title="Quality Score"
+                      value={detail.reviewerQualityScore ? `${detail.reviewerQualityScore}/5` : '—'}
+                    />
+                  </Grid>
+                  {detail.reviewerNotes && (
+                    <Grid item xs={12}>
+                      <Card variant="outlined">
+                        <CardContent>
+                          <Typography variant="caption" color="text.secondary">
+                            Reviewer Notes
+                          </Typography>
+                          <Typography variant="body2" sx={{ mt: 1, whiteSpace: 'pre-wrap' }}>
+                            {detail.reviewerNotes}
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                  )}
+                  {(detail.reviewedAt || detail.reviewedByName) && (
+                    <Grid item xs={12}>
+                      <Card variant="outlined">
+                        <CardContent>
+                          <Typography variant="caption" color="text.secondary">
+                            Reviewed By
+                          </Typography>
+                          <Typography variant="body2" sx={{ mt: 0.5 }}>
+                            {detail.reviewedByName || '—'}
+                            {detail.reviewedAt && (
+                              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                {formatDateTime(detail.reviewedAt)}
+                              </Typography>
+                            )}
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                  )}
+                </Grid>
+              </Paper>
+            )}
           </Stack>
         </Grid>
       </Grid>
