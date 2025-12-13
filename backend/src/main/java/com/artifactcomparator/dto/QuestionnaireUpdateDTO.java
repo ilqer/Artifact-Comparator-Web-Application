@@ -2,6 +2,8 @@ package com.artifactcomparator.dto;
 
 import com.artifactcomparator.model.Questionnaire;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -28,7 +30,9 @@ public class QuestionnaireUpdateDTO {
     @Valid
     private List<QuestionCreateDTO> questions;
 
-    // Add these fields to QuestionnaireUpdateDTO class
+    @NotNull(message = "Passing threshold is required")
+    @DecimalMin(value = "1.0", message = "Passing threshold must be at least 1%")
+    @DecimalMax(value = "100.0", message = "Passing threshold cannot exceed 100%")
     private Double passingThreshold;
     private Integer timeLimitMinutes;
     private Boolean showCorrectAnswers = true;

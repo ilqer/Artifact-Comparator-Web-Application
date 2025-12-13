@@ -2,7 +2,13 @@ package com.artifactcomparator.dto;
 
 import com.artifactcomparator.model.Questionnaire;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -28,8 +34,9 @@ public class QuestionnaireCreateDTO {
     private List<QuestionCreateDTO> questions;
     
     // UC4-2: Scoring Configuration
-    @Min(value = 0, message = "Passing threshold must be at least 0")
-    @Max(value = 100, message = "Passing threshold cannot exceed 100")
+    @NotNull(message = "Passing threshold is required")
+    @DecimalMin(value = "1.0", message = "Passing threshold must be at least 1%")
+    @DecimalMax(value = "100.0", message = "Passing threshold cannot exceed 100%")
     private Double passingThreshold;
     
     @Min(value = 1, message = "Time limit must be at least 1 minute")

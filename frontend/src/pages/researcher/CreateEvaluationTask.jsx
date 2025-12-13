@@ -3,10 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, TextField, Button, FormControl, InputLabel,
   Select, MenuItem, Stepper, Step, StepLabel, IconButton, Divider, Alert, CircularProgress,
-  List, ListItem, ListItemText, Switch, FormControlLabel, Stack
+  List, ListItem, ListItemText, Switch, FormControlLabel, Stack, Chip, FormHelperText
 } from '@mui/material';
 import { ArrowBack, Add, Delete } from '@mui/icons-material';
-import { researcherEvaluationService, userService, studyService } from '../../services/api';
+import { researcherEvaluationService, studyService } from '../../services/api';
 
 const CreateEvaluationTask = () => {
   const navigate = useNavigate();
@@ -15,6 +15,7 @@ const CreateEvaluationTask = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [participants, setParticipants] = useState([]);
+  const [participantsRefreshing, setParticipantsRefreshing] = useState(false);
   const [studyArtifacts, setStudyArtifacts] = useState([]);
   const [study, setStudy] = useState(null);
 
@@ -41,6 +42,42 @@ const CreateEvaluationTask = () => {
 
   const steps = ['Task Type', 'Artifacts', 'Assign Participants'];
 
+  const loadParticipants = React.useCallback(async () => {
+    if (!studyId) return;
+    try {
+      setParticipantsRefreshing(true);
+      const response = await studyService.getStudyEnrollments(studyId);
+      const activeStatuses = new Set(['ENROLLED', 'IN_PROGRESS', 'COMPLETED']);
+      const mapped = (response.data || [])
+        .filter((enrollment) => activeStatuses.has(enrollment.status))
+        .map((enrollment) => ({
+          id: enrollment.participantId,
+          fullName: enrollment.participantName,
+          email: enrollment.participantEmail,
+          status: enrollment.status,
+          quizCompleted: Boolean(enrollment.quizCompleted),
+          quizPassed: Boolean(enrollment.quizPassed),
+          quizScore: enrollment.quizScore,
+          quizTitle: enrollment.quizTitle,
+        }));
+      setParticipants(mapped);
+      setTask((prev) => {
+        const validIds = prev.participantIds.filter((participantId) =>
+          mapped.some((participant) => participant.id === participantId && participant.quizPassed)
+        );
+        if (validIds.length === prev.participantIds.length) {
+          return prev;
+        }
+        return { ...prev, participantIds: validIds };
+      });
+    } catch (err) {
+      console.error('Error loading participants:', err);
+      setError('Failed to load study participants. Ensure enrollments are available.');
+    } finally {
+      setParticipantsRefreshing(false);
+    }
+  }, [studyId]);
+
   useEffect(() => {
     if (!studyId) {
       setError('Study ID is required. Please create evaluation tasks from within a study.');
@@ -49,7 +86,13 @@ const CreateEvaluationTask = () => {
     loadStudyData();
     loadParticipants();
     loadStudyArtifacts();
-  }, [studyId]);
+  }, [studyId, loadParticipants]);
+
+  useEffect(() => {
+    if (activeStep === 2) {
+      loadParticipants();
+    }
+  }, [activeStep, loadParticipants]);
 
   // Reset selected artifacts when artifact type changes
   useEffect(() => {
@@ -66,16 +109,6 @@ const CreateEvaluationTask = () => {
     } catch (err) {
       console.error('Error loading study:', err);
       setError('Failed to load study information');
-    }
-  };
-
-  const loadParticipants = async () => {
-    try {
-      const response = await userService.getAllUsers();
-      const participantUsers = response.data.filter(u => u.role === 'PARTICIPANT');
-      setParticipants(participantUsers);
-    } catch (err) {
-      console.error('Error loading participants:', err);
     }
   };
 
@@ -384,6 +417,13 @@ const CreateEvaluationTask = () => {
 
       if (!task.dueDate) {
         setError('Due date is required');
+        setLoading(false);
+        return;
+      }
+
+      const selectedParticipants = participants.filter((p) => task.participantIds.includes(p.id));
+      if (selectedParticipants.some((participant) => !participant.quizPassed)) {
+        setError('All selected participants must pass the study quiz before evaluation tasks can be created.');
         setLoading(false);
         return;
       }
@@ -935,32 +975,120 @@ const CreateEvaluationTask = () => {
     </Box>
   );
 
-  const renderAssignmentForm = () => (
-    <Box>
-      <FormControl fullWidth margin="normal">
-        <InputLabel>Select Participants</InputLabel>
-        <Select
-          multiple
-          value={task.participantIds}
-          onChange={(e) => setTask({ ...task, participantIds: e.target.value })}
-        >
-          {participants.map(p => (
-            <MenuItem key={p.id} value={p.id}>{p.fullName} ({p.email})</MenuItem>
-          ))}
-        </Select>
-      </FormControl>
+  const renderAssignmentForm = () => {
+    const awaitingParticipants = participants.filter((p) => !p.quizPassed);
 
-      <TextField
-        fullWidth
-        type="datetime-local"
-        label="Due Date"
-        value={task.dueDate}
-        onChange={(e) => setTask({ ...task, dueDate: e.target.value })}
-        margin="normal"
-        InputLabelProps={{ shrink: true }}
-      />
-    </Box>
-  );
+    return (
+      <Box>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+          <Typography variant="subtitle1" fontWeight={600}>
+            Assign Participants
+          </Typography>
+          {participants.length > 0 && (
+            <Button
+              variant="text"
+              size="small"
+              onClick={loadParticipants}
+              disabled={participantsRefreshing}
+            >
+              {participantsRefreshing ? 'Refreshing…' : 'Refresh status'}
+            </Button>
+          )}
+        </Stack>
+        {participants.length === 0 && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            No enrolled participants were found for this study. Invite or enroll participants before assigning tasks.
+          </Alert>
+        )}
+        {awaitingParticipants.length > 0 && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {awaitingParticipants.length} participant{awaitingParticipants.length > 1 ? 's' : ''} still need to complete
+            and pass the study quiz before evaluation tasks can be assigned.
+          </Alert>
+        )}
+        <FormControl fullWidth margin="normal">
+          <InputLabel>Select Participants</InputLabel>
+          <Select
+            multiple
+            label="Select Participants"
+            value={task.participantIds}
+            onChange={(event) => {
+              const { value } = event.target;
+              const rawValues = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(',') : []);
+              const normalizedValues = rawValues.map((val) =>
+                typeof val === 'number' ? val : Number(val)
+              );
+              setTask({ ...task, participantIds: normalizedValues });
+            }}
+            renderValue={(selected) => {
+              if (!Array.isArray(selected) || selected.length === 0) {
+                return 'Select participants';
+              }
+              const labels = participants
+                .filter((participant) => selected.includes(participant.id))
+                .map((participant) => participant.fullName);
+              return labels.join(', ');
+            }}
+          >
+            {participants.map((participant) => (
+              <MenuItem
+                key={participant.id}
+                value={participant.id}
+                disabled={!participant.quizPassed}
+              >
+                <Stack
+                  direction="row"
+                  spacing={2}
+                  alignItems="center"
+                  justifyContent="space-between"
+                  sx={{ width: '100%' }}
+                >
+                  <Box>
+                    <Typography variant="body2" fontWeight={600}>
+                      {participant.fullName}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {participant.email}
+                    </Typography>
+                  </Box>
+                  <Chip
+                    size="small"
+                    color={
+                      participant.quizPassed
+                        ? 'success'
+                        : participant.quizCompleted
+                          ? 'error'
+                          : 'warning'
+                    }
+                    label={
+                      participant.quizPassed
+                        ? 'Quiz Passed'
+                        : participant.quizCompleted
+                          ? `Failed ${participant.quizScore ? participant.quizScore.toFixed(1) : '0'}%`
+                          : 'Quiz Pending'
+                    }
+                  />
+                </Stack>
+              </MenuItem>
+            ))}
+          </Select>
+          <FormHelperText>
+            Only participants who completed and passed the study quiz can receive evaluation tasks.
+          </FormHelperText>
+        </FormControl>
+
+        <TextField
+          fullWidth
+          type="datetime-local"
+          label="Due Date"
+          value={task.dueDate}
+          onChange={(e) => setTask({ ...task, dueDate: e.target.value })}
+          margin="normal"
+          InputLabelProps={{ shrink: true }}
+        />
+      </Box>
+    );
+  };
 
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>

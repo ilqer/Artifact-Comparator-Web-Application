@@ -55,6 +55,12 @@ public class QuizAssignmentController {
         return ResponseEntity.ok(quizAssignmentService.getAssignmentsByQuestionnaire(questionnaireId));
     }
 
+    @GetMapping("/study/{studyId}")
+    @PreAuthorize("hasAnyRole('RESEARCHER', 'ADMIN')")
+    public ResponseEntity<List<QuizAssignmentDTO>> getAssignmentsByStudy(@PathVariable Long studyId) {
+        return ResponseEntity.ok(quizAssignmentService.getAssignmentsByStudy(studyId));
+    }
+
     @PutMapping("/{id}/accept")
     @PreAuthorize("hasRole('PARTICIPANT')")
     public ResponseEntity<QuizAssignmentDTO> acceptAssignment(@PathVariable Long id) {

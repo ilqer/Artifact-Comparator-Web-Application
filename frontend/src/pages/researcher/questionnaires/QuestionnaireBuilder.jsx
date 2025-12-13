@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   Box, Container, Paper, Typography, TextField, Button, IconButton,
   MenuItem, Select, FormControl, InputLabel, Card, CardContent,
@@ -10,9 +10,10 @@ import {
 import {
   Add as AddIcon, Delete as DeleteIcon, ArrowUpward as ArrowUpIcon,
   ArrowDownward as ArrowDownIcon, Save as SaveIcon, Cancel as CancelIcon,
-  Upload as UploadIcon, Download as DownloadIcon, ArrowBack as ArrowBackIcon
+  Upload as UploadIcon, ArrowBack as ArrowBackIcon
 } from '@mui/icons-material';
 import { questionnaireService } from '../../../services/questionnaireService';
+import { studyService } from '../../../services/api';
 import QuestionnaireConfigForm from '../../../components/QuestionnaireConfigForm';
 import AppTheme from '../../../shared-theme/AppTheme';
 import ColorModeSelect from '../../../shared-theme/ColorModeSelect';
@@ -20,6 +21,11 @@ import ColorModeSelect from '../../../shared-theme/ColorModeSelect';
 const QuestionnaireBuilder = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const location = useLocation();
+  const studyIdFromQuery = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('studyId');
+  }, [location.search]);
   const isEditMode = Boolean(id);
 
   const [loading, setLoading] = useState(false);
@@ -34,7 +40,7 @@ const QuestionnaireBuilder = () => {
     type: 'COMPETENCY',
     questions: [],
     // UC4-2: Scoring configuration
-    passingThreshold: null,
+    passingThreshold: 70,
     timeLimitMinutes: null,
     showCorrectAnswers: true,
     randomizeQuestions: false,
@@ -229,9 +235,16 @@ const QuestionnaireBuilder = () => {
       }
       
       // Validate scoring configuration
-      if (questionnaire.passingThreshold !== null && (questionnaire.passingThreshold < 0 || questionnaire.passingThreshold > 100)) {
-        setError('Passing threshold must be between 0 and 100');
-        setCurrentTab(0); // Switch to config tab
+      if (questionnaire.passingThreshold === null || questionnaire.passingThreshold === undefined) {
+        setError('Passing threshold is required');
+        setCurrentTab(2);
+        return;
+      }
+      if (Number.isNaN(Number(questionnaire.passingThreshold)) ||
+          questionnaire.passingThreshold < 1 ||
+          questionnaire.passingThreshold > 100) {
+        setError('Passing threshold must be between 1 and 100');
+        setCurrentTab(2);
         return;
       }
       
@@ -244,12 +257,37 @@ const QuestionnaireBuilder = () => {
       if (isEditMode) {
         await questionnaireService.updateQuestionnaire(id, questionnaire);
         setSuccess('Questionnaire updated successfully');
+        setTimeout(() => navigate('/dashboard'), 1500);
       } else {
-        await questionnaireService.createQuestionnaire(questionnaire);
+        const response = await questionnaireService.createQuestionnaire(questionnaire);
+        const createdQuestionnaire = response.data;
         setSuccess('Questionnaire created successfully');
+
+        if (studyIdFromQuery) {
+          const questionnaireId =
+            createdQuestionnaire?.id ?? createdQuestionnaire?.questionnaireId;
+          if (!questionnaireId) {
+            setError('Questionnaire saved but its identifier was not returned.');
+            return;
+          }
+          try {
+            await studyService.attachQuizToStudy(studyIdFromQuery, {
+              questionnaireId
+            });
+            navigate(`/researcher/study/${studyIdFromQuery}?tab=quizzes`);
+            return;
+          } catch (attachErr) {
+            console.error('Failed to attach questionnaire to study:', attachErr);
+            setError(
+              attachErr.response?.data?.message ||
+                'Questionnaire saved but failed to attach to the study'
+            );
+            return;
+          }
+        } else {
+          setTimeout(() => navigate('/dashboard'), 1500);
+        }
       }
-      
-      setTimeout(() => navigate('/researcher/questionnaires'), 1500);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save questionnaire');
       console.error(err);
@@ -294,44 +332,6 @@ const QuestionnaireBuilder = () => {
     }
   };
 
-  const handleExportTemplate = () => {
-    const template = {
-      title: "Sample Questionnaire",
-      description: "Description of the questionnaire",
-      type: "COMPETENCY",
-      passingThreshold: 70,
-      timeLimitMinutes: 30,
-      showCorrectAnswers: true,
-      randomizeQuestions: false,
-      randomizeOptions: false,
-      allowReview: true,
-      gradingMethod: "AUTOMATIC",
-      questions: [
-        {
-          questionText: "What is 2 + 2?",
-          type: "MULTIPLE_CHOICE",
-          options: [
-            { optionText: "3", isCorrect: false, displayOrder: 0 },
-            { optionText: "4", isCorrect: true, displayOrder: 1 },
-            { optionText: "5", isCorrect: false, displayOrder: 2 }
-          ],
-          displayOrder: 0,
-          points: 1
-        }
-      ]
-    };
-    
-    const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'questionnaire-template.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
   if (loading) {
     return (
       <AppTheme>
@@ -350,7 +350,7 @@ const QuestionnaireBuilder = () => {
       <CssBaseline />
       <AppBar position="fixed" color="default" elevation={0}>
         <Toolbar>
-          <IconButton edge="start" color="inherit" onClick={() => navigate('/researcher/questionnaires')} sx={{ mr: 1 }}>
+          <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard')} sx={{ mr: 1 }}>
             <ArrowBackIcon />
           </IconButton>
           <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
@@ -400,6 +400,7 @@ const QuestionnaireBuilder = () => {
                   required
                   fullWidth
                 />
+
                 
                 <TextField
                   label="Description"
@@ -419,6 +420,13 @@ const QuestionnaireBuilder = () => {
                     <MenuItem value="BACKGROUND">Background Survey</MenuItem>
                   </Select>
                 </FormControl>
+
+                <TextField
+                  label="Description"
+                  value={questionnaire.description}
+                  onChange={(e) => handleBasicInfoChange('description', e.target.value)}
+                  fullWidth
+                />
               </Stack>
             </CardContent>
           </Card>
@@ -441,13 +449,6 @@ const QuestionnaireBuilder = () => {
                 onClick={() => setImportDialogOpen(true)}
               >
                 Import from JSON
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<DownloadIcon />}
-                onClick={handleExportTemplate}
-              >
-                Download Template
               </Button>
               <Box sx={{ flexGrow: 1 }} />
               <Chip label={`Total Points: ${totalPoints}`} color="primary" />
@@ -596,7 +597,7 @@ const QuestionnaireBuilder = () => {
           <Button
             variant="outlined"
             startIcon={<CancelIcon />}
-            onClick={() => navigate('/researcher/questionnaires')}
+            onClick={() => navigate('/dashboard')}
           >
             Cancel
           </Button>

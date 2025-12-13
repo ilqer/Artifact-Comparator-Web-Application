@@ -2,14 +2,19 @@ package com.artifactcomparator.controller;
 
 import com.artifactcomparator.dto.EnrollParticipantRequest;
 import com.artifactcomparator.dto.ErrorResponse;
+import com.artifactcomparator.dto.QuizAssignmentResponseDTO;
 import com.artifactcomparator.dto.StudyCreateDTO;
 import com.artifactcomparator.dto.StudyEnrollmentDTO;
 import com.artifactcomparator.dto.StudyEnrollmentStatsDTO;
+import com.artifactcomparator.dto.StudyQuizAssignmentRequest;
+import com.artifactcomparator.dto.StudyQuizAttachRequest;
+import com.artifactcomparator.dto.StudyQuizDTO;
 import com.artifactcomparator.dto.StudyResponseDTO;
 import com.artifactcomparator.dto.StudyUpdateDTO;
 import com.artifactcomparator.dto.UpdateEnrollmentStatusRequest;
 import com.artifactcomparator.model.StudyEnrollment;
 import com.artifactcomparator.model.User;
+import com.artifactcomparator.service.StudyQuizService;
 import com.artifactcomparator.service.StudyService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +30,7 @@ import java.util.List;
 public class StudyController {
     
     private final StudyService studyService;
+    private final StudyQuizService studyQuizService;
     
     @PostMapping
     public ResponseEntity<StudyResponseDTO> createStudy(@Valid @RequestBody StudyCreateDTO studyCreateDTO) {
@@ -159,6 +165,61 @@ public class StudyController {
             return ResponseEntity.ok(artifacts);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PostMapping("/{studyId}/quizzes")
+    public ResponseEntity<StudyQuizDTO> attachQuizToStudy(
+            @PathVariable Long studyId,
+            @Valid @RequestBody StudyQuizAttachRequest request) {
+        try {
+            StudyQuizDTO dto = studyQuizService.attachQuiz(studyId, request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(dto);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    @GetMapping("/{studyId}/quizzes")
+    public ResponseEntity<List<StudyQuizDTO>> getStudyQuizzes(@PathVariable Long studyId) {
+        try {
+            List<StudyQuizDTO> quizzes = studyQuizService.getStudyQuizzes(studyId);
+            return ResponseEntity.ok(quizzes);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    @DeleteMapping("/{studyId}/quizzes/{studyQuizId}")
+    public ResponseEntity<Void> removeStudyQuiz(
+            @PathVariable Long studyId,
+            @PathVariable Long studyQuizId) {
+        try {
+            studyQuizService.removeStudyQuiz(studyId, studyQuizId);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    @PostMapping("/{studyId}/quizzes/{studyQuizId}/assign")
+    public ResponseEntity<QuizAssignmentResponseDTO> assignStudyQuiz(
+            @PathVariable Long studyId,
+            @PathVariable Long studyQuizId,
+            @Valid @RequestBody StudyQuizAssignmentRequest request) {
+        try {
+            QuizAssignmentResponseDTO response = studyQuizService.assignStudyQuiz(studyId, studyQuizId, request);
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(null);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(null);
         }
     }
     

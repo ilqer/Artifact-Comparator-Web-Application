@@ -2,6 +2,7 @@ package com.artifactcomparator.service;
 
 import com.artifactcomparator.dto.*;
 import com.artifactcomparator.model.*;
+import com.artifactcomparator.model.QuizAssignment;
 import com.artifactcomparator.model.Study.StudyStatus;
 import com.artifactcomparator.model.evaluation.ParticipantTaskAssignment;
 import com.artifactcomparator.repository.*;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -32,6 +34,8 @@ public class StudyService {
     private final ArtifactRepository artifactRepository;
     private final ParticipantEvaluationReviewRepository evaluationReviewRepository;
     private final ParticipantTaskAssignmentRepository taskAssignmentRepository;
+    private final StudyQuizRepository studyQuizRepository;
+    private final QuizAssignmentRepository quizAssignmentRepository;
     
     @Transactional
     public StudyResponseDTO createStudy(StudyCreateDTO studyCreateDTO) {
@@ -390,6 +394,15 @@ public class StudyService {
                     })
                     .collect(Collectors.toList());
             dto.setArtifacts(artifactList);
+            dto.setArtifactCount(artifactList.size());
+        }
+
+        List<StudyQuiz> studyQuizzes = studyQuizRepository.findByStudyIdOrderByDisplayOrderAsc(study.getId());
+        if (!studyQuizzes.isEmpty()) {
+            List<StudyQuizDTO> quizDTOs = studyQuizzes.stream()
+                    .map(this::convertToStudyQuizDTO)
+                    .collect(Collectors.toList());
+            dto.setQuizzes(quizDTOs);
         }
         
         // Calculate days remaining
@@ -411,6 +424,23 @@ public class StudyService {
                                 study.getStatus() == StudyStatus.ACTIVE;
         dto.setCanParticipate(canParticipate);
         
+        return dto;
+    }
+
+    private StudyQuizDTO convertToStudyQuizDTO(StudyQuiz studyQuiz) {
+        Questionnaire questionnaire = studyQuiz.getQuestionnaire();
+        StudyQuizDTO dto = new StudyQuizDTO();
+        dto.setId(studyQuiz.getId());
+        dto.setStudyId(studyQuiz.getStudy().getId());
+        dto.setQuestionnaireId(questionnaire.getId());
+        dto.setQuestionnaireTitle(questionnaire.getTitle());
+        dto.setQuestionnaireDescription(questionnaire.getDescription());
+        dto.setQuestionnaireType(questionnaire.getType().name());
+        dto.setQuestionnaireActive(questionnaire.getIsActive());
+        dto.setQuestionCount(questionnaire.getQuestions() != null ? questionnaire.getQuestions().size() : null);
+        dto.setTimeLimitMinutes(questionnaire.getTimeLimitMinutes());
+        dto.setDisplayOrder(studyQuiz.getDisplayOrder());
+        dto.setAttachedAt(studyQuiz.getCreatedAt());
         return dto;
     }
     
@@ -776,6 +806,30 @@ public class StudyService {
             dto.setDaysRemaining(daysRemaining);
         }
 
+        List<QuizAssignment> quizAssignments = quizAssignmentRepository
+                .findByStudyIdAndParticipantIdOrderByAssignedAtDesc(
+                        enrollment.getStudy().getId(),
+                        enrollment.getParticipant().getId());
+
+        QuizAssignment latestCompleted = quizAssignments.stream()
+                .filter(a -> a.getStatus() == QuizAssignment.AssignmentStatus.COMPLETED)
+                .max(Comparator.comparing(
+                        QuizAssignment::getCompletedAt,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .orElse(null);
+
+        if (latestCompleted != null) {
+            dto.setQuizCompleted(true);
+            dto.setQuizPassed(Boolean.TRUE.equals(latestCompleted.getPassed()));
+            dto.setQuizScore(latestCompleted.getScore());
+            dto.setQuizCompletedAt(latestCompleted.getCompletedAt());
+            dto.setQuizTitle(latestCompleted.getQuestionnaire().getTitle());
+            dto.setQuizAssignmentId(latestCompleted.getId());
+        } else {
+            dto.setQuizCompleted(false);
+            dto.setQuizPassed(false);
+        }
+
         return dto;
     }
     
@@ -1008,4 +1062,3 @@ public class StudyService {
                 .build();
     }
 }
-

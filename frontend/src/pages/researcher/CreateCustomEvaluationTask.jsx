@@ -12,6 +12,7 @@ import {
   Divider,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   Grid,
   IconButton,
   InputLabel,
@@ -71,6 +72,7 @@ const CreateCustomEvaluationTask = () => {
   const [templates, setTemplates] = useState([]);
   const [templateDialog, setTemplateDialog] = useState(false);
   const [participants, setParticipants] = useState([]);
+  const [participantsRefreshing, setParticipantsRefreshing] = useState(false);
   const [existingTasks, setExistingTasks] = useState([]);
 
   const [task, setTask] = useState({
@@ -88,6 +90,38 @@ const CreateCustomEvaluationTask = () => {
     dueDate: ''
   });
 
+  const loadParticipants = React.useCallback(async () => {
+    if (!studyId) return;
+    try {
+      setParticipantsRefreshing(true);
+      const response = await studyService.getStudyEnrollments(studyId);
+      const activeStatuses = new Set(['ENROLLED', 'IN_PROGRESS', 'COMPLETED']);
+      const participantUsers = (response.data || [])
+        .filter((enrollment) => activeStatuses.has(enrollment.status))
+        .map((enrollment) => ({
+          id: enrollment.participantId,
+          fullName: enrollment.participantName,
+          email: enrollment.participantEmail,
+          quizPassed: Boolean(enrollment.quizPassed),
+          quizCompleted: Boolean(enrollment.quizCompleted),
+          quizScore: enrollment.quizScore,
+        }));
+      setParticipants(participantUsers);
+      setTask((prev) => {
+        if (!prev.participantIds?.length) return prev;
+        const eligible = prev.participantIds.filter((id) =>
+          participantUsers.some((participant) => participant.id === id && participant.quizPassed)
+        );
+        return eligible.length === prev.participantIds.length ? prev : { ...prev, participantIds: eligible };
+      });
+    } catch (err) {
+      console.error(err);
+      setError('Unable to load participant statuses. Please try again.');
+    } finally {
+      setParticipantsRefreshing(false);
+    }
+  }, [studyId]);
+
   useEffect(() => {
     if (!studyId) {
       setError('Study ID is required. Please create evaluation tasks from within a study.');
@@ -96,6 +130,10 @@ const CreateCustomEvaluationTask = () => {
     }
     const init = async () => {
       try {
+        const [studyResp, artifactsResp, templatesResp] = await Promise.all([
+          studyService.getStudyById(studyId),
+          studyService.getStudyArtifacts(studyId),
+          researcherEvaluationService.getEvaluationTemplates()
         const [studyResp, artifactsResp, templatesResp, enrollmentsResp, tasksResp] = await Promise.all([
           studyService.getStudyById(studyId),
           studyService.getStudyArtifacts(studyId),
@@ -106,6 +144,7 @@ const CreateCustomEvaluationTask = () => {
         setStudy(studyResp.data);
         setArtifacts(artifactsResp.data || []);
         setTemplates(templatesResp.data || []);
+        await loadParticipants();
         // Filter only enrolled participants (ENROLLED, IN_PROGRESS, COMPLETED status)
         const enrolledParticipants = (enrollmentsResp.data || [])
           .filter(enrollment => 
@@ -130,7 +169,13 @@ const CreateCustomEvaluationTask = () => {
       }
     };
     init();
-  }, [studyId]);
+  }, [studyId, loadParticipants]);
+
+  useEffect(() => {
+    if (activeStep === 2) {
+      loadParticipants();
+    }
+  }, [activeStep, loadParticipants]);
 
   const artifactOptions = useMemo(() => {
     return artifacts.map((artifact) => ({
@@ -143,7 +188,10 @@ const CreateCustomEvaluationTask = () => {
     return participants.map((participant) => ({
       id: participant.id,
       label: participant.fullName || participant.username || participant.email,
-      email: participant.email
+      email: participant.email,
+      quizPassed: participant.quizPassed,
+      quizCompleted: participant.quizCompleted,
+      quizScore: participant.quizScore
     }));
   }, [participants]);
 
@@ -296,6 +344,11 @@ const CreateCustomEvaluationTask = () => {
         setError('Select at least one participant to assign this task.');
         return false;
       }
+      const selected = participantOptions.filter((p) => task.participantIds.includes(p.id));
+      if (selected.some((participant) => !participant.quizPassed)) {
+        setError('All selected participants must pass the study quiz before assignment.');
+        return false;
+      }
     }
     return true;
   };
@@ -317,6 +370,12 @@ const CreateCustomEvaluationTask = () => {
     }
     try {
       setSaving(true);
+      const selected = participantOptions.filter((p) => task.participantIds.includes(p.id));
+      if (selected.some((participant) => !participant.quizPassed)) {
+        setError('All selected participants must pass the study quiz before assignment.');
+        setSaving(false);
+        return;
+      }
       const payload = {
         ...task,
         dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null
@@ -667,21 +726,43 @@ const CreateCustomEvaluationTask = () => {
             </TextField>
 
             <Box>
-              <Typography variant="subtitle1" fontWeight={600}>
-                Assign Participants
-              </Typography>
+              <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Typography variant="subtitle1" fontWeight={600}>
+                  Assign Participants
+                </Typography>
+                {participantOptions.length > 0 && (
+                  <Button
+                    variant="text"
+                    size="small"
+                    onClick={loadParticipants}
+                    disabled={participantsRefreshing}
+                  >
+                    {participantsRefreshing ? 'Refreshing…' : 'Refresh status'}
+                  </Button>
+                )}
+              </Stack>
               {participantOptions.length === 0 ? (
                 <Typography variant="body2" color="text.secondary">
                   No participants are available. Invite participants to your study first.
                 </Typography>
               ) : (
                 <FormControl fullWidth sx={{ mt: 1 }}>
+                  {participantOptions.some((participant) => !participant.quizPassed) && (
+                    <Alert severity="warning" sx={{ mb: 1 }}>
+                      Participants must complete and pass the study quiz before they can receive evaluation tasks.
+                    </Alert>
+                  )}
                   <InputLabel>Participants</InputLabel>
                   <Select
                     multiple
                     label="Participants"
                     value={task.participantIds}
-                    onChange={(e) => updateTask({ participantIds: e.target.value })}
+                    onChange={(e) => {
+                      const { value } = e.target;
+                      const parsed = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(',') : []);
+                      const normalized = parsed.map((val) => (typeof val === 'number' ? val : Number(val)));
+                      updateTask({ participantIds: normalized });
+                    }}
                     renderValue={(selected) =>
                       selected
                         .map((value) => participantOptions.find((p) => p.id === value)?.label || value)
@@ -689,11 +770,50 @@ const CreateCustomEvaluationTask = () => {
                     }
                   >
                     {participantOptions.map((participant) => (
-                      <MenuItem key={participant.id} value={participant.id}>
-                        {participant.label} ({participant.email})
+                      <MenuItem
+                        key={participant.id}
+                        value={participant.id}
+                        disabled={!participant.quizPassed}
+                      >
+                        <Stack
+                          direction="row"
+                          spacing={2}
+                          alignItems="center"
+                          justifyContent="space-between"
+                          sx={{ width: '100%' }}
+                        >
+                          <Box>
+                            <Typography variant="body2" fontWeight={600}>
+                              {participant.label}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {participant.email}
+                            </Typography>
+                          </Box>
+                          <Chip
+                            size="small"
+                            color={
+                              participant.quizPassed
+                                ? 'success'
+                                : participant.quizCompleted
+                                  ? 'error'
+                                  : 'warning'
+                            }
+                            label={
+                              participant.quizPassed
+                                ? 'Quiz Passed'
+                                : participant.quizCompleted
+                                  ? `Failed ${participant.quizScore ? participant.quizScore.toFixed(1) : '0'}%`
+                                  : 'Quiz Pending'
+                            }
+                          />
+                        </Stack>
                       </MenuItem>
                     ))}
                   </Select>
+                  <FormHelperText>
+                    Only participants who passed the required study quiz can be selected.
+                  </FormHelperText>
                 </FormControl>
               )}
             </Box>

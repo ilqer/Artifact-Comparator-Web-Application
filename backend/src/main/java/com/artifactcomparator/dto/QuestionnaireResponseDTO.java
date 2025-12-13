@@ -35,4 +35,6 @@ public class QuestionnaireResponseDTO {
     private Boolean randomizeOptions;
     private Boolean allowReview;
     private Questionnaire.GradingMethod gradingMethod;
+
+    private List<QuestionnaireStudyDTO> linkedStudies;
 }

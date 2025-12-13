@@ -51,4 +51,12 @@ public interface QuizAssignmentRepository extends JpaRepository<QuizAssignment, 
     List<QuizAssignment> findByStudyId(@Param("studyId") Long studyId);
 
     boolean existsByParticipantIdAndQuestionnaireId(Long participantId, Long questionnaireId);
+
+    List<QuizAssignment> findByStudyIdAndParticipantIdOrderByAssignedAtDesc(Long studyId, Long participantId);
+
+    boolean existsByStudyIdAndParticipantIdAndStatusAndPassed(
+            Long studyId,
+            Long participantId,
+            QuizAssignment.AssignmentStatus status,
+            Boolean passed);
 }

@@ -26,6 +26,8 @@ import Divider from '@mui/material/Divider';
 import Alert from '@mui/material/Alert';
 import LinearProgress from '@mui/material/LinearProgress';
 import CircularProgress from '@mui/material/CircularProgress';
+import Tooltip from '@mui/material/Tooltip';
+import { alpha } from '@mui/material/styles';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -48,6 +50,16 @@ const AIArtifactGenerator = ({ embedded = false }) => {
   const [addErrorHandling, setAddErrorHandling] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const hasDescription = description.trim().length > 0;
+  const hasApiKey = Boolean(user?.geminiApiKey);
+  const isGenerateDisabled = generating || !hasDescription || !hasApiKey;
+  const generateDisabledReason = generating
+    ? 'Code generation is currently running.'
+    : !hasDescription
+      ? 'Add a short description so the AI knows what to build.'
+      : !hasApiKey
+        ? 'Save your Gemini API key in Profile Settings to enable code generation.'
+        : '';
 
   const languages = [
     'Java', 'Python', 'JavaScript', 'C++', 'C#', 'Go', 'Rust', 'TypeScript'
@@ -143,19 +155,34 @@ const AIArtifactGenerator = ({ embedded = false }) => {
         </Box>
 
         {!user?.geminiApiKey && (
-          <Alert severity="warning" sx={{ mb: 3 }}>
+          <Alert 
+            severity="warning" 
+            role="alert"
+            sx={{ mb: 3 }}
+            action={
+              <Button 
+                color="warning" 
+                size="small" 
+                variant="text"
+                onClick={() => navigate('/dashboard/profile')}
+              >
+                Go to Profile Settings
+              </Button>
+            }
+          >
             Please add your Google Gemini API key in your profile settings to use this feature.
           </Alert>
         )}
 
         {error && (
-          <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+          <Alert severity="error" role="alert" sx={{ mb: 3 }} onClose={() => setError('')}>
             {error}
           </Alert>
         )}
 
         {success && (
           <Alert 
+            role="alert"
             severity="success" 
             icon={<CheckCircleIcon />}
             sx={{ 
@@ -173,7 +200,11 @@ const AIArtifactGenerator = ({ embedded = false }) => {
         )}
 
         {generating && (
-          <Card elevation={0} sx={{ mb: 3, border: 1, borderColor: 'primary.main', bgcolor: 'primary.50' }}>
+          <Card 
+            elevation={0} 
+            sx={{ mb: 3, border: 1, borderColor: 'primary.main', bgcolor: 'primary.50' }}
+            aria-live="polite"
+          >
             <CardContent>
               <Stack direction="row" spacing={2} alignItems="center">
                 <CircularProgress size={24} />
@@ -182,7 +213,7 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                     AI is generating your code...
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    This may take a few moments
+                    This may take up to a minute depending on complexity and selected options.
                   </Typography>
                 </Box>
               </Stack>
@@ -190,9 +221,9 @@ const AIArtifactGenerator = ({ embedded = false }) => {
           </Card>
         )}
 
-        <Grid container spacing={3}>
+        <Grid container spacing={3} alignItems="stretch">
           {/* Configuration Panel */}
-          <Grid item xs={12}>
+          <Grid item xs={12} lg={7}>
             <Card 
               elevation={0}
               sx={{ 
@@ -215,6 +246,12 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                     fullWidth
                     variant="outlined"
                     required
+                    multiline
+                    minRows={4}
+                    helperText="Describe the algorithm, feature, or service you want the AI to implement. Include inputs, outputs, constraints, or edge cases."
+                    FormHelperTextProps={{
+                      sx: { color: 'text.secondary', mt: 1 }
+                    }}
                   />
 
                   <Grid container spacing={2}>
@@ -241,17 +278,62 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                         <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>
                           Complexity Level
                         </Typography>
-                        <Stack direction="row" spacing={1}>
-                          {complexityLevels.map((level) => (
-                            <Chip
-                              key={level.value}
-                              label={level.label}
-                              color={complexity === level.value ? level.color : 'default'}
-                              onClick={() => setComplexity(level.value)}
-                              variant={complexity === level.value ? 'filled' : 'outlined'}
-                              sx={{ fontWeight: 600, cursor: 'pointer' }}
-                            />
-                          ))}
+                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                          {complexityLevels.map((level) => {
+                            const isSelected = complexity === level.value;
+                            return (
+                              <Tooltip 
+                                key={level.value}
+                                title={
+                                  level.value === 'beginner'
+                                    ? 'Great for simple scripts and students getting started.'
+                                    : level.value === 'medium'
+                                      ? 'Balanced difficulty with moderate abstractions and best practices.'
+                                      : 'Enterprise-grade solutions with optimizations and custom patterns.'
+                                }
+                                enterTouchDelay={0}
+                              >
+                                <Chip
+                                  component="button"
+                                  type="button"
+                                  label={level.label}
+                                  onClick={() => setComplexity(level.value)}
+                                  role="button"
+                                  aria-pressed={isSelected}
+                                  variant={isSelected ? 'filled' : 'outlined'}
+                                  sx={(theme) => {
+                                    const paletteColor = theme.palette[level.color] || theme.palette.primary;
+                                    const selectedBg = alpha(
+                                      paletteColor.main,
+                                      theme.palette.mode === 'dark' ? 0.55 : 0.25
+                                    );
+                                    const hoverBg = alpha(
+                                      paletteColor.main,
+                                      theme.palette.mode === 'dark' ? 0.75 : 0.4
+                                    );
+                                    return {
+                                      fontWeight: 600,
+                                      cursor: 'pointer',
+                                      borderWidth: 2,
+                                      borderColor: isSelected ? paletteColor.main : theme.palette.divider,
+                                      bgcolor: isSelected ? selectedBg : theme.palette.background.paper,
+                                      color: isSelected
+                                        ? theme.palette.getContrastText(paletteColor.main)
+                                        : theme.palette.text.primary,
+                                      transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+                                      '&:hover': {
+                                        bgcolor: isSelected ? hoverBg : theme.palette.action.hover,
+                                        borderColor: paletteColor.main
+                                      },
+                                      '&:focus-visible': {
+                                        outline: `2px solid ${paletteColor.main}`
+                                      }
+                                    };
+                                  }}
+                                />
+                              </Tooltip>
+                            );
+                          })}
                         </Stack>
                       </Box>
                     </Grid>
@@ -269,7 +351,29 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                         variant={includeComments ? 'filled' : 'outlined'}
                         color={includeComments ? 'primary' : 'default'}
                         onClick={() => setIncludeComments(!includeComments)}
-                        sx={{ cursor: 'pointer' }}
+                        component="button"
+                        type="button"
+                        role="button"
+                        aria-pressed={includeComments}
+                        sx={(theme) => ({
+                          cursor: 'pointer',
+                          transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+                          borderColor: includeComments ? theme.palette.primary.main : theme.palette.divider,
+                          bgcolor: includeComments
+                            ? theme.palette.mode === 'dark'
+                              ? theme.palette.primary.dark
+                              : theme.palette.primary.light
+                            : 'transparent',
+                          color: includeComments
+                            ? theme.palette.primary.contrastText
+                            : theme.palette.text.primary,
+                          '&:hover': {
+                            bgcolor: includeComments ? theme.palette.primary.main : theme.palette.action.hover
+                          },
+                          '&:focus-visible': {
+                            outline: `2px solid ${theme.palette.primary.main}`
+                          }
+                        })}
                       />
                       <Chip 
                         label="Follow Best Practices" 
@@ -277,7 +381,29 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                         variant={followBestPractices ? 'filled' : 'outlined'}
                         color={followBestPractices ? 'primary' : 'default'}
                         onClick={() => setFollowBestPractices(!followBestPractices)}
-                        sx={{ cursor: 'pointer' }}
+                        component="button"
+                        type="button"
+                        role="button"
+                        aria-pressed={followBestPractices}
+                        sx={(theme) => ({
+                          cursor: 'pointer',
+                          transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+                          borderColor: followBestPractices ? theme.palette.primary.main : theme.palette.divider,
+                          bgcolor: followBestPractices
+                            ? theme.palette.mode === 'dark'
+                              ? theme.palette.primary.dark
+                              : theme.palette.primary.light
+                            : 'transparent',
+                          color: followBestPractices
+                            ? theme.palette.primary.contrastText
+                            : theme.palette.text.primary,
+                          '&:hover': {
+                            bgcolor: followBestPractices ? theme.palette.primary.main : theme.palette.action.hover
+                          },
+                          '&:focus-visible': {
+                            outline: `2px solid ${theme.palette.primary.main}`
+                          }
+                        })}
                       />
                       <Chip 
                         label="Add Error Handling" 
@@ -285,7 +411,29 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                         variant={addErrorHandling ? 'filled' : 'outlined'}
                         color={addErrorHandling ? 'primary' : 'default'}
                         onClick={() => setAddErrorHandling(!addErrorHandling)}
-                        sx={{ cursor: 'pointer' }}
+                        component="button"
+                        type="button"
+                        role="button"
+                        aria-pressed={addErrorHandling}
+                        sx={(theme) => ({
+                          cursor: 'pointer',
+                          transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+                          borderColor: addErrorHandling ? theme.palette.primary.main : theme.palette.divider,
+                          bgcolor: addErrorHandling
+                            ? theme.palette.mode === 'dark'
+                              ? theme.palette.primary.dark
+                              : theme.palette.primary.light
+                            : 'transparent',
+                          color: addErrorHandling
+                            ? theme.palette.primary.contrastText
+                            : theme.palette.text.primary,
+                          '&:hover': {
+                            bgcolor: addErrorHandling ? theme.palette.primary.main : theme.palette.action.hover
+                          },
+                          '&:focus-visible': {
+                            outline: `2px solid ${theme.palette.primary.main}`
+                          }
+                        })}
                       />
                     </Stack>
                   </Box>
@@ -293,8 +441,15 @@ const AIArtifactGenerator = ({ embedded = false }) => {
               </CardContent>
               
               <Divider />
-              
-              <CardActions sx={{ p: 2, justifyContent: 'space-between' }}>
+
+              <CardActions 
+                sx={{ 
+                  p: 2, 
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 2
+                }}
+              >
                 <Button
                   variant="outlined"
                   startIcon={<RefreshIcon />}
@@ -303,16 +458,75 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                 >
                   Reset
                 </Button>
-                <Button
-                  variant="contained"
-                  size="large"
-                  startIcon={generating ? <CircularProgress size={20} color="inherit" /> : <AutoAwesomeIcon />}
-                  onClick={handleGenerate}
-                  disabled={generating || !description || !user?.geminiApiKey}
-                >
-                  {generating ? 'Generating Code...' : 'Generate Code'}
-                </Button>
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: { xs: 'flex-start', sm: 'flex-end' }, flex: 1 }}>
+                  <Tooltip 
+                    title={isGenerateDisabled ? generateDisabledReason : ''}
+                    placement="top"
+                    disableHoverListener={!isGenerateDisabled}
+                  >
+                    <Box component="span" sx={{ width: '100%', display: 'inline-flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
+                      <Button
+                        variant="contained"
+                        size="large"
+                        startIcon={generating ? <CircularProgress size={20} color="inherit" /> : <AutoAwesomeIcon />}
+                        onClick={handleGenerate}
+                        disabled={isGenerateDisabled}
+                        aria-disabled={isGenerateDisabled}
+                        sx={(theme) => ({
+                          minWidth: 200,
+                          bgcolor: theme.palette.primary.main,
+                          color: theme.palette.primary.contrastText,
+                          boxShadow: 'none',
+                          '&:hover': {
+                            bgcolor: theme.palette.primary.dark
+                          },
+                          '&.Mui-disabled': {
+                            color: theme.palette.text.primary,
+                            bgcolor: alpha(theme.palette.text.primary, 0.08),
+                            border: `1px solid ${theme.palette.divider}`,
+                            opacity: 1
+                          }
+                        })}
+                      >
+                        {generating ? 'Generating Code...' : 'Generate Code'}
+                      </Button>
+                    </Box>
+                  </Tooltip>
+                  {isGenerateDisabled && generateDisabledReason && (
+                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, textAlign: { xs: 'left', sm: 'right' } }}>
+                      {generateDisabledReason}
+                    </Typography>
+                  )}
+                </Box>
               </CardActions>
+            </Card>
+          </Grid>
+          <Grid item xs={12} lg={5}>
+            <Card
+              elevation={0}
+              sx={(theme) => ({
+                border: 1,
+                borderColor: 'divider',
+                height: '100%',
+                bgcolor: theme.palette.mode === 'dark' ? 'background.paper' : 'grey.50'
+              })}
+            >
+              <CardContent sx={{ height: '100%' }}>
+                <Stack height="100%" alignItems="center" justifyContent="center" spacing={2} textAlign="center">
+                  <CodeIcon color="primary" sx={{ fontSize: 56 }} />
+                  <Box>
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      Output Preview
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Generated code will appear here after you run the AI generator.
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      This panel stays empty until code is ready.
+                    </Typography>
+                  </Box>
+                </Stack>
+              </CardContent>
             </Card>
           </Grid>
         </Grid>
@@ -330,10 +544,12 @@ const AIArtifactGenerator = ({ embedded = false }) => {
         <CssBaseline />
         <AppBar 
           position="fixed" 
+          color="default"
           sx={{ 
             bgcolor: 'background.paper',
             borderBottom: 1,
-            borderColor: 'divider'
+            borderColor: 'divider',
+            color: 'text.primary'
           }}
           elevation={0}
         >

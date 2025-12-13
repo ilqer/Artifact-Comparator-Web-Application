@@ -23,6 +23,7 @@ import AIQuestionGeneration from './pages/researcher/AIQuestionGeneration';
 import AIQuestionApproval from './pages/researcher/AIQuestionApproval';
 import CreateQuiz from './pages/researcher/CreateQuiz';
 import StudyResults from './pages/researcher/StudyResults';
+import StudyQuizResults from './pages/researcher/StudyQuizResults';
 import ArtifactDetails from './pages/researcher/ArtifactDetails';
 import QuestionnaireList from './pages/researcher/questionnaires/QuestionnaireList';
 import QuestionnaireBuilder from './pages/researcher/questionnaires/QuestionnaireBuilder';
@@ -278,6 +279,14 @@ function App() {
               }
             />
             <Route
+              path="/researcher/study/:studyId/quiz-results"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <StudyQuizResults />
+                </PrivateRoute>
+              }
+            />
+            <Route
               path="/researcher/ai-generator"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
@@ -399,6 +408,14 @@ function App() {
             />
             <Route
               path="/researcher/questionnaires/:questionnaireId/assign"
+              element={
+                <PrivateRoute allowedRoles={['RESEARCHER']}>
+                  <AssignQuiz />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/researcher/study/:studyId/quizzes/:studyQuizId/assign"
               element={
                 <PrivateRoute allowedRoles={['RESEARCHER']}>
                   <AssignQuiz />
