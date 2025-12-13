@@ -311,9 +311,11 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                 <Box key={study.id} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                   <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
                     <Box>
-                      <Typography variant="body1" fontWeight={600}>{study.studyTitle}</Typography>
+                      <Typography variant="body1" fontWeight={600}>
+                        {study.studyTitle || study.title || 'Untitled Study'}
+                      </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {study.studyDescription || 'No description'}
+                        {study.studyDescription || study.description || 'No description'}
                       </Typography>
                     </Box>
                     {study.endDate && (
@@ -326,11 +328,36 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                     )}
                   </Stack>
                   <Box sx={{ mb: 2 }}>
-                    <Stack direction="row" justifyContent="space-between" mb={1}>
-                      <Typography variant="caption" color="text.secondary">Progress</Typography>
-                      <Typography variant="caption" fontWeight={600}>{study.progress ?? 0}%</Typography>
+                    <Stack direction="row" alignItems="center" spacing={1} sx={{ width: '100%' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ minWidth: 60 }}>Progress</Typography>
+                      <Box sx={{ flexGrow: 1, position: 'relative' }}>
+                        <LinearProgress 
+                          variant="determinate" 
+                          value={100} 
+                          sx={{ 
+                            height: 6, 
+                            borderRadius: 1,
+                            backgroundColor: 'action.disabledBackground',
+                            position: 'absolute',
+                            width: '100%'
+                          }} 
+                        />
+                        <LinearProgress 
+                          variant="determinate" 
+                          value={study.progress ?? 0} 
+                          sx={{ 
+                            height: 6, 
+                            borderRadius: 1,
+                            position: 'relative',
+                            zIndex: 1
+                          }} 
+                          color="primary"
+                        />
+                      </Box>
+                      <Typography variant="caption" fontWeight={600} sx={{ minWidth: 40, textAlign: 'right' }}>
+                        {study.progress ?? 0}%
+                      </Typography>
                     </Stack>
-                    <LinearProgress variant="determinate" value={study.progress ?? 0} sx={{ height: 6, borderRadius: 1 }} />
                   </Box>
                   <Stack direction="row" spacing={1}>
                     <Button 
@@ -340,14 +367,6 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                       onClick={() => navigate(`/participant/study/${study.studyId}`)}
                     >
                       View Study
-                    </Button>
-                    <Button 
-                      size="small" 
-                      variant="contained" 
-                      startIcon={<Quiz />}
-                      onClick={() => navigate(`/participant/quiz/${study.studyId}`)}
-                    >
-                      Take Quiz
                     </Button>
                   </Stack>
                 </Box>
@@ -499,8 +518,8 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
               <Grid item xs={12} md={6} lg={4} key={enrollment.id}>
                 <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
                   <CardContent sx={{ p: 3 }}>
-                    <Typography variant="h6" gutterBottom fontWeight={600} noWrap title={enrollment.study?.title}>
-                      {enrollment.study?.title || 'Untitled Study'}
+                    <Typography variant="h6" gutterBottom fontWeight={600} noWrap title={enrollment.studyTitle || enrollment.study?.title}>
+                      {enrollment.studyTitle || enrollment.study?.title || enrollment.title || 'Untitled Study'}
                     </Typography>
                     <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
                       {getStatusChip(enrollment.status)}
@@ -509,7 +528,7 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                       )}
                     </Stack>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                      {enrollment.study?.description || enrollment.study?.objective || 'No description'}
+                      {enrollment.studyDescription || enrollment.study?.description || enrollment.study?.objective || enrollment.description || 'No description'}
                     </Typography>
                     {enrollment.completionPercentage !== undefined && (
                       <LinearProgress variant="determinate" value={enrollment.completionPercentage} sx={{ height: 8, borderRadius: 4 }} />

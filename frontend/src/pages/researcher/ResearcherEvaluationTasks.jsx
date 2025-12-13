@@ -118,13 +118,6 @@ const ResearcherEvaluationTasks = ({ embedded = false, studyIdProp = null }) => 
           <Typography variant="body2" color="text.secondary" paragraph>
             You haven't created any evaluation tasks yet.
           </Typography>
-          <Button
-            variant="contained"
-            onClick={() => navigate('/researcher/create-evaluation-task')}
-            sx={{ mt: 2 }}
-          >
-            Create Your First Task
-          </Button>
         </Paper>
       ) : (
         <TableContainer component={Paper} elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
