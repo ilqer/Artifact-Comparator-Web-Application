@@ -249,7 +249,7 @@ const SubmissionReviewDetail = () => {
   }));
 
   const content = (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
+    <Container maxWidth="lg" sx={{ py: 4, mx: 'auto' }}>
       <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
         <Box>
           <Typography variant="h4" fontWeight={700}>
@@ -273,9 +273,57 @@ const SubmissionReviewDetail = () => {
         </Alert>
       )}
 
-      <Grid container spacing={3}>
-        <Grid item xs={12} lg={8}>
+      <Grid container spacing={3} justifyContent="center">
+        <Grid item xs={12} lg={8} sx={{ maxWidth: '100%' }}>
           <Stack spacing={3}>
+            <Paper sx={{ p: 2 }} elevation={0}>
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                Participant Notes & Metadata
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Submitted At"
+                    value={formatDateTime(submission?.submittedAt || assignment?.submittedAt)}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Time Spent"
+                    value={formatDuration(submission?.timeSpentSeconds)}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Snapshot Decision"
+                    value={submission?.snapshotDecision || '—'}
+                    subtitle={submission?.snapshotExplanation}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Bug Severity"
+                    value={submission?.bugSeverity || '—'}
+                    subtitle={submission?.bugNotes}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="Clone Relationship"
+                    value={submission?.cloneRelationship || '—'}
+                    subtitle={submission?.cloneNotes}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <InfoCard
+                    title="SOLID Violation"
+                    value={submission?.solidViolatedPrinciple || '—'}
+                    subtitle={submission?.solidExplanation}
+                  />
+                </Grid>
+              </Grid>
+            </Paper>
+
             <Paper sx={{ p: 2 }} elevation={0}>
               <Typography variant="h6" fontWeight={600} gutterBottom>
                 Artifacts
@@ -355,54 +403,6 @@ const SubmissionReviewDetail = () => {
             </Paper>
 
             <Paper sx={{ p: 2 }} elevation={0}>
-              <Typography variant="h6" fontWeight={600} gutterBottom>
-                Participant Notes & Metadata
-              </Typography>
-              <Grid container spacing={2}>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="Submitted At"
-                    value={formatDateTime(submission?.submittedAt || assignment?.submittedAt)}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="Time Spent"
-                    value={formatDuration(submission?.timeSpentSeconds)}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="Snapshot Decision"
-                    value={submission?.snapshotDecision || '—'}
-                    subtitle={submission?.snapshotExplanation}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="Bug Severity"
-                    value={submission?.bugSeverity || '—'}
-                    subtitle={submission?.bugNotes}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="Clone Relationship"
-                    value={submission?.cloneRelationship || '—'}
-                    subtitle={submission?.cloneNotes}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="SOLID Violation"
-                    value={submission?.solidViolatedPrinciple || '—'}
-                    subtitle={submission?.solidExplanation}
-                  />
-                </Grid>
-              </Grid>
-            </Paper>
-
-            <Paper sx={{ p: 2 }} elevation={0}>
               <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
                 <Typography variant="h6" fontWeight={600}>
                   Participant Annotations
@@ -419,7 +419,7 @@ const SubmissionReviewDetail = () => {
           </Stack>
         </Grid>
 
-        <Grid item xs={12} lg={4}>
+        <Grid item xs={12} lg={4} sx={{ maxWidth: '100%' }}>
           <Stack spacing={3}>
             <Card variant="outlined">
               <CardContent>
