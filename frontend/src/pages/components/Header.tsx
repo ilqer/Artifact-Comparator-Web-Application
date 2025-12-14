@@ -1,14 +1,16 @@
 import * as React from 'react';
 import Stack from '@mui/material/Stack';
+import IconButton from '@mui/material/IconButton';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
-import CustomDatePicker from './CustomDatePicker';
+
 import NavbarBreadcrumbs from './NavbarBreadcrumbs';
-import MenuButton from './MenuButton';
 import ColorModeIconDropdown from '../../shared-theme/ColorModeIconDropdown';
 
-import Search from './Search';
+import { useNavigate } from 'react-router-dom';
 
 export default function Header() {
+  const navigate = useNavigate();
+
   return (
     <Stack
       direction="row"
@@ -23,12 +25,17 @@ export default function Header() {
       spacing={2}
     >
       <NavbarBreadcrumbs />
-      <Stack direction="row" sx={{ gap: 1 }}>
-        <Search />
-        <CustomDatePicker />
-        <MenuButton showBadge aria-label="Open notifications">
+
+      <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
+        {/* Search ve tarih kaldırıldı */}
+
+        <IconButton
+          aria-label="Open notifications"
+          onClick={() => navigate('/notifications')}
+        >
           <NotificationsRoundedIcon />
-        </MenuButton>
+        </IconButton>
+
         <ColorModeIconDropdown />
       </Stack>
     </Stack>

@@ -10,8 +10,11 @@ import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import MenuButton from './MenuButton';
 import MenuContent from './MenuContent';
+import { useAuth } from '../../context/AuthContext';
 
 function SideMenuMobile({ open, toggleDrawer }) {
+  const { user } = useAuth();
+
   return (
     <Drawer
       anchor="right"
@@ -38,12 +41,13 @@ function SideMenuMobile({ open, toggleDrawer }) {
           >
             <Avatar
               sizes="small"
-              alt="Riley Carter"
-              src="/static/images/avatar/7.jpg"
-              sx={{ width: 24, height: 24 }}
-            />
+              alt={user?.fullName || 'User'}
+              sx={{ width: 24, height: 24, bgcolor: 'primary.main' }}
+            >
+              {user?.fullName?.charAt(0)?.toUpperCase() || 'U'}
+            </Avatar>
             <Typography component="p" variant="h6">
-              Riley Carter
+              {user?.fullName || 'User'}
             </Typography>
           </Stack>
           <MenuButton showBadge>

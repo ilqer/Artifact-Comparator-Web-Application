@@ -126,6 +126,23 @@ export const artifactService = {
     });
   },
   getMyArtifacts: () => api.get('/api/artifacts/mine'),
+  // ADMIN/LIST PAGE İÇİN EKLE
+  // Not: backend destekliyorsa params ile filter gönder (q, type, source vs.)
+  getAllArtifacts: (params = {}) => api.get('/api/artifacts', { params }),
+
+  // VIEW (detay)
+  getArtifactById: (id) => api.get(`/api/artifacts/${id}`),
+
+  // DELETE
+  deleteArtifact: (id) => api.delete(`/api/artifacts/${id}`),
+
+  // DOWNLOAD
+  downloadArtifact: (id) =>
+    api.get(`/api/artifacts/${id}/download`, { responseType: 'blob' }),
+
+  getArtifactStudies: (id) => api.get(`/api/artifacts/${id}/studies`),
+  getArtifactAnalytics: (id) => api.get(`/api/artifacts/${id}/analytics`),
+
 };
 
 export const notificationService = {

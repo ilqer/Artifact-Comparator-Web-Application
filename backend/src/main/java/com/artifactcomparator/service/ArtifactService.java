@@ -26,6 +26,7 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.security.access.AccessDeniedException;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -73,6 +74,18 @@ public class ArtifactService {
                 "hpp", "cs", "kt", "swift", "scala", "rs", "sh", "pdf"
         );
 
+        // ✅ NEW: Study içindeki mevcut artifact ID'lerini çek (asıl duplicate kontrol burada)
+        final Set<UUID> existingStudyArtifactIds = new HashSet<>();
+        if (studyOpt != null) {
+            List<StudyArtifact> existing = studyArtifactRepository
+                    .findByStudyIdOrderByDisplayOrderAsc(studyOpt.getId());
+
+            for (StudyArtifact sa : existing) {
+                if (sa.getArtifact() != null && sa.getArtifact().getId() != null) {
+                    existingStudyArtifactIds.add(sa.getArtifact().getId());
+                }
+            }
+        }
         List<ArtifactResponseDTO> saved = new ArrayList<>();
 
         for (MultipartFile mf : files) {
@@ -135,8 +148,20 @@ public class ArtifactService {
                                 zis,
                                 allowedMime
                         );
+                        if (studyOpt != null && Boolean.TRUE.equals(dto.getDuplicate())) {
+                            if (dto.getId() != null && existingStudyArtifactIds.contains(dto.getId())) {
+                                throw new IllegalStateException(
+                                        "This study already contains this artifact (duplicate upload is not allowed): "
+                                                + (dto.getOriginalFilename() != null ? dto.getOriginalFilename() : entryName)
+                                );
+                            }
+                        }
                         saved.add(dto);
-                    }
+                        // ✅ NEW: aynı batch içinde tekrar gelmesini engelle (zip içi)
+                        if (studyOpt != null && dto.getId() != null) {
+                            existingStudyArtifactIds.add(dto.getId());
+                        }
+                                            }
                 } catch (IOException e) {
                     throw new RuntimeException("Failed processing zip file: " + originalName, e);
                 }
@@ -158,7 +183,20 @@ public class ArtifactService {
                             in,
                             allowedMime
                     );
+                    // ✅ NEW: Study içinde aynı artifact (SHA aynı => same artifact id) varsa ENGELLE
+                    if (studyOpt != null && Boolean.TRUE.equals(dto.getDuplicate())) {
+                        if (dto.getId() != null && existingStudyArtifactIds.contains(dto.getId())) {
+                            throw new IllegalStateException(
+                                    "This study already contains this artifact (duplicate upload is not allowed): "
+                                            + (dto.getOriginalFilename() != null ? dto.getOriginalFilename() : originalName)
+                            );
+                        }
+                    }
                     saved.add(dto);
+                    // ✅ NEW: aynı batch içinde tekrar gelmesini engelle
+                    if (studyOpt != null && dto.getId() != null) {
+                        existingStudyArtifactIds.add(dto.getId());
+                    }
                 } catch (IOException e) {
                     throw new RuntimeException("Failed reading file " + originalName, e);
                 }
@@ -285,10 +323,18 @@ public class ArtifactService {
         Artifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
 
+        // ADMIN her artifact'ı görebilsin
+        if (user.getRole() == User.Role.ADMIN) {
+            return toDto(artifact);
+        }
+
         // Security check:
         // - Artifact owner (researcher) can always view
         // - Participants can view artifacts that are in studies they're enrolled in
-        boolean isOwner = artifact.getUploadedBy().getId().equals(user.getId());
+        boolean isOwner = artifact.getUploadedBy() != null
+                && artifact.getUploadedBy().getId() != null
+                && artifact.getUploadedBy().getId().equals(user.getId());
+
         boolean isParticipantInStudy = false;
 
         if (!isOwner && user.getRole() == User.Role.PARTICIPANT) {
@@ -299,8 +345,8 @@ public class ArtifactService {
             List<StudyEnrollment> enrollments = studyEnrollmentRepository.findByParticipantId(user.getId());
             List<Long> enrolledStudyIds = enrollments.stream()
                     .filter(e -> e.getStatus() == StudyEnrollment.EnrollmentStatus.ENROLLED ||
-                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
-                                 e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
+                                e.getStatus() == StudyEnrollment.EnrollmentStatus.IN_PROGRESS ||
+                                e.getStatus() == StudyEnrollment.EnrollmentStatus.COMPLETED)
                     .map(e -> e.getStudy().getId())
                     .collect(Collectors.toList());
 
@@ -310,7 +356,7 @@ public class ArtifactService {
         }
 
         if (!isOwner && !isParticipantInStudy) {
-            throw new IllegalArgumentException("Access denied: You don't have permission to view this artifact");
+            throw new AccessDeniedException("Access denied: You don't have permission to view this artifact");
         }
 
         return toDto(artifact);
@@ -320,9 +366,15 @@ public class ArtifactService {
         Artifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
 
-        // Security check: ensure user owns this artifact
-        if (!artifact.getUploadedBy().getId().equals(user.getId())) {
-            throw new IllegalArgumentException("Access denied");
+        // Security check: allow owner, admin, or any participant role
+        boolean isOwner = artifact.getUploadedBy() != null 
+                && artifact.getUploadedBy().getId() != null
+                && artifact.getUploadedBy().getId().equals(user.getId());
+        boolean isParticipant = user.getRole() == User.Role.PARTICIPANT;
+        boolean isAdmin = user.getRole() == User.Role.ADMIN;
+        
+        if (!isOwner && !isParticipant && !isAdmin) {
+            throw new AccessDeniedException("Access denied");
         }
 
         Path filePath = Path.of(storageDir).resolve(artifact.getStoredFilename());
@@ -548,6 +600,13 @@ public class ArtifactService {
         return artifacts.stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
+    }
+
+    public List<ArtifactResponseDTO> listAll(User user) {
+        return artifactRepository.findAll()
+                .stream()
+                .map(this::toDto)
+                .toList();
     }
 
     // UC2-6: Assign artifact to study

@@ -75,4 +75,40 @@ public class AuthService {
 
         emailService.sendVerificationEmail(user.getEmail(), code);
     }
+
+    // 4. FORGOT PASSWORD - Request reset code
+    public void forgotPassword(String email) {
+        User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new RuntimeException("User not found"));
+
+        String code = String.valueOf(new Random().nextInt(900000) + 100000);
+        user.setPasswordResetToken(code);
+        user.setPasswordResetExpiry(LocalDateTime.now().plusMinutes(15));
+        userRepository.save(user);
+
+        emailService.sendPasswordResetEmail(user.getEmail(), code);
+    }
+
+    // 5. RESET PASSWORD - Verify code and set new password
+    public void resetPassword(String email, String code, String newPassword) {
+        User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (user.getPasswordResetToken() == null) {
+            throw new RuntimeException("No password reset request found");
+        }
+
+        if (user.getPasswordResetExpiry().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Reset code expired");
+        }
+
+        if (!user.getPasswordResetToken().equals(code)) {
+            throw new RuntimeException("Invalid reset code");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setPasswordResetToken(null);
+        user.setPasswordResetExpiry(null);
+        userRepository.save(user);
+    }
 }

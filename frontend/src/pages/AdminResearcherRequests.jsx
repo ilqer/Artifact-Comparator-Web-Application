@@ -83,7 +83,11 @@ const AdminResearcherRequests = () => {
               Request Approval
             </Typography>
             <ColorModeSelect sx={{ mr: 1 }} />
-            <IconButton color="inherit" aria-label="notifications">
+            <IconButton
+              color="inherit"
+              aria-label="notifications"
+              onClick={() => navigate('/notifications')}
+            >
               <Badge badgeContent={requests.length} color="secondary">
                 <NotificationsIcon />
               </Badge>

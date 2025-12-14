@@ -28,4 +28,18 @@ public class EmailService {
             System.out.println("VERIFICATION CODE FOR " + toEmail + ": " + code);
         }
     }
+
+    public void sendPasswordResetEmail(String toEmail, String code) {
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(fromEmail);
+            message.setTo(toEmail);
+            message.setSubject("Password Reset Request");
+            message.setText("Your password reset code is: " + code + "\n\nThis code will expire in 15 minutes.\n\nIf you did not request a password reset, please ignore this email.");
+            mailSender.send(message);
+        } catch (Exception e) {
+            System.err.println("Failed to send password reset email: " + e.getMessage());
+            System.out.println("PASSWORD RESET CODE FOR " + toEmail + ": " + code);
+        }
+    }
 }
