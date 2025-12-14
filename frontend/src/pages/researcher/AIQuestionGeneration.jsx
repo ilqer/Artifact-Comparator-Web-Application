@@ -173,7 +173,7 @@ function AIQuestionGeneration({ embedded = false, onNavigateToProfile }) {
                     You need to add your Google Gemini API key in your profile settings to use this feature.
                     <Button
                       size="small"
-                      onClick={() => onNavigateToProfile ? onNavigateToProfile() : navigate('/dashboard')}
+                      onClick={() => navigate('/dashboard?tab=Profile')}
                       sx={{ mt: 1, display: 'block' }}
                     >
                       Go to Profile Settings
