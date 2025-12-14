@@ -164,7 +164,7 @@ const EvaluationTaskDetail = () => {
               <Alert severity="error" sx={{ mb: 3 }}>
                 {error || 'Task not found'}
               </Alert>
-              <Button onClick={() => navigate('/researcher/evaluation-tasks')}>
+              <Button onClick={() => task?.studyId ? navigate(`/researcher/study/${task.studyId}/evaluation-tasks`) : navigate('/researcher/evaluation-tasks')}>
                 Back to Tasks
               </Button>
             </Container>
@@ -395,7 +395,7 @@ const EvaluationTaskDetail = () => {
         <CssBaseline />
         <AppBar position="fixed" color="default" elevation={0}>
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate('/researcher/evaluation-tasks')} sx={{ mr: 1 }}>
+            <IconButton edge="start" color="inherit" onClick={() => task?.studyId ? navigate(`/researcher/study/${task.studyId}/evaluation-tasks`) : navigate('/researcher/evaluation-tasks')} sx={{ mr: 1 }}>
               <ArrowBack />
             </IconButton>
             <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
