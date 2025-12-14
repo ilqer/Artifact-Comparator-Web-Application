@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -45,7 +46,10 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/artifacts/**").hasAnyRole("PARTICIPANT","RESEARCHER","REVIEWER","ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/artifacts/**").hasAnyRole("RESEARCHER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/artifacts/**").hasAnyRole("RESEARCHER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/artifacts/**").hasAnyRole("RESEARCHER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/artifacts/**").hasAnyRole("PARTICIPANT","RESEARCHER","REVIEWER","ADMIN")
                         .requestMatchers("/api/questionnaires/**").hasAnyRole("RESEARCHER","ADMIN")
                         .requestMatchers("/api/participant/evaluations/**").hasAnyRole("PARTICIPANT","ADMIN")
                         .requestMatchers("/api/researcher/evaluations/**").hasAnyRole("RESEARCHER","ADMIN")

@@ -11,7 +11,9 @@ import {
   CircularProgress,
   IconButton,
   Tooltip,
-  Typography
+  Typography,
+  Stack,
+  Chip
 } from '@mui/material';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import DescriptionIcon from '@mui/icons-material/Description';
@@ -208,6 +210,15 @@ const ArtifactCard = ({
   const textRef = useRef(null);
   const regionRef = useRef(null);
   const [dragState, setDragState] = useState(null);
+
+  useEffect(() => {
+    console.log('ArtifactCard: Artifact data:', artifact);
+    if (artifact?.tags) {
+      console.log('ArtifactCard: Tags found:', artifact.tags);
+    } else {
+      console.log('ArtifactCard: No tags found');
+    }
+  }, [artifact]);
 
   useEffect(() => {
     let cancelled = false;
@@ -874,6 +885,22 @@ const ArtifactCard = ({
         }}
       />
       <CardContent sx={{ flexGrow: 1, p: 2 }}>
+        {artifact.tags && artifact.tags.length > 0 && (
+          <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+            {artifact.tags.map((tag) => (
+              <Chip 
+                key={tag.id} 
+                label={tag.name} 
+                size="small" 
+                sx={{ 
+                  bgcolor: tag.color || '#e0e0e0',
+                  color: tag.color ? '#fff' : 'inherit',
+                  fontWeight: 500
+                }} 
+              />
+            ))}
+          </Stack>
+        )}
         {renderPreview()}
       </CardContent>
       <CardActions sx={{ 
@@ -910,7 +937,11 @@ ArtifactCard.propTypes = {
     artifactId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     displayName: PropTypes.string,
     mimeType: PropTypes.string,
-    url: PropTypes.string
+    url: PropTypes.string,
+    tags: PropTypes.arrayOf(PropTypes.shape({
+      id: PropTypes.number,
+      name: PropTypes.string,
+    }))
   }).isRequired,
   annotations: PropTypes.arrayOf(PropTypes.object),
   allowHighlight: PropTypes.bool,

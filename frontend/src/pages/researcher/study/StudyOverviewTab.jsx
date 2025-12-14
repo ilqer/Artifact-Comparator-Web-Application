@@ -34,12 +34,12 @@ const StudyOverviewTab = () => {
       {study.description && (
         <>
           <Typography variant="h6" gutterBottom>Description</Typography>
-          <Typography variant="body1" paragraph>{study.description}</Typography>
+          <Typography variant="body1" component="div">{study.description}</Typography>
         </>
       )}
 
       <Typography variant="h6" gutterBottom>Objective</Typography>
-      <Typography variant="body1" paragraph>{study.objective}</Typography>
+      <Typography variant="body1" component="div">{study.objective}</Typography>
 
       <Divider sx={{ my: 2 }} />
 
@@ -122,4 +122,3 @@ const StudyOverviewTab = () => {
 };
 
 export default StudyOverviewTab;
-

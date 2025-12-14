@@ -1,5 +1,6 @@
 package com.artifactcomparator.dto.evaluation.artifact;
 
+import com.artifactcomparator.dto.TagDTO;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -7,6 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -29,4 +31,5 @@ public abstract class ArtifactDTO {
     private JsonNode metadata;
     private String displayLabel;
     private Boolean blinded;
+    private List<TagDTO> tags;
 }

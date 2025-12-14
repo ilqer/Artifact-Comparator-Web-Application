@@ -308,19 +308,23 @@ public class ArtifactService {
                 .study(studyOpt)
                 .build();
 
-        Artifact savedEnt = artifactRepository.save(a);
-
-        Tag userCreated = tagRepository.findByNameAndCreatedBy("user-created", user)
-            .orElseGet(() -> tagRepository.save(Tag.builder()
+        // 🔹 UC2-5: Auto-tag "user-created"
+        List<Tag> userCreatedTags = tagRepository.findByName("user-created");
+        Tag userCreated;
+        if (!userCreatedTags.isEmpty()) {
+            userCreated = userCreatedTags.get(0);
+        } else {
+            userCreated = tagRepository.save(Tag.builder()
                 .name("user-created")
                 .color("#22C55E")
-                .description("Automatically assigned to artifacts uploaded manually by the user.")
-                .createdBy(user)
+                .description("Automatically assigned to artifacts uploaded manually by a user.")
+                .createdBy(user) // Set creator as current user if creating for first time
                 .build()
-            ));
+            );
+        }
 
-        savedEnt.addTag(userCreated);
-        savedEnt = artifactRepository.save(savedEnt);
+        a.addTag(userCreated);
+        Artifact savedEnt = artifactRepository.save(a);
 
         ArtifactResponseDTO dto = toDto(savedEnt);
         dto.setDuplicate(false);
@@ -560,7 +564,7 @@ public class ArtifactService {
 
         // Verify all tags belong to the user
         for (Tag tag : tagsToAdd) {
-            if (!tag.getCreatedBy().getId().equals(user.getId())) {
+            if (tag.getCreatedBy() != null && !tag.getCreatedBy().getId().equals(user.getId())) {
                 throw new IllegalArgumentException("Access denied: Tag '" + tag.getName() + "' does not belong to you");
             }
             artifact.addTag(tag);

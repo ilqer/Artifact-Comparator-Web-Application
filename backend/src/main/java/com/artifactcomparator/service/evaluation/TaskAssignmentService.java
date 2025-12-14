@@ -1,5 +1,6 @@
 package com.artifactcomparator.service.evaluation;
 
+import com.artifactcomparator.dto.TagDTO;
 import com.artifactcomparator.dto.evaluation.*;
 import com.artifactcomparator.model.Artifact;
 import com.artifactcomparator.model.evaluation.*;
@@ -218,6 +219,7 @@ public class TaskAssignmentService {
             dto.setDisplayLabel(buildDocumentLabel(i));
             dto.setBlinded(Boolean.TRUE);
             dto.setMetadata(null);
+            dto.setTags(null); // Strip tags in blinded mode
             reordered.add(dto);
         }
         return reordered;
@@ -272,6 +274,7 @@ public class TaskAssignmentService {
                     .displayOrder(index + 1)
                     .mimeType("application/octet-stream")
                     .url(artifact.getId() != null ? "/api/artifacts/" + artifact.getId() + "/download" : null)
+                    .tags(artifact.getTags())
                     .build();
             })
             .toList();
@@ -291,12 +294,20 @@ public class TaskAssignmentService {
                 .orElse(null);
         }
 
+        List<TagDTO> tags = null;
+        if (artifact != null && !Boolean.TRUE.equals(task.getBlindedMode())) {
+            tags = artifact.getTags().stream()
+                .map(tag -> new TagDTO(tag.getId(), tag.getName(), tag.getColor(), tag.getDescription(), null, null, null, null, 0))
+                .collect(Collectors.toList());
+        }
+
         return ViewerArtifactDTO.builder()
             .artifactId(reference.getArtifactId())
             .displayName(label)
             .displayOrder(reference.getDisplayOrder())
             .mimeType(artifact != null ? artifact.getContentType() : "application/octet-stream")
             .url(reference.getArtifactId() != null ? "/api/artifacts/" + reference.getArtifactId() + "/download" : null)
+            .tags(tags)
             .build();
     }
 

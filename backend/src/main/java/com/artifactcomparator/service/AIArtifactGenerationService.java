@@ -209,12 +209,14 @@ public class AIArtifactGenerationService {
     
     @Transactional
     public Artifact approveDraft(Long draftId) {
+        log.info("Attempting to approve draft with ID: {}", draftId);
         AIArtifactDraft draft = draftRepository.findById(draftId)
-                .orElseThrow(() -> new IllegalArgumentException("Draft not found"));
+                .orElseThrow(() -> new IllegalArgumentException("Draft not found with ID: " + draftId));
         
         User researcher = getCurrentUser();
+        log.info("Current user ID: {}, Draft researcher ID: {}", researcher.getId(), draft.getResearcher().getId());
         if (!draft.getResearcher().getId().equals(researcher.getId())) {
-            throw new IllegalStateException("You can only approve your own drafts");
+            throw new IllegalStateException("User mismatch: You can only approve your own drafts.");
         }
         
         // Ensure storage directory exists
@@ -259,18 +261,23 @@ public class AIArtifactGenerationService {
                 .uploadedBy(researcher)
                 .build();
         
-        artifact = artifactRepository.save(artifact);
-        // ✅ auto tag: ai-created
-        Tag aiTag = tagRepository.findByNameAndCreatedBy("ai-created", researcher)
-                .orElseGet(() -> tagRepository.save(Tag.builder()
-                        .name("ai-created")
-                        .color("#6366F1")
-                        .description("Automatically assigned to artifacts created by AI approval.")
-                        .createdBy(researcher)
-                        .build()));
-
+        List<Tag> aiTags = tagRepository.findByName("ai-created");
+        Tag aiTag;
+        if (!aiTags.isEmpty()) {
+            aiTag = aiTags.get(0);
+        } else {
+            aiTag = tagRepository.save(Tag.builder()
+                .name("ai-created")
+                .color("#6366F1")
+                .description("Automatically assigned to artifacts created by AI.")
+                .createdBy(researcher)
+                .build()
+            );
+        }
         artifact.addTag(aiTag);
+        
         artifact = artifactRepository.save(artifact);
+
         draft.setStatus(AIArtifactDraft.DraftStatus.APPROVED);
         draftRepository.save(draft);
         

@@ -16,6 +16,9 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
     // Find tag by name and creator
     Optional<Tag> findByNameAndCreatedBy(String name, User user);
     
+    // Find tag by name - changed to return List to handle duplicates
+    List<Tag> findByName(String name);
+    
     // Search tags by name (case-insensitive, partial match)
     @Query("SELECT t FROM Tag t WHERE LOWER(t.name) LIKE LOWER(CONCAT('%', :name, '%')) AND t.createdBy = :user ORDER BY t.name ASC")
     List<Tag> searchByName(@Param("name") String name, @Param("user") User user);
