@@ -242,7 +242,7 @@ const AIArtifactGenerator = ({ embedded = false }) => {
                 color="warning" 
                 size="small" 
                 variant="text"
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate('/dashboard?tab=Profile')}
               >
                 Go to Profile Settings
               </Button>

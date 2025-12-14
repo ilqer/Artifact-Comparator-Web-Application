@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Typography, Container, Grid, Card, CardContent, Chip, Stack, Divider, CircularProgress, Alert, Dialog, DialogTitle, DialogContent, DialogActions, Button, IconButton, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
-import { CheckCircle, CalendarToday, Assessment, TrendingUp, Close, Assignment, Quiz as QuizIcon, ExpandMore, ExpandLess } from '@mui/icons-material';
-import { studyService } from '../../../services/api';
+import { Box, Typography, Container, Grid, Card, CardContent, Chip, Stack, Divider, CircularProgress, Alert, Dialog, DialogTitle, DialogContent, DialogActions, Button, IconButton, List, ListItem, ListItemText, ListItemIcon, Paper } from '@mui/material';
+import { CheckCircle, CalendarToday, Assessment, TrendingUp, Close, Assignment, Quiz as QuizIcon, ExpandMore, ExpandLess, Visibility } from '@mui/icons-material';
+import { studyService, quizSubmissionService, gradingService, evaluationService } from '../../../services/api';
 
 const ParticipantHistory = () => {
   const [historyData, setHistoryData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedStudy, setSelectedStudy] = useState(null);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [taskDetails, setTaskDetails] = useState(null);
+  const [loadingTaskDetails, setLoadingTaskDetails] = useState(false);
   const [openModal, setOpenModal] = useState(false);
+  const [openTaskModal, setOpenTaskModal] = useState(false);
   const [expandedStudies, setExpandedStudies] = useState({});
 
   const handleOpenSummary = (study) => {
@@ -19,6 +23,35 @@ const ParticipantHistory = () => {
   const handleCloseModal = () => {
     setOpenModal(false);
     setSelectedStudy(null);
+  };
+
+  const handleOpenTaskDetails = async (task) => {
+    setSelectedTask(task);
+    setOpenTaskModal(true);
+    setLoadingTaskDetails(true);
+    
+    try {
+      if (task.taskType === 'QUIZ') {
+        // Fetch quiz submission details
+        const response = await quizSubmissionService.getSubmissionResult(task.taskId);
+        setTaskDetails(response.data);
+      } else if (task.taskType === 'EVALUATION') {
+        // Fetch evaluation submission details
+        const response = await evaluationService.getSubmission(task.taskId);
+        setTaskDetails(response.data);
+      }
+    } catch (err) {
+      console.error('Error fetching task details:', err);
+      setTaskDetails({ error: 'Failed to load task details' });
+    } finally {
+      setLoadingTaskDetails(false);
+    }
+  };
+
+  const handleCloseTaskModal = () => {
+    setOpenTaskModal(false);
+    setSelectedTask(null);
+    setTaskDetails(null);
   };
 
   const toggleStudyExpansion = (studyId) => {
@@ -205,12 +238,19 @@ const ParticipantHistory = () => {
                           {study.completedTasks.map((task, idx) => (
                             <ListItem 
                               key={idx}
+                              button
+                              onClick={() => handleOpenTaskDetails(task)}
                               sx={{ 
                                 mb: 1, 
                                 bgcolor: 'background.paper',
                                 border: 1,
                                 borderColor: 'divider',
-                                borderRadius: 1
+                                borderRadius: 1,
+                                cursor: 'pointer',
+                                '&:hover': {
+                                  bgcolor: 'action.hover',
+                                  borderColor: 'primary.main'
+                                }
                               }}
                             >
                               <ListItemIcon>
@@ -250,6 +290,9 @@ const ParticipantHistory = () => {
                                   </Typography>
                                 }
                               />
+                              <ListItemIcon>
+                                <Visibility color="action" />
+                              </ListItemIcon>
                             </ListItem>
                           ))}
                         </List>
@@ -346,6 +389,278 @@ const ParticipantHistory = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCloseModal} variant="contained">
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Task Details Modal */}
+      <Dialog 
+        open={openTaskModal} 
+        onClose={handleCloseTaskModal}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="h6">Task Details</Typography>
+            <IconButton onClick={handleCloseTaskModal} size="small">
+              <Close />
+            </IconButton>
+          </Box>
+        </DialogTitle>
+        <DialogContent dividers>
+          {loadingTaskDetails ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : taskDetails?.error ? (
+            <Alert severity="error">{taskDetails.error}</Alert>
+          ) : selectedTask ? (
+            <Stack spacing={3}>
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>Task Title</Typography>
+                <Typography variant="h6">{selectedTask.taskTitle}</Typography>
+              </Box>
+
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>Task Type</Typography>
+                <Chip 
+                  label={selectedTask.taskType} 
+                  color={selectedTask.taskType === 'EVALUATION' ? 'primary' : 'secondary'}
+                  size="small"
+                />
+              </Box>
+
+              {selectedTask.score != null && (
+                <Box>
+                  <Typography variant="subtitle2" color="text.secondary" gutterBottom>Score</Typography>
+                  <Typography variant="h5" color="success.main">{selectedTask.score}</Typography>
+                </Box>
+              )}
+
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>Status</Typography>
+                <Chip label={selectedTask.status || 'UNKNOWN'} size="small" />
+              </Box>
+
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>Completed At</Typography>
+                <Typography variant="body1">
+                  {selectedTask.completedAt ? new Date(selectedTask.completedAt).toLocaleString() : 'N/A'}
+                </Typography>
+              </Box>
+
+              <Divider />
+
+              {selectedTask.taskType === 'QUIZ' && taskDetails?.questions && (
+                <Box>
+                  <Typography variant="subtitle2" color="text.secondary" gutterBottom>Your Answers</Typography>
+                  <Stack spacing={2} sx={{ mt: 2 }}>
+                    {taskDetails.questions.map((question, idx) => (
+                      <Box 
+                        key={idx} 
+                        sx={{ 
+                          p: 2, 
+                          border: 1, 
+                          borderColor: 'divider', 
+                          borderRadius: 1,
+                          bgcolor: 'background.paper'
+                        }}
+                      >
+                        <Typography variant="body2" fontWeight={600} gutterBottom>
+                          Q{idx + 1}: {question.questionText}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                          Your Answer: <strong>{question.userAnswer || 'No answer provided'}</strong>
+                        </Typography>
+                        {question.correctAnswer && (
+                          <Typography variant="body2" color="success.main" sx={{ mt: 0.5 }}>
+                            Correct Answer: <strong>{question.correctAnswer}</strong>
+                          </Typography>
+                        )}
+                        {question.isCorrect != null && (
+                          <Chip 
+                            label={question.isCorrect ? 'Correct' : 'Incorrect'} 
+                            color={question.isCorrect ? 'success' : 'error'}
+                            size="small"
+                            sx={{ mt: 1 }}
+                          />
+                        )}
+                      </Box>
+                    ))}
+                  </Stack>
+                </Box>
+              )}
+
+              {selectedTask.taskType === 'EVALUATION' && taskDetails && (
+                <Box>
+                  <Typography variant="subtitle2" color="text.secondary" gutterBottom>Evaluation Details</Typography>
+                  <Stack spacing={2} sx={{ mt: 2 }}>
+                    {taskDetails.timeSpentSeconds != null && (
+                      <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                        <Typography variant="body2" fontWeight={600}>Time Spent</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {Math.floor(taskDetails.timeSpentSeconds / 60)} minutes {taskDetails.timeSpentSeconds % 60} seconds
+                        </Typography>
+                      </Box>
+                    )}
+
+                    {taskDetails.answers && typeof taskDetails.answers === 'object' && Object.keys(taskDetails.answers).length > 0 && (
+                      <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                        <Typography variant="body2" fontWeight={600} gutterBottom>Your Answers</Typography>
+                        <Stack spacing={1.5} sx={{ mt: 1 }}>
+                          {Object.entries(taskDetails.answers).map(([key, value], idx) => (
+                            <Box key={idx} sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1, borderLeft: 3, borderColor: 'primary.main' }}>
+                              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                                {key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}
+                              </Typography>
+                              <Typography variant="body2" sx={{ mt: 0.5 }}>
+                                {typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}
+                              </Typography>
+                            </Box>
+                          ))}
+                        </Stack>
+                      </Box>
+                    )}
+
+                    {taskDetails.annotationsSnapshot && typeof taskDetails.annotationsSnapshot === 'object' && (() => {
+                      const nonEmptyAnnotations = Object.entries(taskDetails.annotationsSnapshot).filter(([key, annotations]) => 
+                        Array.isArray(annotations) && annotations.length > 0
+                      );
+                      return nonEmptyAnnotations.length > 0 && (
+                        <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                          <Typography variant="body2" fontWeight={600} gutterBottom>Annotations</Typography>
+                          <Stack spacing={1.5} sx={{ mt: 1 }}>
+                            {nonEmptyAnnotations.map(([key, annotations], idx) => (
+                              <Box key={idx} sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
+                                <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                                  Artifact {key}
+                                </Typography>
+                                {annotations.map((annotation, aIdx) => (
+                                  <Box key={aIdx} sx={{ mt: 1, p: 1, bgcolor: 'background.paper', borderRadius: 0.5 }}>
+                                    <Typography variant="body2" fontSize="0.8rem">
+                                      {annotation.text || annotation.comment || JSON.stringify(annotation)}
+                                    </Typography>
+                                  </Box>
+                                ))}
+                              </Box>
+                            ))}
+                          </Stack>
+                        </Box>
+                      );
+                    })()}
+
+                    {taskDetails.snapshotDecision && (
+                      <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                        <Typography variant="body2" fontWeight={600}>Your Decision</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          <strong>{taskDetails.snapshotDecision}</strong>
+                        </Typography>
+                        {taskDetails.snapshotExplanation && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                            Explanation: {taskDetails.snapshotExplanation}
+                          </Typography>
+                        )}
+                        {taskDetails.snapshotConfidence && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Confidence: {taskDetails.snapshotConfidence}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
+
+                    {taskDetails.cloneRelationship && (
+                      <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                        <Typography variant="body2" fontWeight={600}>Clone Analysis</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Relationship: <strong>{taskDetails.cloneRelationship}</strong>
+                        </Typography>
+                        {taskDetails.cloneSimilarity != null && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Similarity: {(taskDetails.cloneSimilarity * 100).toFixed(1)}%
+                          </Typography>
+                        )}
+                        {taskDetails.cloneNotes && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Notes: {taskDetails.cloneNotes}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
+
+                    {taskDetails.bugSeverity && (
+                      <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                        <Typography variant="body2" fontWeight={600}>Bug Report</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Severity: <strong>{taskDetails.bugSeverity}</strong>
+                        </Typography>
+                        {taskDetails.bugCategory && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Category: {taskDetails.bugCategory}
+                          </Typography>
+                        )}
+                        {taskDetails.bugReproducible && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Reproducible: {taskDetails.bugReproducible}
+                          </Typography>
+                        )}
+                        {taskDetails.bugNotes && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Notes: {taskDetails.bugNotes}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
+
+                    {taskDetails.solidViolatedPrinciple && (
+                      <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                        <Typography variant="body2" fontWeight={600}>SOLID Violation</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Principle: <strong>{taskDetails.solidViolatedPrinciple}</strong>
+                        </Typography>
+                        {taskDetails.solidViolationSeverity && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Severity: {taskDetails.solidViolationSeverity}
+                          </Typography>
+                        )}
+                        {taskDetails.solidExplanation && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Explanation: {taskDetails.solidExplanation}
+                          </Typography>
+                        )}
+                        {taskDetails.solidSuggestedFix && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Suggested Fix: {taskDetails.solidSuggestedFix}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
+
+                    {taskDetails.reviewerStatus && (
+                      <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                        <Typography variant="body2" fontWeight={600}>Reviewer Feedback</Typography>
+                        <Chip label={taskDetails.reviewerStatus} size="small" sx={{ mt: 1 }} />
+                        {taskDetails.reviewerQualityScore != null && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                            Quality Score: {taskDetails.reviewerQualityScore}/10
+                          </Typography>
+                        )}
+                        {taskDetails.reviewerNotes && (
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Notes: {taskDetails.reviewerNotes}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
+                  </Stack>
+                </Box>
+              )}
+            </Stack>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseTaskModal} variant="contained">
             Close
           </Button>
         </DialogActions>
