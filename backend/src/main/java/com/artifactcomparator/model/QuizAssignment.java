@@ -73,6 +73,10 @@ public class QuizAssignment {
 
     @Column(name = "passed")
     private Boolean passed; // Whether the participant passed based on threshold
+    
+    @Enumerated(EnumType.STRING)
+    @Column(name = "level")
+    private ParticipantLevel level; // Participant level for competency quizzes
 
     @Column(columnDefinition = "TEXT")
     private String notes; // Optional notes from researcher

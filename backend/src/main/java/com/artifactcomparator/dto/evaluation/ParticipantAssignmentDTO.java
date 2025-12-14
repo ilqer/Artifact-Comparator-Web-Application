@@ -27,4 +27,5 @@ public class ParticipantAssignmentDTO {
     private LocalDateTime completedAt;
     private Integer completedCount;
     private Integer totalCount;
+    private String participantLevel; // BEGINNER, INTERMEDIATE, ADVANCED or null
 }

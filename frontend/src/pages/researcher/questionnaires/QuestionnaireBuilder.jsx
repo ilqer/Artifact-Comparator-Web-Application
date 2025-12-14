@@ -77,6 +77,8 @@ const QuestionnaireBuilder = () => {
         })),
         // UC4-2: Load scoring configuration
         passingThreshold: response.data.passingThreshold,
+        intermediateThreshold: response.data.intermediateThreshold,
+        advancedThreshold: response.data.advancedThreshold,
         timeLimitMinutes: response.data.timeLimitMinutes,
         showCorrectAnswers: response.data.showCorrectAnswers !== false,
         randomizeQuestions: response.data.randomizeQuestions || false,
@@ -253,18 +255,43 @@ const QuestionnaireBuilder = () => {
         }
       }
       
-      // Validate scoring configuration
-      if (questionnaire.passingThreshold === null || questionnaire.passingThreshold === undefined) {
-        setError('Passing threshold is required');
-        setCurrentTab(2);
-        return;
-      }
-      if (Number.isNaN(Number(questionnaire.passingThreshold)) ||
-          questionnaire.passingThreshold < 1 ||
-          questionnaire.passingThreshold > 100) {
-        setError('Passing threshold must be between 1 and 100');
-        setCurrentTab(2);
-        return;
+      // Validate scoring configuration based on quiz type
+      if (questionnaire.type === 'COMPETENCY') {
+        if (questionnaire.passingThreshold === null || questionnaire.passingThreshold === undefined) {
+          setError('Passing threshold is required for competency quizzes');
+          setCurrentTab(2);
+          return;
+        }
+        if (Number.isNaN(Number(questionnaire.passingThreshold)) ||
+            questionnaire.passingThreshold < 1 ||
+            questionnaire.passingThreshold > 100) {
+          setError('Passing threshold must be between 1 and 100');
+          setCurrentTab(2);
+          return;
+        }
+        
+        // Validate level thresholds
+        if (questionnaire.intermediateThreshold !== null && questionnaire.intermediateThreshold !== undefined) {
+          if (questionnaire.intermediateThreshold < questionnaire.passingThreshold) {
+            setError('Intermediate threshold must be greater than or equal to passing threshold');
+            setCurrentTab(2);
+            return;
+          }
+        }
+        
+        if (questionnaire.advancedThreshold !== null && questionnaire.advancedThreshold !== undefined) {
+          const minAdvanced = questionnaire.intermediateThreshold || questionnaire.passingThreshold;
+          if (questionnaire.advancedThreshold < minAdvanced) {
+            setError('Advanced threshold must be greater than or equal to intermediate threshold (or passing threshold if no intermediate)');
+            setCurrentTab(2);
+            return;
+          }
+        }
+      } else {
+        // BACKGROUND quiz - clear thresholds
+        questionnaire.passingThreshold = null;
+        questionnaire.intermediateThreshold = null;
+        questionnaire.advancedThreshold = null;
       }
       
       if (questionnaire.timeLimitMinutes !== null && questionnaire.timeLimitMinutes < 1) {
@@ -337,6 +364,8 @@ const QuestionnaireBuilder = () => {
           points: q.points
         })),
         passingThreshold: response.data.passingThreshold,
+        intermediateThreshold: response.data.intermediateThreshold,
+        advancedThreshold: response.data.advancedThreshold,
         timeLimitMinutes: response.data.timeLimitMinutes,
         showCorrectAnswers: response.data.showCorrectAnswers !== false,
         randomizeQuestions: response.data.randomizeQuestions || false,
@@ -604,7 +633,8 @@ const QuestionnaireBuilder = () => {
           <QuestionnaireConfigForm
             config={{
               ...questionnaire,
-              totalPoints
+              totalPoints,
+              type: questionnaire.type
             }}
             onChange={handleConfigChange}
           />

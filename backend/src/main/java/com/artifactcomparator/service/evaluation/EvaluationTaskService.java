@@ -515,17 +515,37 @@ public class EvaluationTaskService {
         if (study == null || participant == null) {
             return;
         }
-        boolean hasPassed = quizAssignmentRepository.existsByStudyIdAndParticipantIdAndStatusAndPassed(
-                study.getId(),
-                participant.getId(),
-                QuizAssignment.AssignmentStatus.COMPLETED,
-                Boolean.TRUE
-        );
-        if (!hasPassed) {
+        
+        // Find the quiz assignment for this study and participant
+        java.util.Optional<QuizAssignment> assignmentOpt = quizAssignmentRepository
+                .findByStudyIdAndParticipantIdAndStatus(
+                        study.getId(),
+                        participant.getId(),
+                        QuizAssignment.AssignmentStatus.COMPLETED
+                );
+        
+        if (assignmentOpt.isEmpty()) {
             String displayName = participant.getFullName() != null ? participant.getFullName() : participant.getEmail();
             throw new IllegalStateException(
-                    String.format("%s must complete and pass the study quiz before receiving evaluation tasks",
+                    String.format("%s must complete the study quiz before receiving evaluation tasks",
                             displayName != null ? displayName : "This participant"));
+        }
+        
+        QuizAssignment assignment = assignmentOpt.get();
+        
+        // Apply different eligibility rules based on quiz type
+        com.artifactcomparator.model.Questionnaire questionnaire = assignment.getQuestionnaire();
+        if (questionnaire.getType() == com.artifactcomparator.model.Questionnaire.QuestionnaireType.COMPETENCY) {
+            // COMPETENCY quiz: require quizPassed == true
+            if (!Boolean.TRUE.equals(assignment.getPassed())) {
+                String displayName = participant.getFullName() != null ? participant.getFullName() : participant.getEmail();
+                throw new IllegalStateException(
+                        String.format("%s must pass the competency quiz before receiving evaluation tasks",
+                                displayName != null ? displayName : "This participant"));
+            }
+        } else {
+            // BACKGROUND quiz: require quizCompleted == true (assignment status is COMPLETED)
+            // This is already checked above, so participant is eligible
         }
     }
 
@@ -667,6 +687,26 @@ public class EvaluationTaskService {
     }
 
     private ParticipantAssignmentDTO convertAssignmentToDTO(ParticipantTaskAssignment assignment) {
+        // Get participant level from latest completed quiz assignment
+        String participantLevel = null;
+        if (assignment.getEvaluationTask().getStudy() != null) {
+            java.util.Optional<QuizAssignment> latestQuiz = quizAssignmentRepository
+                    .findTopByStudyIdAndParticipantIdAndStatusOrderByCompletedAtDesc(
+                            assignment.getEvaluationTask().getStudy().getId(),
+                            assignment.getParticipant().getId(),
+                            QuizAssignment.AssignmentStatus.COMPLETED
+                    );
+            
+            if (latestQuiz.isPresent() && Boolean.TRUE.equals(latestQuiz.get().getPassed())) {
+                if (latestQuiz.get().getLevel() != null) {
+                    participantLevel = latestQuiz.get().getLevel().name();
+                } else {
+                    // Default to BEGINNER if level is null but quiz passed
+                    participantLevel = "BEGINNER";
+                }
+            }
+        }
+        
         return ParticipantAssignmentDTO.builder()
             .id(assignment.getId())
             .evaluationTaskId(assignment.getEvaluationTask().getId())
@@ -683,6 +723,7 @@ public class EvaluationTaskService {
             .completedAt(assignment.getSubmittedAt())
             .completedCount(null)  // TODO: Calculate from responses when implemented
             .totalCount(null)  // TODO: Calculate from task artifacts when implemented
+            .participantLevel(participantLevel)
             .build();
     }
 

@@ -28,10 +28,17 @@ public class QuestionnaireImportDTO {
     @NotEmpty(message = "Questions array cannot be empty")
     private List<QuestionImportDTO> questions;
 
-    @NotNull(message = "Passing threshold is required")
     @DecimalMin(value = "1.0", message = "Passing threshold must be at least 1%")
     @DecimalMax(value = "100.0", message = "Passing threshold cannot exceed 100%")
     private Double passingThreshold;
+    
+    @DecimalMin(value = "1.0", message = "Intermediate threshold must be at least 1%")
+    @DecimalMax(value = "100.0", message = "Intermediate threshold cannot exceed 100%")
+    private Double intermediateThreshold;
+    
+    @DecimalMin(value = "1.0", message = "Advanced threshold must be at least 1%")
+    @DecimalMax(value = "100.0", message = "Advanced threshold cannot exceed 100%")
+    private Double advancedThreshold;
 
     private Integer timeLimitMinutes;
     private Boolean showCorrectAnswers = true;

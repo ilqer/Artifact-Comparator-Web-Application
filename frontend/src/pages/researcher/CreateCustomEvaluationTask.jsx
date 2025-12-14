@@ -98,14 +98,18 @@ const CreateCustomEvaluationTask = () => {
       const activeStatuses = new Set(['ENROLLED', 'IN_PROGRESS', 'COMPLETED']);
       const participantUsers = (response.data || [])
         .filter((enrollment) => activeStatuses.has(enrollment.status))
-        .map((enrollment) => ({
-          id: enrollment.participantId,
-          fullName: enrollment.participantName,
-          email: enrollment.participantEmail,
-          quizPassed: Boolean(enrollment.quizPassed),
-          quizCompleted: Boolean(enrollment.quizCompleted),
-          quizScore: enrollment.quizScore,
-        }));
+        .map((enrollment) => {
+          console.log('Participant level from API:', enrollment.participantLevel);
+          return {
+            id: enrollment.participantId,
+            fullName: enrollment.participantName,
+            email: enrollment.participantEmail,
+            quizPassed: Boolean(enrollment.quizPassed),
+            quizCompleted: Boolean(enrollment.quizCompleted),
+            quizScore: enrollment.quizScore,
+            participantLevel: enrollment.participantLevel,
+          };
+        });
       setParticipants(participantUsers);
       setTask((prev) => {
         if (!prev.participantIds?.length) return prev;
@@ -145,14 +149,18 @@ const CreateCustomEvaluationTask = () => {
         const activeStatuses = new Set(['ENROLLED', 'IN_PROGRESS', 'COMPLETED']);
         const participantUsers = (enrollmentsResp.data || [])
           .filter((enrollment) => activeStatuses.has(enrollment.status))
-          .map((enrollment) => ({
-            id: enrollment.participantId || enrollment.id,
-            fullName: enrollment.participantName || enrollment.fullName,
-            email: enrollment.participantEmail || enrollment.email,
-            quizPassed: Boolean(enrollment.quizPassed),
-            quizCompleted: Boolean(enrollment.quizCompleted),
-            quizScore: enrollment.quizScore,
-          }));
+          .map((enrollment) => {
+            console.log('Participant level from API:', enrollment.participantLevel);
+            return {
+              id: enrollment.participantId || enrollment.id,
+              fullName: enrollment.participantName || enrollment.fullName,
+              email: enrollment.participantEmail || enrollment.email,
+              quizPassed: Boolean(enrollment.quizPassed),
+              quizCompleted: Boolean(enrollment.quizCompleted),
+              quizScore: enrollment.quizScore,
+              participantLevel: enrollment.participantLevel,
+            };
+          });
 
         setParticipants(participantUsers);
         setTask((prev) => {
@@ -197,7 +205,8 @@ const CreateCustomEvaluationTask = () => {
       email: participant.email,
       quizPassed: participant.quizPassed,
       quizCompleted: participant.quizCompleted,
-      quizScore: participant.quizScore
+      quizScore: participant.quizScore,
+      participantLevel: participant.participantLevel
     }));
   }, [participants]);
 
@@ -796,23 +805,36 @@ const CreateCustomEvaluationTask = () => {
                               {participant.email}
                             </Typography>
                           </Box>
-                          <Chip
-                            size="small"
-                            color={
-                              participant.quizPassed
-                                ? 'success'
-                                : participant.quizCompleted
-                                  ? 'error'
-                                  : 'warning'
-                            }
-                            label={
-                              participant.quizPassed
-                                ? 'Quiz Passed'
-                                : participant.quizCompleted
-                                  ? `Failed ${participant.quizScore ? participant.quizScore.toFixed(1) : '0'}%`
-                                  : 'Quiz Pending'
-                            }
-                          />
+                          <Box sx={{ display: 'flex', gap: 1 }}>
+                            <Chip
+                              size="small"
+                              color={
+                                participant.quizPassed
+                                  ? 'success'
+                                  : participant.quizCompleted
+                                    ? 'error'
+                                    : 'warning'
+                              }
+                              label={
+                                participant.quizPassed
+                                  ? 'Quiz Passed'
+                                  : participant.quizCompleted
+                                    ? `Failed ${participant.quizScore ? participant.quizScore.toFixed(1) : '0'}%`
+                                    : 'Quiz Pending'
+                              }
+                            />
+                            {participant.quizPassed && (
+                              <Chip
+                                size="small"
+                                variant="outlined"
+                                color={
+                                  participant.participantLevel === 'ADVANCED' ? 'success' :
+                                  participant.participantLevel === 'INTERMEDIATE' ? 'warning' : 'info'
+                                }
+                                label={participant.participantLevel ?? (participant.quizPassed ? 'BEGINNER' : null)}
+                              />
+                            )}
+                          </Box>
                         </Stack>
                       </MenuItem>
                     ))}

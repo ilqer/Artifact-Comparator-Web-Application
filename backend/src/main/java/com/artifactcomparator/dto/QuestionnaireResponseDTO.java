@@ -28,6 +28,8 @@ public class QuestionnaireResponseDTO {
     
     // UC4-2: Scoring Configuration
     private Double passingThreshold;
+    private Double intermediateThreshold;
+    private Double advancedThreshold;
     private Integer timeLimitMinutes;
     private Integer totalPoints;
     private Boolean showCorrectAnswers;

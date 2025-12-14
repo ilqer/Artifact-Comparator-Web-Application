@@ -86,14 +86,18 @@ const EvaluationTaskParticipants = () => {
         const activeStatuses = new Set(['ENROLLED', 'IN_PROGRESS', 'COMPLETED']);
         const participantUsers = (enrollmentsResp.data || [])
           .filter((enrollment) => activeStatuses.has(enrollment.status))
-          .map((enrollment) => ({
-            id: enrollment.participantId,
-            fullName: enrollment.participantName,
-            email: enrollment.participantEmail,
-            quizPassed: Boolean(enrollment.quizPassed),
-            quizCompleted: Boolean(enrollment.quizCompleted),
-            quizScore: enrollment.quizScore,
-          }));
+          .map((enrollment) => {
+            console.log('Participant level from API:', enrollment.participantLevel);
+            return {
+              id: enrollment.participantId,
+              fullName: enrollment.participantName,
+              email: enrollment.participantEmail,
+              quizPassed: Boolean(enrollment.quizPassed),
+              quizCompleted: Boolean(enrollment.quizCompleted),
+              quizScore: enrollment.quizScore,
+              participantLevel: enrollment.participantLevel,
+            };
+          });
         const assignedIds = new Set(assignmentData.map((a) => a.participantId));
         const available = participantUsers.filter((p) => !assignedIds.has(p.id));
         setAvailableParticipants(available);
@@ -431,23 +435,36 @@ const EvaluationTaskParticipants = () => {
                             {p.email}
                           </Typography>
                         </Box>
-                        <Chip
-                          size="small"
-                          color={
-                            p.quizPassed
-                              ? 'success'
-                              : p.quizCompleted
-                                ? 'error'
-                                : 'warning'
-                          }
-                          label={
-                            p.quizPassed
-                              ? 'Quiz Passed'
-                              : p.quizCompleted
-                                ? `Failed ${p.quizScore ? p.quizScore.toFixed(1) : '0'}%`
-                                : 'Quiz Pending'
-                          }
-                        />
+                        <Box sx={{ display: 'flex', gap: 1 }}>
+                          <Chip
+                            size="small"
+                            color={
+                              p.quizPassed
+                                ? 'success'
+                                : p.quizCompleted
+                                  ? 'error'
+                                  : 'warning'
+                            }
+                            label={
+                              p.quizPassed
+                                ? 'Quiz Passed'
+                                : p.quizCompleted
+                                  ? `Failed ${p.quizScore ? p.quizScore.toFixed(1) : '0'}%`
+                                  : 'Quiz Pending'
+                            }
+                          />
+                          {p.quizPassed && (
+                            <Chip
+                              size="small"
+                              variant="outlined"
+                              color={
+                                p.participantLevel === 'ADVANCED' ? 'success' :
+                                p.participantLevel === 'INTERMEDIATE' ? 'warning' : 'info'
+                              }
+                              label={p.participantLevel ?? (p.quizPassed ? 'BEGINNER' : null)}
+                            />
+                          )}
+                        </Box>
                       </Stack>
                     </MenuItem>
                   ))}

@@ -24,8 +24,9 @@ const QuestionnaireConfigForm = ({ config, onChange }) => {
           <TextField
             label="Passing Threshold"
             type="number"
-            required
-            value={config.passingThreshold ?? ''}
+            required={config.type === 'COMPETENCY'}
+            disabled={config.type === 'BACKGROUND'}
+            value={config.type === 'BACKGROUND' ? '' : (config.passingThreshold ?? '')}
             onChange={(e) => {
               const { value } = e.target;
               if (value === '') {
@@ -49,9 +50,76 @@ const QuestionnaireConfigForm = ({ config, onChange }) => {
               max: 100,
               step: 0.1
             }}
-            helperText="Required. Minimum passing percentage between 1 and 100."
+            helperText={config.type === 'COMPETENCY' ? "Required. Minimum passing percentage between 1 and 100." : "Not applicable for background quizzes."}
             fullWidth
           />
+
+          {/* Level Thresholds - Only for COMPETENCY quizzes */}
+          {config.type === 'COMPETENCY' && (
+            <>
+              <TextField
+                label="Intermediate Level Threshold"
+                type="number"
+                value={config.intermediateThreshold ?? ''}
+                onChange={(e) => {
+                  const { value } = e.target;
+                  if (value === '') {
+                    handleChange('intermediateThreshold', null);
+                    return;
+                  }
+                  const parsed = parseFloat(value);
+                  handleChange('intermediateThreshold', Number.isNaN(parsed) ? null : parsed);
+                }}
+                placeholder="e.g., 80"
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <GradeIcon />
+                    </InputAdornment>
+                  ),
+                  endAdornment: <InputAdornment position="end">%</InputAdornment>,
+                }}
+                inputProps={{
+                  min: config.passingThreshold || 1,
+                  max: 100,
+                  step: 0.1
+                }}
+                helperText="Optional. Minimum score for intermediate level classification."
+                fullWidth
+              />
+
+              <TextField
+                label="Advanced Level Threshold"
+                type="number"
+                value={config.advancedThreshold ?? ''}
+                onChange={(e) => {
+                  const { value } = e.target;
+                  if (value === '') {
+                    handleChange('advancedThreshold', null);
+                    return;
+                  }
+                  const parsed = parseFloat(value);
+                  handleChange('advancedThreshold', Number.isNaN(parsed) ? null : parsed);
+                }}
+                placeholder="e.g., 90"
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <GradeIcon />
+                    </InputAdornment>
+                  ),
+                  endAdornment: <InputAdornment position="end">%</InputAdornment>,
+                }}
+                inputProps={{
+                  min: config.intermediateThreshold || config.passingThreshold || 1,
+                  max: 100,
+                  step: 0.1
+                }}
+                helperText="Optional. Minimum score for advanced level classification."
+                fullWidth
+              />
+            </>
+          )}
 
           {/* Time Limit */}
           <TextField

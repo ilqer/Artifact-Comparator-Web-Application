@@ -56,6 +56,12 @@ public class Questionnaire {
     @Column(name = "passing_threshold")
     private Double passingThreshold; // Percentage (0-100)
     
+    @Column(name = "intermediate_threshold")
+    private Double intermediateThreshold; // Percentage (0-100)
+    
+    @Column(name = "advanced_threshold")
+    private Double advancedThreshold; // Percentage (0-100)
+    
     @Column(name = "time_limit_minutes")
     private Integer timeLimitMinutes; // Time limit in minutes, null = no limit
     

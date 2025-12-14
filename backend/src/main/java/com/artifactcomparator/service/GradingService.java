@@ -37,6 +37,7 @@ public class GradingService {
     private final QuestionRepository questionRepository;
     private final QuestionOptionRepository questionOptionRepository;
     private final UserRepository userRepository;
+    private final QuizAssignmentRepository quizAssignmentRepository;
     private final NotificationService notificationService;
 
     /**
@@ -124,6 +125,13 @@ public class GradingService {
             submission.markAsGraded();
             QuizAssignment assignment = submission.getQuizAssignment();
             assignment.complete(submission.getFinalScore(), submission.getPassed());
+            
+            // Set level AFTER complete() call
+            ParticipantLevel level = determineLevel(submission.getFinalScore(), submission.getQuestionnaire(), submission.getPassed());
+            assignment.setLevel(level);
+            
+            // Save assignment to persist level
+            quizAssignmentRepository.save(assignment);
         }
 
         submissionRepository.save(submission);
@@ -302,10 +310,16 @@ public class GradingService {
         if (request.getReturnToParticipant()) {
             submission.returnToParticipant();
 
-            // Update quiz assignment with final score
+            // Update quiz assignment with final score and level
             QuizAssignment assignment = submission.getQuizAssignment();
             assignment.complete(submission.getFinalScore(), submission.getPassed());
-            // Note: QuizAssignment should be saved via cascade or explicitly
+            
+            // Set level AFTER complete() call
+            ParticipantLevel level = determineLevel(submission.getFinalScore(), submission.getQuestionnaire(), submission.getPassed());
+            assignment.setLevel(level);
+            
+            // Explicitly save assignment to persist level
+            quizAssignmentRepository.save(assignment);
 
             // Notify participant
             notificationService.createNotification(
@@ -838,6 +852,31 @@ public class GradingService {
                 .questionsRequiringGrading((int) questionsRequiringGrading)
                 .totalQuestions(submission.getAnswers().size())
                 .build();
+    }
+
+    private ParticipantLevel determineLevel(Double score, Questionnaire questionnaire, Boolean passed) {
+        if (score == null || passed == null || !passed) {
+            return null;
+        }
+        
+        // Only determine level for COMPETENCY quizzes
+        if (questionnaire.getType() != Questionnaire.QuestionnaireType.COMPETENCY) {
+            return null;
+        }
+        
+        log.debug("Determining level for score: {}, advancedThreshold: {}, intermediateThreshold: {}", 
+                score, questionnaire.getAdvancedThreshold(), questionnaire.getIntermediateThreshold());
+        
+        if (questionnaire.getAdvancedThreshold() != null && score >= questionnaire.getAdvancedThreshold()) {
+            log.debug("Assigning ADVANCED level");
+            return ParticipantLevel.ADVANCED;
+        } else if (questionnaire.getIntermediateThreshold() != null && score >= questionnaire.getIntermediateThreshold()) {
+            log.debug("Assigning INTERMEDIATE level");
+            return ParticipantLevel.INTERMEDIATE;
+        } else {
+            log.debug("Assigning BEGINNER level");
+            return ParticipantLevel.BEGINNER;
+        }
     }
 
     private User getCurrentUser() {
