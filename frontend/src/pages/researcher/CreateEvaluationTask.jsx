@@ -24,7 +24,7 @@ const CreateEvaluationTask = () => {
     name: '',
     description: '',
     artifactType: 'BUG_REPORT',
-    layoutMode: 'SINGLE_PANEL',
+    layoutMode: 'SINGLE',
     comparisonMode: 'TEXTUAL',
     criteriaItems: []
   });
@@ -491,7 +491,8 @@ const CreateEvaluationTask = () => {
         artifacts: processedArtifacts,
         participantIds: task.participantIds,
         dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null,
-        blindedMode: task.blindedMode
+        blindedMode: task.blindedMode,
+        layoutMode: taskType.layoutMode
       };
 
       await researcherEvaluationService.createTask(taskData);
@@ -544,10 +545,13 @@ const CreateEvaluationTask = () => {
           value={taskType.layoutMode}
           onChange={(e) => setTaskType({ ...taskType, layoutMode: e.target.value })}
         >
-          <MenuItem value="SINGLE_PANEL">Single Panel</MenuItem>
-          <MenuItem value="TWO_PANEL">Two Panel</MenuItem>
-          <MenuItem value="THREE_PANEL">Three Panel</MenuItem>
+          <MenuItem value="SINGLE">Single Panel</MenuItem>
+          <MenuItem value="SIDE_BY_SIDE">Side-by-Side (Pair Comparison)</MenuItem>
+          <MenuItem value="THREE_WAY">Three Way</MenuItem>
         </Select>
+        <FormHelperText>
+          {taskType.layoutMode === 'SIDE_BY_SIDE' && 'Artifacts will be compared in pairs. Each pair will be shown on a separate page.'}
+        </FormHelperText>
       </FormControl>
 
       <Box sx={{ mt: 3 }}>

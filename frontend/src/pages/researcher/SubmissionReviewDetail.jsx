@@ -217,19 +217,88 @@ const SubmissionReviewDetail = () => {
     : (detail.annotations || []);
   const dynamicCriteria = detail?.dynamicCriteria || [];
   const answers = submission?.answers || {};
+  const isSideBySide = layoutMode === 'SIDE_BY_SIDE' || detail?.task?.layoutMode === 'SIDE_BY_SIDE';
+  const isThreeWay = layoutMode === 'THREE_WAY' || detail?.task?.layoutMode === 'THREE_WAY';
+  const isSingle = layoutMode === 'SINGLE' || detail?.task?.layoutMode === 'SINGLE';
+  const viewerArtifacts = detail?.viewerArtifacts || detail?.artifacts || [];
+  const pairCount = isSideBySide ? Math.ceil(viewerArtifacts.length / 2) : 0;
+  const tripletCount = isThreeWay ? Math.ceil(viewerArtifacts.length / 3) : 0;
+  const singleCount = isSingle ? viewerArtifacts.length : 0;
+  const isGroupedMode = isSideBySide || isThreeWay || isSingle;
+  const groupCount = isSingle ? singleCount : (isThreeWay ? tripletCount : pairCount);
 
   const renderDynamicAnswer = (criterion) => {
-    const value = answers[criterion.id];
-    if (value === null || value === undefined) {
-      return '—';
+    if (isSingle && singleCount > 0) {
+      // For single mode, collect answers for each artifact
+      const singleAnswers = [];
+      for (let i = 0; i < singleCount; i++) {
+        const singleKey = `single_${i}_${criterion.id}`;
+        const value = answers[singleKey];
+        if (value !== null && value !== undefined) {
+          let displayValue = value;
+          if (Array.isArray(value)) {
+            displayValue = value.length ? value.join(', ') : '—';
+          } else if (typeof value === 'boolean') {
+            displayValue = value ? 'Yes' : 'No';
+          } else {
+            displayValue = String(value);
+          }
+          singleAnswers.push({ artifactIndex: i + 1, displayValue });
+        }
+      }
+      return singleAnswers; // Return as array for structured display
+    } else if (isThreeWay && tripletCount > 0) {
+      // For three-way mode, collect answers for each triplet
+      const tripletAnswers = [];
+      for (let i = 0; i < tripletCount; i++) {
+        const tripletKey = `triplet_${i}_${criterion.id}`;
+        const value = answers[tripletKey];
+        if (value !== null && value !== undefined) {
+          let displayValue = value;
+          if (Array.isArray(value)) {
+            displayValue = value.length ? value.join(', ') : '—';
+          } else if (typeof value === 'boolean') {
+            displayValue = value ? 'Yes' : 'No';
+          } else {
+            displayValue = String(value);
+          }
+          tripletAnswers.push(`Triplet ${i + 1}: ${displayValue}`);
+        }
+      }
+      return tripletAnswers.length > 0 ? tripletAnswers.join(' | ') : '—';
+    } else if (isSideBySide && pairCount > 0) {
+      // For side-by-side mode, collect answers for each pair
+      const pairAnswers = [];
+      for (let i = 0; i < pairCount; i++) {
+        const pairKey = `pair_${i}_${criterion.id}`;
+        const value = answers[pairKey];
+        if (value !== null && value !== undefined) {
+          let displayValue = value;
+          if (Array.isArray(value)) {
+            displayValue = value.length ? value.join(', ') : '—';
+          } else if (typeof value === 'boolean') {
+            displayValue = value ? 'Yes' : 'No';
+          } else {
+            displayValue = String(value);
+          }
+          pairAnswers.push(`Pair ${i + 1}: ${displayValue}`);
+        }
+      }
+      return pairAnswers.length > 0 ? pairAnswers.join(' | ') : '—';
+    } else {
+      // Normal mode
+      const value = answers[criterion.id];
+      if (value === null || value === undefined) {
+        return '—';
+      }
+      if (Array.isArray(value)) {
+        return value.length ? value.join(', ') : '—';
+      }
+      if (typeof value === 'boolean') {
+        return value ? 'Yes' : 'No';
+      }
+      return String(value);
     }
-    if (Array.isArray(value)) {
-      return value.length ? value.join(', ') : '—';
-    }
-    if (typeof value === 'boolean') {
-      return value ? 'Yes' : 'No';
-    }
-    return String(value);
   };
 
   const renderScoreValue = (value) => {
@@ -248,7 +317,6 @@ const SubmissionReviewDetail = () => {
     return String(value);
   };
 
-  const viewerArtifacts = detail?.viewerArtifacts || detail?.artifacts || [];
   const annotationArtifacts = viewerArtifacts.map((artifact) => ({
     ...artifact,
     id: artifact.artifactId || artifact.id
@@ -421,27 +489,194 @@ const SubmissionReviewDetail = () => {
             <Paper sx={{ p: 2 }} elevation={0}>
               <Typography variant="h6" fontWeight={600} gutterBottom>
                 Participant Criteria Responses
+                {isSingle && singleCount > 0 && (
+                  <Chip label={`Single Mode (${singleCount} artifacts)`} size="small" color="info" sx={{ ml: 2 }} />
+                )}
+                {isThreeWay && tripletCount > 0 && (
+                  <Chip label={`Three-Way Mode (${tripletCount} triplets)`} size="small" color="info" sx={{ ml: 2 }} />
+                )}
+                {isSideBySide && pairCount > 0 && (
+                  <Chip label={`Side-by-Side Mode (${pairCount} pairs)`} size="small" color="info" sx={{ ml: 2 }} />
+                )}
               </Typography>
               {dynamicCriteria.length > 0 ? (
                 <Stack spacing={2}>
-                  {dynamicCriteria.map((criterion) => (
-                    <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
-                      <Typography variant="subtitle1" fontWeight={600}>
-                        {criterion.name || 'Criterion'}
-                      </Typography>
-                      {criterion.description && (
-                        <Typography variant="body2" color="text.secondary">
-                          {criterion.description}
-                        </Typography>
-                      )}
-                      <Typography variant="body2" sx={{ mt: 1 }}>
-                        <strong>Response:</strong> {renderDynamicAnswer(criterion)}
-                      </Typography>
-                      {criterion.required && (
-                        <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
-                      )}
-                    </Paper>
-                  ))}
+                  {dynamicCriteria.map((criterion) => {
+                    if (isSingle && singleCount > 0) {
+                      // Render single mode answers grouped by artifact
+                      const singleAnswers = [];
+                      for (let i = 0; i < singleCount; i++) {
+                        const singleKey = `single_${i}_${criterion.id}`;
+                        const value = answers[singleKey];
+                        if (value !== null && value !== undefined) {
+                          singleAnswers.push({ artifactIndex: i + 1, value });
+                        }
+                      }
+                      
+                      return (
+                        <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
+                          <Typography variant="subtitle1" fontWeight={600}>
+                            {criterion.name || 'Criterion'}
+                          </Typography>
+                          {criterion.description && (
+                            <Typography variant="body2" color="text.secondary">
+                              {criterion.description}
+                            </Typography>
+                          )}
+                          {singleAnswers.length > 0 ? (
+                            <Stack spacing={1} sx={{ mt: 2 }}>
+                              {singleAnswers.map(({ artifactIndex, value }) => {
+                                let displayValue = value;
+                                if (Array.isArray(value)) {
+                                  displayValue = value.length ? value.join(', ') : '—';
+                                } else if (typeof value === 'boolean') {
+                                  displayValue = value ? 'Yes' : 'No';
+                                } else {
+                                  displayValue = String(value);
+                                }
+                                return (
+                                  <Box key={artifactIndex} sx={{ pl: 2, borderLeft: 2, borderColor: 'info.main' }}>
+                                    <Typography variant="body2">
+                                      <strong>Artifact {artifactIndex}:</strong> {displayValue}
+                                    </Typography>
+                                  </Box>
+                                );
+                              })}
+                            </Stack>
+                          ) : (
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                              No response provided
+                            </Typography>
+                          )}
+                          {criterion.required && (
+                            <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
+                          )}
+                        </Paper>
+                      );
+                    } else if (isThreeWay && tripletCount > 0) {
+                      // Render three-way answers grouped by triplet
+                      const tripletAnswers = [];
+                      for (let i = 0; i < tripletCount; i++) {
+                        const tripletKey = `triplet_${i}_${criterion.id}`;
+                        const value = answers[tripletKey];
+                        if (value !== null && value !== undefined) {
+                          tripletAnswers.push({ tripletIndex: i + 1, value });
+                        }
+                      }
+                      
+                      return (
+                        <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
+                          <Typography variant="subtitle1" fontWeight={600}>
+                            {criterion.name || 'Criterion'}
+                          </Typography>
+                          {criterion.description && (
+                            <Typography variant="body2" color="text.secondary">
+                              {criterion.description}
+                            </Typography>
+                          )}
+                          {tripletAnswers.length > 0 ? (
+                            <Stack spacing={1} sx={{ mt: 2 }}>
+                              {tripletAnswers.map(({ tripletIndex, value }) => {
+                                let displayValue = value;
+                                if (Array.isArray(value)) {
+                                  displayValue = value.length ? value.join(', ') : '—';
+                                } else if (typeof value === 'boolean') {
+                                  displayValue = value ? 'Yes' : 'No';
+                                } else {
+                                  displayValue = String(value);
+                                }
+                                return (
+                                  <Box key={tripletIndex} sx={{ pl: 2, borderLeft: 2, borderColor: 'secondary.main' }}>
+                                    <Typography variant="body2">
+                                      <strong>Triplet {tripletIndex}:</strong> {displayValue}
+                                    </Typography>
+                                  </Box>
+                                );
+                              })}
+                            </Stack>
+                          ) : (
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                              No response provided
+                            </Typography>
+                          )}
+                          {criterion.required && (
+                            <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
+                          )}
+                        </Paper>
+                      );
+                    } else if (isSideBySide && pairCount > 0) {
+                      // Render side-by-side answers grouped by pair
+                      const pairAnswers = [];
+                      for (let i = 0; i < pairCount; i++) {
+                        const pairKey = `pair_${i}_${criterion.id}`;
+                        const value = answers[pairKey];
+                        if (value !== null && value !== undefined) {
+                          pairAnswers.push({ pairIndex: i + 1, value });
+                        }
+                      }
+                      
+                      return (
+                        <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
+                          <Typography variant="subtitle1" fontWeight={600}>
+                            {criterion.name || 'Criterion'}
+                          </Typography>
+                          {criterion.description && (
+                            <Typography variant="body2" color="text.secondary">
+                              {criterion.description}
+                            </Typography>
+                          )}
+                          {pairAnswers.length > 0 ? (
+                            <Stack spacing={1} sx={{ mt: 2 }}>
+                              {pairAnswers.map(({ pairIndex, value }) => {
+                                let displayValue = value;
+                                if (Array.isArray(value)) {
+                                  displayValue = value.length ? value.join(', ') : '—';
+                                } else if (typeof value === 'boolean') {
+                                  displayValue = value ? 'Yes' : 'No';
+                                } else {
+                                  displayValue = String(value);
+                                }
+                                return (
+                                  <Box key={pairIndex} sx={{ pl: 2, borderLeft: 2, borderColor: 'primary.main' }}>
+                                    <Typography variant="body2">
+                                      <strong>Pair {pairIndex}:</strong> {displayValue}
+                                    </Typography>
+                                  </Box>
+                                );
+                              })}
+                            </Stack>
+                          ) : (
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                              No response provided
+                            </Typography>
+                          )}
+                          {criterion.required && (
+                            <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
+                          )}
+                        </Paper>
+                      );
+                    } else {
+                      // Normal mode
+                      return (
+                        <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
+                          <Typography variant="subtitle1" fontWeight={600}>
+                            {criterion.name || 'Criterion'}
+                          </Typography>
+                          {criterion.description && (
+                            <Typography variant="body2" color="text.secondary">
+                              {criterion.description}
+                            </Typography>
+                          )}
+                          <Typography variant="body2" sx={{ mt: 1 }}>
+                            <strong>Response:</strong> {renderDynamicAnswer(criterion)}
+                          </Typography>
+                          {criterion.required && (
+                            <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
+                          )}
+                        </Paper>
+                      );
+                    }
+                  })}
                 </Stack>
               ) : scoresWithCriteria.length > 0 ? (
                 <Table size="small">
