@@ -2,9 +2,14 @@ package com.artifactcomparator.controller.evaluation;
 
 import com.artifactcomparator.dto.evaluation.SubmissionReviewDetailDTO;
 import com.artifactcomparator.dto.reviewer.*;
+import com.artifactcomparator.service.evaluation.ImageStorageService;
 import com.artifactcomparator.service.evaluation.ReviewerEvaluationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -13,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/reviewer")
@@ -22,6 +28,7 @@ import java.util.List;
 public class ReviewerEvaluationController {
 
     private final ReviewerEvaluationService reviewerEvaluationService;
+    private final ImageStorageService imageStorageService;
 
     @GetMapping("/studies/{studyId}/evaluations/{assignmentId}")
     public ResponseEntity<SubmissionReviewDetailDTO> getEvaluationDetail(
@@ -136,6 +143,23 @@ public class ReviewerEvaluationController {
         Long reviewerId = getCurrentUserId(authentication);
         List<ReviewerReviewHistoryDTO> history = reviewerEvaluationService.getReviewHistory(reviewerId);
         return ResponseEntity.ok(history);
+    }
+
+    @GetMapping("/images/{imageId}")
+    public ResponseEntity<Resource> getEvaluationImage(@PathVariable String imageId) {
+        try {
+            UUID uuid = UUID.fromString(imageId);
+            Resource resource = imageStorageService.loadImage(uuid);
+            MediaType mediaType = MediaTypeFactory.getMediaType(resource)
+                    .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+            return ResponseEntity.ok()
+                    .contentType(mediaType)
+                    .header(HttpHeaders.CACHE_CONTROL, "max-age=3600")
+                    .body(resource);
+        } catch (Exception e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     private Long getCurrentUserId(Authentication authentication) {

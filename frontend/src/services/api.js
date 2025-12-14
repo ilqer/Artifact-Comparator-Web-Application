@@ -300,6 +300,11 @@ export const reviewerEvaluationService = {
     api.get(`/api/reviewer/studies/${studyId}/evaluate-comparison`, {
       params: { taskId, ...params },
     }),
+
+  getEvaluationImage: (imageId) =>
+    api.get(`/api/reviewer/images/${imageId}`, {
+      responseType: 'blob',
+    }),
 };
 
 // Researcher Evaluation Service (Task Creation & Management)

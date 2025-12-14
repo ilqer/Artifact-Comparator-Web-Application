@@ -12,11 +12,13 @@ import com.artifactcomparator.model.StudyArtifact;
 import com.artifactcomparator.model.StudyEnrollment;
 import com.artifactcomparator.model.Tag;
 import com.artifactcomparator.model.User;
+import com.artifactcomparator.model.ReviewerAssignment;
 import com.artifactcomparator.repository.ArtifactRepository;
 import com.artifactcomparator.repository.StudyRepository;
 import com.artifactcomparator.repository.StudyArtifactRepository;
 import com.artifactcomparator.repository.StudyEnrollmentRepository;
 import com.artifactcomparator.repository.TagRepository;
+import com.artifactcomparator.repository.ReviewerAssignmentRepository;
 import lombok.RequiredArgsConstructor;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfReader;
@@ -45,6 +47,7 @@ public class ArtifactService {
     private final StudyArtifactRepository studyArtifactRepository;
     private final StudyEnrollmentRepository studyEnrollmentRepository;
     private final TagRepository tagRepository;  // UC2-5: Add TagRepository
+    private final ReviewerAssignmentRepository reviewerAssignmentRepository;
 
     @Value("${app.artifacts.storage-dir}")
     private String storageDir;
@@ -331,11 +334,13 @@ public class ArtifactService {
         // Security check:
         // - Artifact owner (researcher) can always view
         // - Participants can view artifacts that are in studies they're enrolled in
+        // - Reviewers can view artifacts that are in studies they're assigned to review
         boolean isOwner = artifact.getUploadedBy() != null
                 && artifact.getUploadedBy().getId() != null
                 && artifact.getUploadedBy().getId().equals(user.getId());
 
         boolean isParticipantInStudy = false;
+        boolean isReviewerInStudy = false;
 
         if (!isOwner && user.getRole() == User.Role.PARTICIPANT) {
             // Check if artifact is assigned to any study the participant is enrolled in
@@ -355,7 +360,23 @@ public class ArtifactService {
                     .anyMatch(sa -> enrolledStudyIds.contains(sa.getStudy().getId()));
         }
 
-        if (!isOwner && !isParticipantInStudy) {
+        if (!isOwner && user.getRole() == User.Role.REVIEWER) {
+            // Check if artifact is assigned to any study the reviewer is assigned to
+            List<StudyArtifact> assignments = studyArtifactRepository.findByArtifactId(id);
+
+            // Get all studies where the reviewer is assigned
+            List<ReviewerAssignment> reviewerAssignments = reviewerAssignmentRepository.findByReviewerIdOrderByAssignedAtDesc(user.getId());
+            List<Long> assignedStudyIds = reviewerAssignments.stream()
+                    .filter(ra -> ra.getStatus() == ReviewerAssignment.AssignmentStatus.ACCEPTED)
+                    .map(ra -> ra.getStudy().getId())
+                    .collect(Collectors.toList());
+
+            // Check if any of the artifact's assigned studies match the reviewer's assigned studies
+            isReviewerInStudy = assignments.stream()
+                    .anyMatch(sa -> assignedStudyIds.contains(sa.getStudy().getId()));
+        }
+
+        if (!isOwner && !isParticipantInStudy && !isReviewerInStudy) {
             throw new AccessDeniedException("Access denied: You don't have permission to view this artifact");
         }
 
@@ -366,14 +387,15 @@ public class ArtifactService {
         Artifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Artifact not found"));
 
-        // Security check: allow owner, admin, or any participant role
+        // Security check: owner can always download
         boolean isOwner = artifact.getUploadedBy() != null 
                 && artifact.getUploadedBy().getId() != null
                 && artifact.getUploadedBy().getId().equals(user.getId());
         boolean isParticipant = user.getRole() == User.Role.PARTICIPANT;
+        boolean isReviewer = user.getRole() == User.Role.REVIEWER;
         boolean isAdmin = user.getRole() == User.Role.ADMIN;
         
-        if (!isOwner && !isParticipant && !isAdmin) {
+        if (!isOwner && !isParticipant && !isReviewer && !isAdmin) {
             throw new AccessDeniedException("Access denied");
         }
 

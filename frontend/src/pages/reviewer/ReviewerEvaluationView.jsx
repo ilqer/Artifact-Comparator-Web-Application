@@ -224,10 +224,10 @@ const ReviewerEvaluationView = () => {
             elevation={0}
           >
             <Toolbar>
-              <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+              <IconButton edge="start" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
                 <ArrowBack />
               </IconButton>
-              <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
+              <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600, color: 'text.primary' }}>
                 Reviewer Evaluation View
               </Typography>
               <ColorModeSelect />
@@ -646,11 +646,11 @@ const ReviewerEvaluationView = () => {
           elevation={0}
         >
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
+            <IconButton edge="start" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
               <ArrowBack />
             </IconButton>
             <Box sx={{ flexGrow: 1 }}>
-              <Typography variant="h6" noWrap sx={{ fontWeight: 600 }}>
+              <Typography variant="h6" noWrap sx={{ fontWeight: 600, color: 'text.primary' }}>
                 Reviewer Evaluation View
               </Typography>
               {detail && (
