@@ -20,7 +20,7 @@ import SystemSettings from './SystemSettings';
 import ArtifactManagement from './ArtifactManagement'; 
 
 
-const AdminOverview = ({ user, initialTab = 0 }) => {
+const AdminOverview = ({ user, initialTab = 0, onNavigate }) => {
   const [currentTab, setCurrentTab] = useState(initialTab);
 
   const tabTitles = ['Overview', 'Users', 'Studies', 'Artifacts', 'Settings'];
@@ -210,7 +210,7 @@ const AdminOverview = ({ user, initialTab = 0 }) => {
                       cursor: 'pointer',
                       '&:hover': { bgcolor: 'action.hover' },
                     }}
-                    onClick={() => setCurrentTab(1)}
+                    onClick={() => onNavigate?.('Researcher Requests')}
                   >
                     <Typography variant="body2" color="text.secondary">
                       Researcher Requests
@@ -233,7 +233,7 @@ const AdminOverview = ({ user, initialTab = 0 }) => {
                       cursor: 'pointer',
                       '&:hover': { bgcolor: 'action.hover' },
                     }}
-                    onClick={() => setCurrentTab(1)}
+                    onClick={() => onNavigate?.('Reactivation Requests')}
                   >
                     <Typography variant="body2" color="text.secondary">
                       Reactivation Requests

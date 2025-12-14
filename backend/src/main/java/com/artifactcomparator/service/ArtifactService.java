@@ -309,6 +309,19 @@ public class ArtifactService {
                 .build();
 
         Artifact savedEnt = artifactRepository.save(a);
+
+        Tag userCreated = tagRepository.findByNameAndCreatedBy("user-created", user)
+            .orElseGet(() -> tagRepository.save(Tag.builder()
+                .name("user-created")
+                .color("#22C55E")
+                .description("Automatically assigned to artifacts uploaded manually by the user.")
+                .createdBy(user)
+                .build()
+            ));
+
+        savedEnt.addTag(userCreated);
+        savedEnt = artifactRepository.save(savedEnt);
+
         ArtifactResponseDTO dto = toDto(savedEnt);
         dto.setDuplicate(false);
         return dto;
