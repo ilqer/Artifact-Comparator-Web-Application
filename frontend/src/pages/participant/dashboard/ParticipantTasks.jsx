@@ -28,13 +28,13 @@ const ParticipantTasks = () => {
 
   useEffect(() => {
     loadTasks();
-  }, [page, pageSize]);
+  }, [page, pageSize, activeTab]);
 
   const loadTasks = async () => {
     try {
       setLoading(true);
       setError('');
-      const response = await evaluationService.getMyTasks(page, pageSize);
+      const response = await evaluationService.getMyTasks(page, pageSize, activeTab);
       setTasks(response.data.content || []);
       setTotalPages(response.data.totalPages || 0);
     } catch (err) {
@@ -127,8 +127,7 @@ const ParticipantTasks = () => {
       task.taskTitle?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.taskDescription?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.id?.toString().includes(searchQuery);
-    const matchesStatus = activeTab === 'ALL' || task.status === activeTab;
-    return matchesSearch && matchesStatus;
+    return matchesSearch;
   });
 
   const stats = {

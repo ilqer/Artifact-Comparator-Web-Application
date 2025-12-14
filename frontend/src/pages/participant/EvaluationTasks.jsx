@@ -28,13 +28,13 @@ const EvaluationTasks = () => {
 
   useEffect(() => {
     loadTasks();
-  }, [page, pageSize]);
+  }, [page, pageSize, activeTab]);
 
   const loadTasks = async () => {
     try {
       setLoading(true);
       setError('');
-      const response = await evaluationService.getMyTasks(page, pageSize);
+      const response = await evaluationService.getMyTasks(page, pageSize, activeTab);
       setTasks(response.data.content || []);
       setTotalPages(response.data.totalPages || 0);
     } catch (err) {
@@ -129,10 +129,7 @@ const EvaluationTasks = () => {
   };
 
   // Filter tasks based on tab
-  const filteredTasks = tasks.filter((task) => {
-    const matchesStatus = activeTab === 'ALL' || task.status === activeTab;
-    return matchesStatus;
-  });
+  const filteredTasks = tasks;
 
   // Calculate stats
   const stats = {

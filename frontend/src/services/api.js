@@ -238,8 +238,8 @@ export const evaluationReviewService = {
 // Evaluation Task Service (UC5 - New Evaluation System)
 export const evaluationService = {
   // UC5-1: Get assigned evaluation tasks
-  getMyTasks: (page = 0, size = 20) =>
-    api.get('/api/participant/evaluations/tasks', { params: { page, size } }),
+  getMyTasks: (page = 0, size = 20, status = 'ALL') =>
+    api.get('/api/participant/evaluations/tasks', { params: { page, size, status } }),
 
   // UC5-2: Get task details with artifacts and criteria
   getTaskDetails: (assignmentId) =>
