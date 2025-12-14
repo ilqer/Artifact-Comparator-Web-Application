@@ -17,6 +17,8 @@ public interface ParticipantTaskAssignmentRepository extends JpaRepository<Parti
 
     Page<ParticipantTaskAssignment> findByParticipantId(Long participantId, Pageable pageable);
 
+    Page<ParticipantTaskAssignment> findByParticipantIdAndStatus(Long participantId, ParticipantTaskAssignment.AssignmentStatus status, Pageable pageable);
+
     Page<ParticipantTaskAssignment> findByParticipantIdAndStatusIn(
             Long participantId,
             List<ParticipantTaskAssignment.AssignmentStatus> statuses,

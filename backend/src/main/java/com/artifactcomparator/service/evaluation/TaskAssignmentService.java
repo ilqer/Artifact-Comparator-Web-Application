@@ -30,17 +30,17 @@ public class TaskAssignmentService {
     private final ArtifactRepository storedArtifactRepository;
 
     @Transactional(readOnly = true)
-    public Page<AssignmentDTO> getMyAssignedTasks(Long participantId, Pageable pageable) {
-        Page<ParticipantTaskAssignment> assignments = assignmentRepository
-            .findByParticipantIdAndStatusIn(
-                participantId,
-                Arrays.asList(
-                    ParticipantTaskAssignment.AssignmentStatus.PENDING,
-                    ParticipantTaskAssignment.AssignmentStatus.IN_PROGRESS
-                ),
-                pageable
-            );
-        return assignments.map(this::convertToDTO);
+    public Page<AssignmentDTO> getMyAssignedTasks(Long participantId, String status, Pageable pageable) {
+        if ("ALL".equalsIgnoreCase(status)) {
+            return assignmentRepository.findByParticipantId(participantId, pageable).map(this::convertToDTO);
+        }
+        try {
+            ParticipantTaskAssignment.AssignmentStatus assignmentStatus = ParticipantTaskAssignment.AssignmentStatus.valueOf(status.toUpperCase());
+            return assignmentRepository.findByParticipantIdAndStatus(participantId, assignmentStatus, pageable).map(this::convertToDTO);
+        } catch (IllegalArgumentException e) {
+            // Handle invalid status string
+            return Page.empty(pageable);
+        }
     }
 
     @Transactional(readOnly = true)

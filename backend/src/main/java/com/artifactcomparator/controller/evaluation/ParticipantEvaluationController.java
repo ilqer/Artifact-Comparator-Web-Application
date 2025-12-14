@@ -41,12 +41,13 @@ public class ParticipantEvaluationController {
     public ResponseEntity<Page<AssignmentDTO>> getMyTasks(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "ALL") String status,
             Authentication authentication) {
 
         Long participantId = getCurrentUserId(authentication);
         Pageable pageable = PageRequest.of(page, size, Sort.by("dueDate").ascending());
 
-        Page<AssignmentDTO> tasks = assignmentService.getMyAssignedTasks(participantId, pageable);
+        Page<AssignmentDTO> tasks = assignmentService.getMyAssignedTasks(participantId, status, pageable);
         return ResponseEntity.ok(tasks);
     }
 
@@ -93,6 +94,8 @@ public class ParticipantEvaluationController {
         List<AnnotationDTO> annotations = annotationService.getAnnotations(assignmentId, participantId);
         return ResponseEntity.ok(annotations);
     }
+
+
 
     @DeleteMapping("/annotations/{annotationId}")
     public ResponseEntity<Void> deleteAnnotation(
