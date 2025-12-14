@@ -1396,12 +1396,23 @@ function DynamicEvaluationTaskView({
     return triplets;
   }, [viewerArtifacts, layoutMode]);
 
+  // For SINGLE mode, group artifacts into singles (one per page)
+  const artifactSingles = useMemo(() => {
+    if (layoutMode !== 'SINGLE') {
+      return [];
+    }
+    return viewerArtifacts.map(artifact => [artifact]);
+  }, [viewerArtifacts, layoutMode]);
+
   const [currentPairIndex, setCurrentPairIndex] = useState(0);
   const [currentTripletIndex, setCurrentTripletIndex] = useState(0);
+  const [currentSingleIndex, setCurrentSingleIndex] = useState(0);
   const isSideBySideMode = layoutMode === 'SIDE_BY_SIDE' && artifactPairs.length > 0;
   const isThreeWayMode = layoutMode === 'THREE_WAY' && artifactTriplets.length > 0;
+  const isSingleMode = layoutMode === 'SINGLE' && artifactSingles.length > 0;
   const currentPair = isSideBySideMode ? artifactPairs[currentPairIndex] : null;
   const currentTriplet = isThreeWayMode ? artifactTriplets[currentTripletIndex] : null;
+  const currentSingle = isSingleMode ? artifactSingles[currentSingleIndex] : null;
   const currentPairArtifacts = useMemo(() => {
     if (isSideBySideMode && currentPair) {
       return currentPair.map((artifact) => ({
@@ -1415,12 +1426,22 @@ function DynamicEvaluationTaskView({
         id: artifact.artifactId || artifact.id
       }));
     }
+    if (isSingleMode && currentSingle) {
+      return currentSingle.map((artifact) => ({
+        ...artifact,
+        id: artifact.artifactId || artifact.id
+      }));
+    }
     return annotationArtifacts;
-  }, [isSideBySideMode, isThreeWayMode, currentPair, currentTriplet, annotationArtifacts]);
+  }, [isSideBySideMode, isThreeWayMode, isSingleMode, currentPair, currentTriplet, currentSingle, annotationArtifacts]);
 
   // For side-by-side mode, answers are stored per pair
   // For three-way mode, answers are stored per triplet
+  // For single mode, answers are stored per single artifact
   const getPairAnswerKey = (criterionId) => {
+    if (isSingleMode) {
+      return `single_${currentSingleIndex}_${String(criterionId)}`;
+    }
     if (isThreeWayMode) {
       return `triplet_${currentTripletIndex}_${String(criterionId)}`;
     }
@@ -1460,7 +1481,12 @@ function DynamicEvaluationTaskView({
     if (!validateCurrentPair()) {
       return;
     }
-    if (isThreeWayMode) {
+    if (isSingleMode) {
+      if (currentSingleIndex < artifactSingles.length - 1) {
+        setCurrentSingleIndex(currentSingleIndex + 1);
+        setErrors({});
+      }
+    } else if (isThreeWayMode) {
       if (currentTripletIndex < artifactTriplets.length - 1) {
         setCurrentTripletIndex(currentTripletIndex + 1);
         setErrors({});
@@ -1474,7 +1500,12 @@ function DynamicEvaluationTaskView({
   };
 
   const handlePreviousPair = () => {
-    if (isThreeWayMode) {
+    if (isSingleMode) {
+      if (currentSingleIndex > 0) {
+        setCurrentSingleIndex(currentSingleIndex - 1);
+        setErrors({});
+      }
+    } else if (isThreeWayMode) {
       if (currentTripletIndex > 0) {
         setCurrentTripletIndex(currentTripletIndex - 1);
         setErrors({});
@@ -1715,9 +1746,9 @@ function DynamicEvaluationTaskView({
               <Button
                 variant="outlined"
                 onClick={handlePreviousPair}
-                disabled={(isSideBySideMode && currentPairIndex === 0) || (isThreeWayMode && currentTripletIndex === 0) || submitting || isSubmitted}
+                disabled={(isSideBySideMode && currentPairIndex === 0) || (isThreeWayMode && currentTripletIndex === 0) || (isSingleMode && currentSingleIndex === 0) || submitting || isSubmitted}
               >
-                {isThreeWayMode ? 'Previous Triplet' : 'Previous Pair'}
+                {isSingleMode ? 'Previous Artifact' : isThreeWayMode ? 'Previous Triplet' : 'Previous Pair'}
               </Button>
               <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center' }}>
                 Time Spent: {Math.floor(timeSpent / 60)}m {timeSpent % 60}s
@@ -1725,13 +1756,14 @@ function DynamicEvaluationTaskView({
             </Stack>
             <Stack direction="row" spacing={2}>
               {((isSideBySideMode && currentPairIndex < artifactPairs.length - 1) || 
-                (isThreeWayMode && currentTripletIndex < artifactTriplets.length - 1)) ? (
+                (isThreeWayMode && currentTripletIndex < artifactTriplets.length - 1) ||
+                (isSingleMode && currentSingleIndex < artifactSingles.length - 1)) ? (
                 <Button
                   variant="contained"
                   onClick={handleNextPair}
                   disabled={submitting || isSubmitted}
                 >
-                  {isThreeWayMode ? 'Next Triplet' : 'Next Pair'}
+                  {isSingleMode ? 'Next Artifact' : isThreeWayMode ? 'Next Triplet' : 'Next Pair'}
                 </Button>
               ) : (
                 <Button
@@ -1915,7 +1947,158 @@ function DynamicEvaluationTaskView({
     );
   }
 
-  // Render normal view (non-side-by-side, non-three-way)
+  // Render single artifact view (one per page)
+  if (isSingleMode && currentSingle) {
+    return (
+      <Container maxWidth="xl" sx={{ py: 4 }}>
+        <Stack spacing={3}>
+          <Box>
+            <Typography variant="h4" fontWeight={700}>
+              {taskData?.task?.title || 'Evaluation Task'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {taskData?.task?.instructions}
+            </Typography>
+            <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+              {allowHighlight && <Chip label="Highlight" size="small" />}
+              {allowAnnotation && <Chip label="Annotation" size="small" />}
+              {allowTagging && <Chip label="Tagging" size="small" />}
+              {blindedMode && <Chip label="Blinded" size="small" />}
+            </Stack>
+            <Box sx={{ mt: 2 }}>
+              <Chip 
+                label={`Artifact ${currentSingleIndex + 1} of ${artifactSingles.length}`}
+                color="primary"
+                size="medium"
+              />
+            </Box>
+          </Box>
+
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Evaluate This Artifact
+            </Typography>
+            <Grid container spacing={3}>
+              {currentSingle.map((artifact) => (
+                <Grid item xs={12} key={(artifact.artifactId || '') + artifact.displayName}>
+                  <ArtifactCard
+                    artifact={artifact}
+                    annotations={annotationsState.filter(a => 
+                      a.artifactId === artifact.artifactId || a.artifactId === artifact.id
+                    )}
+                    allowHighlight={allowHighlight}
+                    allowAnnotation={allowAnnotation}
+                    allowTagging={allowTagging}
+                    readOnly={isSubmitted}
+                    onStartHighlight={() => {}}
+                    onFinishHighlight={handleFinishHighlight}
+                    onDeleteAnnotation={handleDeleteAnnotation}
+                    onUpdateAnnotation={(annotation) => !isSubmitted && setEditorState({ open: true, annotation })}
+                    onTagAnnotation={handleTagUpdate}
+                  />
+                </Grid>
+              ))}
+            </Grid>
+          </Paper>
+
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Evaluation Criteria for This Artifact
+            </Typography>
+            <Stack spacing={2}>
+              {criteria.map((criterion) => (
+                <Box key={criterion.id}>
+                  <Typography fontWeight={600}>{criterion.name || 'Untitled Criterion'}</Typography>
+                  {criterion.description && (
+                    <Typography variant="body2" color="text.secondary">
+                      {criterion.description}
+                    </Typography>
+                  )}
+                  {renderFieldForPair(criterion)}
+                  {errors[criterion.id] && (
+                    <Typography variant="caption" color="error">
+                      {errors[criterion.id]}
+                    </Typography>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+
+          {showAnnotationSection && (
+            <Paper variant="outlined" sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ mb: 2 }}>
+                Annotations for This Artifact
+              </Typography>
+              <AnnotationPanel
+                annotations={annotationsState.filter(a => 
+                  currentPairArtifacts.some(art => art.id === a.artifactId)
+                )}
+                artifacts={currentPairArtifacts}
+                onDelete={isSubmitted ? undefined : handleDeleteAnnotation}
+                onEdit={isSubmitted ? undefined : (annotation) => setEditorState({ open: true, annotation })}
+                onCreate={isSubmitted ? undefined : handleCreateFromPanel}
+                readOnly={isSubmitted}
+                allowTagging={allowTagging}
+              />
+            </Paper>
+          )}
+
+          {message && (
+            <Alert severity={message.includes('successfully') ? 'success' : 'error'}>
+              {message}
+            </Alert>
+          )}
+
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Stack direction="row" spacing={2}>
+              <Button
+                variant="outlined"
+                onClick={handlePreviousPair}
+                disabled={currentSingleIndex === 0 || submitting || isSubmitted}
+              >
+                Previous Artifact
+              </Button>
+              <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center' }}>
+                Time Spent: {Math.floor(timeSpent / 60)}m {timeSpent % 60}s
+              </Typography>
+            </Stack>
+            <Stack direction="row" spacing={2}>
+              {currentSingleIndex < artifactSingles.length - 1 ? (
+                <Button
+                  variant="contained"
+                  onClick={handleNextPair}
+                  disabled={submitting || isSubmitted}
+                >
+                  Next Artifact
+                </Button>
+              ) : (
+                <Button
+                  variant="contained"
+                  color="success"
+                  onClick={handleFinalSubmit}
+                  disabled={submitting || isSubmitted}
+                >
+                  {isSubmitted ? 'Submitted' : 'Submit Evaluation'}
+                </Button>
+              )}
+            </Stack>
+          </Stack>
+        </Stack>
+
+        <AnnotationEditorDialog
+          open={editorState.open}
+          annotation={editorState.annotation}
+          artifacts={currentPairArtifacts}
+          allowTagging={allowTagging}
+          onCancel={() => setEditorState({ open: false, annotation: null })}
+          onSave={handleSaveAnnotation}
+        />
+      </Container>
+    );
+  }
+
+  // Render normal view (non-side-by-side, non-three-way, non-single)
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stack spacing={3}>
