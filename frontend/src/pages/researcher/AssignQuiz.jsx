@@ -282,7 +282,6 @@ const AssignQuiz = () => {
 
   const handleCloseResultDialog = () => {
     setResultDialog({ open: false, result: null });
-    navigateBack();
   };
 
   if (loading) {

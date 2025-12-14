@@ -565,12 +565,7 @@ const QuizPage = () => {
                     {!result.requiresManualGrading && (
                       <Button
                         variant="outlined"
-                        onClick={() =>
-                          quizSubmissionService.getSubmissionResult(submission.id).then((res) => {
-                            // Could navigate to results page with detailed feedback
-                            console.log('Full results:', res.data);
-                          })
-                        }
+                        onClick={() => navigate(`/participant/quiz-result/${quizId}`)}
                       >
                         View Details
                       </Button>

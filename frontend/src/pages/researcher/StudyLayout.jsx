@@ -50,6 +50,15 @@ const StudyLayout = () => {
     loadStudy();
   }, [studyId]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get('tab');
+    if (tabParam) {
+      const basePath = `/researcher/study/${studyId}`;
+      navigate(`${basePath}/${tabParam}`, { replace: true });
+    }
+  }, [location.search, studyId, navigate]);
+
   const loadStudy = async () => {
     try {
       setLoading(true);
@@ -65,6 +74,10 @@ const StudyLayout = () => {
 
   // Determine active tab from URL
   const getActiveTab = () => {
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get('tab');
+    if (tabParam) return tabParam;
+    
     const path = location.pathname;
     if (path.endsWith('/edit')) return 'edit';
     if (path.includes('/evaluation-tasks')) return 'evaluation-tasks';

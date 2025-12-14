@@ -55,6 +55,7 @@ import QuizPage from './pages/participant/QuizPage';
 import ResultsFeedback from './pages/participant/ResultsFeedback';
 import EvaluationTasks from './pages/participant/EvaluationTasks';
 import ParticipantEvaluationTaskDetail from './pages/participant/EvaluationTaskDetail';
+import QuizResult from './pages/participant/QuizResult';
 
 // ==================== NEW IMPORTS - Reviewer Pages ====================
 import ReviewerDashboard from './pages/reviewer/ReviewerDashboard';
@@ -516,6 +517,14 @@ function App() {
               element={
                 <PrivateRoute allowedRoles={['PARTICIPANT']}>
                   <ResultsFeedback />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/participant/quiz-result/:assignmentId"
+              element={
+                <PrivateRoute allowedRoles={['PARTICIPANT']}>
+                  <QuizResult />
                 </PrivateRoute>
               }
             />

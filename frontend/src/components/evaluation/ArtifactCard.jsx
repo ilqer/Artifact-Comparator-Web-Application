@@ -42,6 +42,12 @@ const highlightCode = (code, extension) => {
   // Handle null/undefined/empty code
   if (!code) return '';
   
+  // Escape HTML entities first
+  let result = code
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  
   // Simple syntax highlighting for common languages
   const keywords = {
     java: /\b(public|private|protected|static|final|class|interface|extends|implements|import|package|void|int|long|double|float|boolean|String|return|if|else|for|while|try|catch|throw|new|this|super|null|true|false)\b/g,
@@ -73,9 +79,7 @@ const highlightCode = (code, extension) => {
   const keyword = keywords[extension];
   const comment = comments[extension];
   
-  if (!keyword) return code;
-
-  let result = code;
+  if (!keyword) return result;
   
   // Highlight comments
   if (comment) {
@@ -256,7 +260,8 @@ const ArtifactCard = ({
 
         // Handle text/code files
         if (isText(mimeType, filename) || isCode(mimeType, filename)) {
-          const text = await blob.text();
+          const rawText = await blob.text();
+          const text = rawText.replace(/\r\n/g, '\n');
           console.log('ArtifactCard: Loaded as text/code', { length: text.length });
           setPreview({ status: 'ready', content: text });
           return;
@@ -323,18 +328,41 @@ const ArtifactCard = ({
     if (!textRef.current.contains(range.commonAncestorContainer)) {
       return;
     }
-    const startRange = range.cloneRange();
-    startRange.selectNodeContents(textRef.current);
-    startRange.setEnd(range.startContainer, range.startOffset);
-    const start = startRange.toString().length;
-    const end = start + text.length;
+    
+    // Get plain text content
+    const fullText = textRef.current.textContent || '';
+    const selectedText = text;
+    
+    // Walk the DOM tree to calculate actual text offset
+    const getTextOffset = (container, node, offset) => {
+      let textOffset = 0;
+      const walker = document.createTreeWalker(
+        container,
+        NodeFilter.SHOW_TEXT,
+        null,
+        false
+      );
+      
+      let currentNode;
+      while ((currentNode = walker.nextNode())) {
+        if (currentNode === node) {
+          return textOffset + offset;
+        }
+        textOffset += currentNode.textContent.length;
+      }
+      return textOffset;
+    };
+    
+    const start = getTextOffset(textRef.current, range.startContainer, range.startOffset);
+    const end = getTextOffset(textRef.current, range.endContainer, range.endOffset);
+    
     selection.removeAllRanges();
 
     onFinishHighlight?.({
       artifactId,
       artifactDisplayName: artifact.displayName,
       range: { start, end },
-      text,
+      text: selectedText,
       mimeType: artifact.mimeType
     });
   };

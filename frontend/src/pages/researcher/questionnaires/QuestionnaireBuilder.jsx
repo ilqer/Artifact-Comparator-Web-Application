@@ -369,7 +369,13 @@ const QuestionnaireBuilder = () => {
       <CssBaseline />
       <AppBar position="fixed" color="default" elevation={0}>
         <Toolbar>
-          <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard')} sx={{ mr: 1 }}>
+          <IconButton edge="start" color="inherit" onClick={() => {
+            if (studyIdFromQuery) {
+              navigate(`/researcher/study/${studyIdFromQuery}?tab=quizzes`);
+            } else {
+              navigate('/dashboard?tab=Questionnaires');
+            }
+          }} sx={{ mr: 1 }}>
             <ArrowBackIcon />
           </IconButton>
           <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>

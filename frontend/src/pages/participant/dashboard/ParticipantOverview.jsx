@@ -265,6 +265,14 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
                 Retake Quiz
               </Button>
             )}
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<Assessment />}
+              onClick={() => navigate(`/participant/quiz-result/${assignment.id}`)}
+            >
+              View Results
+            </Button>
           </Stack>
         )}
         <Button
