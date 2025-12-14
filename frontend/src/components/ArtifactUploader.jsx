@@ -184,15 +184,17 @@ const ArtifactUploader = ({
             hidden
             onChange={handleFileSelect}
             // 🔹 Yeni desteklenen uzantılar
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.zip,.json,.md,.diff,.pkl,.java"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.zip,.json,.md,.diff,.pkl,.java,.js,.jsx,.ts,.tsx,.py,.rb,.go,.c,.cpp,.h,.hpp,.cs,.kt,.swift,.scala,.rs,.sh"
           />
           <CloudUploadIcon sx={{ fontSize: 48, color: 'primary.main', mb: 2 }} />
           <Typography variant="h6" gutterBottom>
             Drop files here or click to browse
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Supported: PDF, images (JPG, PNG, WEBP), JSON, Markdown (.md),
-            CSV, ZIP, PKL, DIFF, Java source (.java), text files (.txt)
+            Supported: PDF, images (JPG, PNG, WEBP), JSON, Markdown (.md), CSV,
+            ZIP, PKL, DIFF, and common code/text files (.txt, .java, .js, .jsx,
+            .ts, .tsx, .py, .rb, .go, .c, .cpp, .h, .hpp, .cs, .kt, .swift,
+            .scala, .rs, .sh)
           </Typography>
           <Typography variant="caption" color="text.secondary" display="block" mt={1}>
             Maximum file size: 10MB
