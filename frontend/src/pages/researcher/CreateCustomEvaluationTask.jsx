@@ -407,20 +407,15 @@ const CreateCustomEvaluationTask = () => {
 
   const content = (
     <Container maxWidth="lg">
-      {/* Başlık ve Load Template butonu */}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>
-            Create Evaluation Task
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {study?.title}
-          </Typography>
-        </Box>
-        <Button variant="outlined" onClick={() => setTemplateDialog(true)}>
-          Load Template
-        </Button>
-      </Stack>
+      {/* Başlık */}
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h4" fontWeight={700}>
+          Create Evaluation Task
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {study?.title}
+        </Typography>
+      </Box>
 
 
       {error && (
