@@ -476,6 +476,20 @@ const CreateCustomEvaluationTask = () => {
               }}
             />
 
+            <TextField
+              select
+              label="Layout Mode"
+              fullWidth
+              value={task.layoutMode}
+              onChange={(e) => updateTask({ layoutMode: e.target.value })}
+            >
+              {layoutLabels.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </TextField>
+
             <Box>
               <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
                 <Typography variant="subtitle1" fontWeight={600}>
@@ -720,20 +734,6 @@ const CreateCustomEvaluationTask = () => {
               }
               label="Blinded Mode"
             />
-
-            <TextField
-              select
-              label="Layout Mode"
-              value={task.layoutMode}
-              onChange={(e) => updateTask({ layoutMode: e.target.value })}
-              helperText="Layout options limited by number of artifacts."
-            >
-              {layoutLabels.map((option) => (
-                <MenuItem key={option.value} value={option.value} disabled={!canUseLayout(option.value)}>
-                  {option.label}
-                </MenuItem>
-              ))}
-            </TextField>
 
             <Box>
               <Stack direction="row" justifyContent="space-between" alignItems="center">
