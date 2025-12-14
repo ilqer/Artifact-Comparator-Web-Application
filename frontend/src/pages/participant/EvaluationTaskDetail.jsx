@@ -1378,9 +1378,30 @@ function DynamicEvaluationTaskView({
     return pairs;
   }, [viewerArtifacts, layoutMode]);
 
+  // For THREE_WAY mode, group artifacts into triplets
+  const artifactTriplets = useMemo(() => {
+    if (layoutMode !== 'THREE_WAY') {
+      return [];
+    }
+    const triplets = [];
+    for (let i = 0; i < viewerArtifacts.length; i += 3) {
+      const triplet = [];
+      for (let j = 0; j < 3 && i + j < viewerArtifacts.length; j++) {
+        triplet.push(viewerArtifacts[i + j]);
+      }
+      if (triplet.length > 0) {
+        triplets.push(triplet);
+      }
+    }
+    return triplets;
+  }, [viewerArtifacts, layoutMode]);
+
   const [currentPairIndex, setCurrentPairIndex] = useState(0);
+  const [currentTripletIndex, setCurrentTripletIndex] = useState(0);
   const isSideBySideMode = layoutMode === 'SIDE_BY_SIDE' && artifactPairs.length > 0;
+  const isThreeWayMode = layoutMode === 'THREE_WAY' && artifactTriplets.length > 0;
   const currentPair = isSideBySideMode ? artifactPairs[currentPairIndex] : null;
+  const currentTriplet = isThreeWayMode ? artifactTriplets[currentTripletIndex] : null;
   const currentPairArtifacts = useMemo(() => {
     if (isSideBySideMode && currentPair) {
       return currentPair.map((artifact) => ({
@@ -1388,13 +1409,25 @@ function DynamicEvaluationTaskView({
         id: artifact.artifactId || artifact.id
       }));
     }
+    if (isThreeWayMode && currentTriplet) {
+      return currentTriplet.map((artifact) => ({
+        ...artifact,
+        id: artifact.artifactId || artifact.id
+      }));
+    }
     return annotationArtifacts;
-  }, [isSideBySideMode, currentPair, annotationArtifacts]);
+  }, [isSideBySideMode, isThreeWayMode, currentPair, currentTriplet, annotationArtifacts]);
 
   // For side-by-side mode, answers are stored per pair
+  // For three-way mode, answers are stored per triplet
   const getPairAnswerKey = (criterionId) => {
-    if (!isSideBySideMode) return String(criterionId);
-    return `pair_${currentPairIndex}_${String(criterionId)}`;
+    if (isThreeWayMode) {
+      return `triplet_${currentTripletIndex}_${String(criterionId)}`;
+    }
+    if (isSideBySideMode) {
+      return `pair_${currentPairIndex}_${String(criterionId)}`;
+    }
+    return String(criterionId);
   };
 
   const handlePairAnswerChange = (criterionId, value) => {
@@ -1427,16 +1460,30 @@ function DynamicEvaluationTaskView({
     if (!validateCurrentPair()) {
       return;
     }
-    if (currentPairIndex < artifactPairs.length - 1) {
-      setCurrentPairIndex(currentPairIndex + 1);
-      setErrors({});
+    if (isThreeWayMode) {
+      if (currentTripletIndex < artifactTriplets.length - 1) {
+        setCurrentTripletIndex(currentTripletIndex + 1);
+        setErrors({});
+      }
+    } else if (isSideBySideMode) {
+      if (currentPairIndex < artifactPairs.length - 1) {
+        setCurrentPairIndex(currentPairIndex + 1);
+        setErrors({});
+      }
     }
   };
 
   const handlePreviousPair = () => {
-    if (currentPairIndex > 0) {
-      setCurrentPairIndex(currentPairIndex - 1);
-      setErrors({});
+    if (isThreeWayMode) {
+      if (currentTripletIndex > 0) {
+        setCurrentTripletIndex(currentTripletIndex - 1);
+        setErrors({});
+      }
+    } else if (isSideBySideMode) {
+      if (currentPairIndex > 0) {
+        setCurrentPairIndex(currentPairIndex - 1);
+        setErrors({});
+      }
     }
   };
 
@@ -1446,7 +1493,7 @@ function DynamicEvaluationTaskView({
     try {
       setSubmitting(true);
       setMessage('');
-      // answers already contains all pair answers in pair_X_Y format
+      // answers already contains all pair/triplet answers in pair_X_Y or triplet_X_Y format
       await evaluationService.submitEvaluation(assignmentId, {
         timeSpentSeconds: timeSpent,
         answers: answers,
@@ -1668,22 +1715,23 @@ function DynamicEvaluationTaskView({
               <Button
                 variant="outlined"
                 onClick={handlePreviousPair}
-                disabled={currentPairIndex === 0 || submitting || isSubmitted}
+                disabled={(isSideBySideMode && currentPairIndex === 0) || (isThreeWayMode && currentTripletIndex === 0) || submitting || isSubmitted}
               >
-                Previous Pair
+                {isThreeWayMode ? 'Previous Triplet' : 'Previous Pair'}
               </Button>
               <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center' }}>
                 Time Spent: {Math.floor(timeSpent / 60)}m {timeSpent % 60}s
               </Typography>
             </Stack>
             <Stack direction="row" spacing={2}>
-              {currentPairIndex < artifactPairs.length - 1 ? (
+              {((isSideBySideMode && currentPairIndex < artifactPairs.length - 1) || 
+                (isThreeWayMode && currentTripletIndex < artifactTriplets.length - 1)) ? (
                 <Button
                   variant="contained"
                   onClick={handleNextPair}
                   disabled={submitting || isSubmitted}
                 >
-                  Next Pair
+                  {isThreeWayMode ? 'Next Triplet' : 'Next Pair'}
                 </Button>
               ) : (
                 <Button
@@ -1711,7 +1759,163 @@ function DynamicEvaluationTaskView({
     );
   }
 
-  // Render normal view (non-side-by-side)
+  // Render three-way triplet view
+  if (isThreeWayMode && currentTriplet) {
+    return (
+      <Container maxWidth="xl" sx={{ py: 4 }}>
+        <Stack spacing={3}>
+          <Box>
+            <Typography variant="h4" fontWeight={700}>
+              {taskData?.task?.title || 'Evaluation Task'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {taskData?.task?.instructions}
+            </Typography>
+            <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+              {allowHighlight && <Chip label="Highlight" size="small" />}
+              {allowAnnotation && <Chip label="Annotation" size="small" />}
+              {allowTagging && <Chip label="Tagging" size="small" />}
+              {blindedMode && <Chip label="Blinded" size="small" />}
+            </Stack>
+            <Box sx={{ mt: 2 }}>
+              <Chip 
+                label={`Triplet ${currentTripletIndex + 1} of ${artifactTriplets.length}`}
+                color="primary"
+                size="medium"
+              />
+            </Box>
+          </Box>
+
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Compare These Three Artifacts
+            </Typography>
+            <Grid container spacing={3}>
+              {currentTriplet.map((artifact, idx) => (
+                <Grid item xs={12} md={4} key={(artifact.artifactId || '') + artifact.displayName + idx}>
+                  <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
+                    <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
+                      Artifact {idx === 0 ? 'A' : idx === 1 ? 'B' : 'C'}
+                    </Typography>
+                    <ArtifactCard
+                      artifact={artifact}
+                      annotations={annotationsState.filter(a => 
+                        a.artifactId === artifact.artifactId || a.artifactId === artifact.id
+                      )}
+                      allowHighlight={allowHighlight}
+                      allowAnnotation={allowAnnotation}
+                      allowTagging={allowTagging}
+                      readOnly={isSubmitted}
+                      onStartHighlight={() => {}}
+                      onFinishHighlight={handleFinishHighlight}
+                      onDeleteAnnotation={handleDeleteAnnotation}
+                      onUpdateAnnotation={(annotation) => !isSubmitted && setEditorState({ open: true, annotation })}
+                      onTagAnnotation={handleTagUpdate}
+                    />
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </Paper>
+
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Evaluation Criteria for This Triplet
+            </Typography>
+            <Stack spacing={2}>
+              {criteria.map((criterion) => (
+                <Box key={criterion.id}>
+                  <Typography fontWeight={600}>{criterion.name || 'Untitled Criterion'}</Typography>
+                  {criterion.description && (
+                    <Typography variant="body2" color="text.secondary">
+                      {criterion.description}
+                    </Typography>
+                  )}
+                  {renderFieldForPair(criterion)}
+                  {errors[criterion.id] && (
+                    <Typography variant="caption" color="error">
+                      {errors[criterion.id]}
+                    </Typography>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+
+          {showAnnotationSection && (
+            <Paper variant="outlined" sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ mb: 2 }}>
+                Annotations for This Triplet
+              </Typography>
+              <AnnotationPanel
+                annotations={annotationsState.filter(a => 
+                  currentPairArtifacts.some(art => art.id === a.artifactId)
+                )}
+                artifacts={currentPairArtifacts}
+                onDelete={isSubmitted ? undefined : handleDeleteAnnotation}
+                onEdit={isSubmitted ? undefined : (annotation) => setEditorState({ open: true, annotation })}
+                onCreate={isSubmitted ? undefined : handleCreateFromPanel}
+                readOnly={isSubmitted}
+                allowTagging={allowTagging}
+              />
+            </Paper>
+          )}
+
+          {message && (
+            <Alert severity={message.includes('successfully') ? 'success' : 'error'}>
+              {message}
+            </Alert>
+          )}
+
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Stack direction="row" spacing={2}>
+              <Button
+                variant="outlined"
+                onClick={handlePreviousPair}
+                disabled={currentTripletIndex === 0 || submitting || isSubmitted}
+              >
+                Previous Triplet
+              </Button>
+              <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center' }}>
+                Time Spent: {Math.floor(timeSpent / 60)}m {timeSpent % 60}s
+              </Typography>
+            </Stack>
+            <Stack direction="row" spacing={2}>
+              {currentTripletIndex < artifactTriplets.length - 1 ? (
+                <Button
+                  variant="contained"
+                  onClick={handleNextPair}
+                  disabled={submitting || isSubmitted}
+                >
+                  Next Triplet
+                </Button>
+              ) : (
+                <Button
+                  variant="contained"
+                  color="success"
+                  onClick={handleFinalSubmit}
+                  disabled={submitting || isSubmitted}
+                >
+                  {isSubmitted ? 'Submitted' : 'Submit Evaluation'}
+                </Button>
+              )}
+            </Stack>
+          </Stack>
+        </Stack>
+
+        <AnnotationEditorDialog
+          open={editorState.open}
+          annotation={editorState.annotation}
+          artifacts={currentPairArtifacts}
+          allowTagging={allowTagging}
+          onCancel={() => setEditorState({ open: false, annotation: null })}
+          onSave={handleSaveAnnotation}
+        />
+      </Container>
+    );
+  }
+
+  // Render normal view (non-side-by-side, non-three-way)
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stack spacing={3}>

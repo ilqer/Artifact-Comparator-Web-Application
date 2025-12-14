@@ -259,14 +259,40 @@ public class SubmissionService {
             if (submission != null && submission.getAnswers() != null) {
                 JsonNode answers = submission.getAnswers();
                 boolean isSideBySide = task.getLayoutMode() == EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+                boolean isThreeWay = task.getLayoutMode() == EvaluationTask.LayoutMode.THREE_WAY;
                 int pairCount = 0;
+                int tripletCount = 0;
                 if (isSideBySide && task.getArtifacts() != null) {
                     pairCount = (task.getArtifacts().size() + 1) / 2;
+                }
+                if (isThreeWay && task.getArtifacts() != null) {
+                    tripletCount = (task.getArtifacts().size() + 2) / 3;
                 }
                 
                 if (task.getCriteria() != null) {
                     for (EvaluationCriterionDefinition criterion : task.getCriteria()) {
-                        if (isSideBySide && pairCount > 0) {
+                        if (isThreeWay && tripletCount > 0) {
+                            // For three-way mode, collect answers for each triplet
+                            List<Map<String, Object>> tripletResponses = new ArrayList<>();
+                            for (int i = 0; i < tripletCount; i++) {
+                                String tripletKey = "triplet_" + i + "_" + criterion.getId();
+                                JsonNode answerValue = answers.get(tripletKey);
+                                if (answerValue != null && !answerValue.isNull()) {
+                                    Map<String, Object> tripletResponse = new LinkedHashMap<>();
+                                    tripletResponse.put("tripletIndex", i + 1);
+                                    tripletResponse.put("value", answerValue.isTextual() ? answerValue.asText() : answerValue.toString());
+                                    tripletResponses.add(tripletResponse);
+                                }
+                            }
+                            if (!tripletResponses.isEmpty()) {
+                                Map<String, Object> criteriaResponse = new LinkedHashMap<>();
+                                criteriaResponse.put("criteriaName", criterion.getName());
+                                criteriaResponse.put("criteriaId", criterion.getId());
+                                criteriaResponse.put("tripletResponses", tripletResponses);
+                                criteriaResponse.put("notes", null);
+                                criteriaResponses.add(criteriaResponse);
+                            }
+                        } else if (isSideBySide && pairCount > 0) {
                             // For side-by-side mode, collect answers for each pair
                             List<Map<String, Object>> pairResponses = new ArrayList<>();
                             for (int i = 0; i < pairCount; i++) {
@@ -1191,6 +1217,7 @@ public class SubmissionService {
                 } else {
                     contentStream.setFont(PDType1Font.HELVETICA, 10);
                     boolean isSideBySide = task.getLayoutMode() == EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+                    boolean isThreeWay = task.getLayoutMode() == EvaluationTask.LayoutMode.THREE_WAY;
                     
                     for (Map<String, Object> response : criteriaResponses) {
                         String criteriaName = String.valueOf(response.getOrDefault("criteriaName", "Unknown"));
@@ -1203,11 +1230,33 @@ public class SubmissionService {
                         contentStream.endText();
                         currentY -= 18;
 
+                        // Check if this is three-way mode with triplet responses
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, Object>> tripletResponses = (List<Map<String, Object>>) response.get("tripletResponses");
+                        
                         // Check if this is side-by-side mode with pair responses
                         @SuppressWarnings("unchecked")
                         List<Map<String, Object>> pairResponses = (List<Map<String, Object>>) response.get("pairResponses");
                         
-                        if (pairResponses != null && !pairResponses.isEmpty()) {
+                        if (tripletResponses != null && !tripletResponses.isEmpty()) {
+                            // Three-way mode: show each triplet's answer
+                            contentStream.setFont(PDType1Font.HELVETICA, 10);
+                            for (Map<String, Object> tripletResponse : tripletResponses) {
+                                Integer tripletIndex = (Integer) tripletResponse.get("tripletIndex");
+                                Object valueObj = tripletResponse.get("value");
+                                String value = valueObj != null ? valueObj.toString() : "—";
+                                
+                                String tripletAnswerText = "Triplet " + tripletIndex + ": " + value;
+                                List<String> answerLines = wrapText(tripletAnswerText, 90);
+                                for (String line : answerLines) {
+                                    contentStream.beginText();
+                                    contentStream.newLineAtOffset(margin + 20, currentY);
+                                    contentStream.showText(line);
+                                    contentStream.endText();
+                                    currentY -= 15;
+                                }
+                            }
+                        } else if (pairResponses != null && !pairResponses.isEmpty()) {
                             // Side-by-side mode: show each pair's answer
                             contentStream.setFont(PDType1Font.HELVETICA, 10);
                             for (Map<String, Object> pairResponse : pairResponses) {
@@ -1279,10 +1328,13 @@ public class SubmissionService {
             dateStyle.setDataFormat(createHelper.createDataFormat().getFormat("yyyy-mm-dd hh:mm"));
 
             // Get all unique criteria names to create dynamic columns
-            // For side-by-side mode, we'll create columns like "Criterion Name (Pair 1)", "Criterion Name (Pair 2)", etc.
+            // For side-by-side mode: "Criterion Name (Pair 1)", "Criterion Name (Pair 2)", etc.
+            // For three-way mode: "Criterion Name (Triplet 1)", "Criterion Name (Triplet 2)", etc.
             Set<String> allCriteriaNames = new LinkedHashSet<>();
             boolean isSideBySide = task.getLayoutMode() == EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+            boolean isThreeWay = task.getLayoutMode() == EvaluationTask.LayoutMode.THREE_WAY;
             int maxPairCount = 0;
+            int maxTripletCount = 0;
             
             for (Map<String, Object> row : rows) {
                 @SuppressWarnings("unchecked")
@@ -1292,8 +1344,20 @@ public class SubmissionService {
                         String criteriaName = String.valueOf(response.getOrDefault("criteriaName", ""));
                         if (!criteriaName.isEmpty() && !"null".equals(criteriaName)) {
                             @SuppressWarnings("unchecked")
+                            List<Map<String, Object>> tripletResponses = (List<Map<String, Object>>) response.get("tripletResponses");
+                            @SuppressWarnings("unchecked")
                             List<Map<String, Object>> pairResponses = (List<Map<String, Object>>) response.get("pairResponses");
-                            if (isSideBySide && pairResponses != null && !pairResponses.isEmpty()) {
+                            
+                            if (isThreeWay && tripletResponses != null && !tripletResponses.isEmpty()) {
+                                // For three-way, add columns for each triplet
+                                for (Map<String, Object> tripletResponse : tripletResponses) {
+                                    Integer tripletIndex = (Integer) tripletResponse.get("tripletIndex");
+                                    if (tripletIndex != null) {
+                                        allCriteriaNames.add(criteriaName + " (Triplet " + tripletIndex + ")");
+                                        maxTripletCount = Math.max(maxTripletCount, tripletIndex);
+                                    }
+                                }
+                            } else if (isSideBySide && pairResponses != null && !pairResponses.isEmpty()) {
                                 // For side-by-side, add columns for each pair
                                 for (Map<String, Object> pairResponse : pairResponses) {
                                     Integer pairIndex = (Integer) pairResponse.get("pairIndex");
@@ -1370,9 +1434,21 @@ public class SubmissionService {
                     for (Map<String, Object> response : criteriaResponses) {
                         String criteriaName = String.valueOf(response.getOrDefault("criteriaName", ""));
                         @SuppressWarnings("unchecked")
+                        List<Map<String, Object>> tripletResponses = (List<Map<String, Object>>) response.get("tripletResponses");
+                        @SuppressWarnings("unchecked")
                         List<Map<String, Object>> pairResponses = (List<Map<String, Object>>) response.get("pairResponses");
                         
-                        if (isSideBySide && pairResponses != null && !pairResponses.isEmpty()) {
+                        if (isThreeWay && tripletResponses != null && !tripletResponses.isEmpty()) {
+                            // For three-way mode, map each triplet's answer
+                            for (Map<String, Object> tripletResponse : tripletResponses) {
+                                Integer tripletIndex = (Integer) tripletResponse.get("tripletIndex");
+                                Object value = tripletResponse.get("value");
+                                String valueStr = value != null ? value.toString() : "";
+                                if (tripletIndex != null) {
+                                    criteriaMap.put(criteriaName + " (Triplet " + tripletIndex + ")", valueStr);
+                                }
+                            }
+                        } else if (isSideBySide && pairResponses != null && !pairResponses.isEmpty()) {
                             // For side-by-side mode, map each pair's answer
                             for (Map<String, Object> pairResponse : pairResponses) {
                                 Integer pairIndex = (Integer) pairResponse.get("pairIndex");
@@ -1513,17 +1589,54 @@ public class SubmissionService {
             ? request.getAnswers()
             : Collections.emptyMap();
 
-        // Check if this is a side-by-side layout mode task
+        // Check layout mode
         boolean isSideBySide = task.getLayoutMode() == EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+        boolean isThreeWay = task.getLayoutMode() == EvaluationTask.LayoutMode.THREE_WAY;
         
-        // Count artifact pairs for side-by-side mode
+        // Count artifact pairs/triplets
         int pairCount = 0;
+        int tripletCount = 0;
         if (isSideBySide && task.getArtifacts() != null) {
             pairCount = (task.getArtifacts().size() + 1) / 2; // Round up for odd numbers
         }
+        if (isThreeWay && task.getArtifacts() != null) {
+            tripletCount = (task.getArtifacts().size() + 2) / 3; // Round up for groups of 3
+        }
 
         for (EvaluationCriterionDefinition criterion : task.getCriteria()) {
-            if (isSideBySide && pairCount > 0) {
+            if (isThreeWay && tripletCount > 0) {
+                // For three-way mode, check each triplet
+                for (int i = 0; i < tripletCount; i++) {
+                    String tripletKey = "triplet_" + i + "_" + criterion.getId();
+                    Object value = answers.get(tripletKey);
+                    
+                    if (value != null) {
+                        // Validate the value
+                        if (value instanceof String str && str.isBlank()) {
+                            if (criterion.isRequired()) {
+                                result.addError("Required field not filled for triplet " + (i + 1) + ": " + criterion.getName());
+                            }
+                        } else if (value instanceof Iterable<?> iterable && !iterable.iterator().hasNext()) {
+                            if (criterion.isRequired()) {
+                                result.addError("Required field not filled for triplet " + (i + 1) + ": " + criterion.getName());
+                            }
+                        } else {
+                            // Validate rating range if applicable
+                            if ("rating".equalsIgnoreCase(criterion.getType()) && value instanceof Number number) {
+                                double numericValue = number.doubleValue();
+                                if (criterion.getScaleMin() != null && numericValue < criterion.getScaleMin()) {
+                                    result.addError(criterion.getName() + " (triplet " + (i + 1) + ") must be >= " + criterion.getScaleMin());
+                                }
+                                if (criterion.getScaleMax() != null && numericValue > criterion.getScaleMax()) {
+                                    result.addError(criterion.getName() + " (triplet " + (i + 1) + ") must be <= " + criterion.getScaleMax());
+                                }
+                            }
+                        }
+                    } else if (criterion.isRequired()) {
+                        result.addError("Required field not filled for triplet " + (i + 1) + ": " + criterion.getName());
+                    }
+                }
+            } else if (isSideBySide && pairCount > 0) {
                 // For side-by-side mode, check each pair
                 boolean foundAnyAnswer = false;
                 for (int i = 0; i < pairCount; i++) {

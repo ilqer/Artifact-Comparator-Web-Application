@@ -218,11 +218,32 @@ const SubmissionReviewDetail = () => {
   const dynamicCriteria = detail?.dynamicCriteria || [];
   const answers = submission?.answers || {};
   const isSideBySide = layoutMode === 'SIDE_BY_SIDE' || detail?.task?.layoutMode === 'SIDE_BY_SIDE';
+  const isThreeWay = layoutMode === 'THREE_WAY' || detail?.task?.layoutMode === 'THREE_WAY';
   const viewerArtifacts = detail?.viewerArtifacts || detail?.artifacts || [];
   const pairCount = isSideBySide ? Math.ceil(viewerArtifacts.length / 2) : 0;
+  const tripletCount = isThreeWay ? Math.ceil(viewerArtifacts.length / 3) : 0;
 
   const renderDynamicAnswer = (criterion) => {
-    if (isSideBySide && pairCount > 0) {
+    if (isThreeWay && tripletCount > 0) {
+      // For three-way mode, collect answers for each triplet
+      const tripletAnswers = [];
+      for (let i = 0; i < tripletCount; i++) {
+        const tripletKey = `triplet_${i}_${criterion.id}`;
+        const value = answers[tripletKey];
+        if (value !== null && value !== undefined) {
+          let displayValue = value;
+          if (Array.isArray(value)) {
+            displayValue = value.length ? value.join(', ') : '—';
+          } else if (typeof value === 'boolean') {
+            displayValue = value ? 'Yes' : 'No';
+          } else {
+            displayValue = String(value);
+          }
+          tripletAnswers.push(`Triplet ${i + 1}: ${displayValue}`);
+        }
+      }
+      return tripletAnswers.length > 0 ? tripletAnswers.join(' | ') : '—';
+    } else if (isSideBySide && pairCount > 0) {
       // For side-by-side mode, collect answers for each pair
       const pairAnswers = [];
       for (let i = 0; i < pairCount; i++) {
@@ -445,6 +466,9 @@ const SubmissionReviewDetail = () => {
             <Paper sx={{ p: 2 }} elevation={0}>
               <Typography variant="h6" fontWeight={600} gutterBottom>
                 Participant Criteria Responses
+                {isThreeWay && tripletCount > 0 && (
+                  <Chip label={`Three-Way Mode (${tripletCount} triplets)`} size="small" color="info" sx={{ ml: 2 }} />
+                )}
                 {isSideBySide && pairCount > 0 && (
                   <Chip label={`Side-by-Side Mode (${pairCount} pairs)`} size="small" color="info" sx={{ ml: 2 }} />
                 )}
@@ -452,7 +476,58 @@ const SubmissionReviewDetail = () => {
               {dynamicCriteria.length > 0 ? (
                 <Stack spacing={2}>
                   {dynamicCriteria.map((criterion) => {
-                    if (isSideBySide && pairCount > 0) {
+                    if (isThreeWay && tripletCount > 0) {
+                      // Render three-way answers grouped by triplet
+                      const tripletAnswers = [];
+                      for (let i = 0; i < tripletCount; i++) {
+                        const tripletKey = `triplet_${i}_${criterion.id}`;
+                        const value = answers[tripletKey];
+                        if (value !== null && value !== undefined) {
+                          tripletAnswers.push({ tripletIndex: i + 1, value });
+                        }
+                      }
+                      
+                      return (
+                        <Paper key={criterion.id} variant="outlined" sx={{ p: 2 }}>
+                          <Typography variant="subtitle1" fontWeight={600}>
+                            {criterion.name || 'Criterion'}
+                          </Typography>
+                          {criterion.description && (
+                            <Typography variant="body2" color="text.secondary">
+                              {criterion.description}
+                            </Typography>
+                          )}
+                          {tripletAnswers.length > 0 ? (
+                            <Stack spacing={1} sx={{ mt: 2 }}>
+                              {tripletAnswers.map(({ tripletIndex, value }) => {
+                                let displayValue = value;
+                                if (Array.isArray(value)) {
+                                  displayValue = value.length ? value.join(', ') : '—';
+                                } else if (typeof value === 'boolean') {
+                                  displayValue = value ? 'Yes' : 'No';
+                                } else {
+                                  displayValue = String(value);
+                                }
+                                return (
+                                  <Box key={tripletIndex} sx={{ pl: 2, borderLeft: 2, borderColor: 'secondary.main' }}>
+                                    <Typography variant="body2">
+                                      <strong>Triplet {tripletIndex}:</strong> {displayValue}
+                                    </Typography>
+                                  </Box>
+                                );
+                              })}
+                            </Stack>
+                          ) : (
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                              No response provided
+                            </Typography>
+                          )}
+                          {criterion.required && (
+                            <Chip label="Required" size="small" color="warning" sx={{ mt: 1 }} />
+                          )}
+                        </Paper>
+                      );
+                    } else if (isSideBySide && pairCount > 0) {
                       // Render side-by-side answers grouped by pair
                       const pairAnswers = [];
                       for (let i = 0; i < pairCount; i++) {
