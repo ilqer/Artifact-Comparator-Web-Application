@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
@@ -31,7 +31,9 @@ import { artifactService } from '../../services/artifactService';
 const ArtifactDetails = () => {
   const { artifactId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  const returnTo = location.state?.returnTo;
   const [artifact, setArtifact] = useState(null);
   const [assignedStudies, setAssignedStudies] = useState([]);
   const [contentPreview, setContentPreview] = useState('');
@@ -160,7 +162,7 @@ const ArtifactDetails = () => {
       <AppTheme>
         <Container maxWidth="md" sx={{ mt: 8 }}>
           <Alert severity="error">{error || 'Artifact not found'}</Alert>
-          <Button onClick={() => navigate('/dashboard?tab=Artifacts')} sx={{ mt: 2 }}>Go Back</Button>
+          <Button onClick={() => navigate(returnTo || '/dashboard?tab=Artifacts')} sx={{ mt: 2 }}>Go Back</Button>
         </Container>
       </AppTheme>
     );
@@ -172,7 +174,7 @@ const ArtifactDetails = () => {
         <CssBaseline />
         <AppBar position="fixed" color="default" elevation={0}>
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate('/dashboard?tab=Artifacts')} sx={{ mr: 1 }}>
+            <IconButton edge="start" color="inherit" onClick={() => navigate(returnTo || '/dashboard?tab=Artifacts')} sx={{ mr: 1 }}>
               <ArrowBackIcon />
             </IconButton>
             <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
@@ -535,15 +537,6 @@ const ArtifactDetails = () => {
                 </Grid>
               )}
             </Grid>
-
-            <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
-              <Button
-                variant="outlined"
-                onClick={() => navigate('/dashboard?tab=Artifacts')}
-              >
-                Back
-              </Button>
-            </Box>
 
           </Container>
         </Box>
