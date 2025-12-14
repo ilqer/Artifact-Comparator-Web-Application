@@ -91,8 +91,6 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
     return { sm: 12, md: 8, lg: 6, xl: 6 };
   }, [artifactCount]);
 
-  const shouldCenterGrid = artifactCount > 0 && artifactCount < 3;
-
   const getFileIcon = (contentType) => {
     if (contentType?.startsWith('image/')) return <ImageIcon />;
     if (contentType === 'application/pdf') return <PdfIcon />;
@@ -415,7 +413,7 @@ const ArtifactList = ({ artifacts, onDeleted }) => {
       <Grid
         container
         spacing={2}
-        justifyContent={shouldCenterGrid ? 'center' : 'flex-start'}
+        justifyContent="flex-start"
       >
         {localArtifacts.map((artifact) => (
           <Grid
