@@ -4,13 +4,16 @@ import {
   Box, Container, Typography, Paper, Button, IconButton, Alert, CircularProgress,
   Tabs, Tab, Divider, Chip, Stack, Dialog, DialogTitle, DialogContent, DialogActions,
   Grid, List, ListItem, ListItemIcon, ListItemText, TextField, FormControl,
-  FormLabel, RadioGroup, Radio, FormControlLabel, MenuItem, FormHelperText, Slider, Checkbox
+  FormLabel, RadioGroup, Radio, FormControlLabel, MenuItem, FormHelperText, Slider, Checkbox,
+  Card, CardContent, LinearProgress, Collapse, CssBaseline, AppBar, Toolbar
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon, Save as SaveIcon, Send as SendIcon,
   CheckCircle as CheckCircleIcon, Info as InfoIcon,
   Collections as CollectionsIcon, Checklist as ChecklistIcon,
-  RateReview as RateReviewIcon, AccessTime as AccessTimeIcon
+  RateReview as RateReviewIcon, AccessTime as AccessTimeIcon,
+  ExpandMore as ExpandMoreIcon, ExpandLess as ExpandLessIcon,
+  Assessment as AssessmentIcon, Close as CloseIcon
 } from '@mui/icons-material';
 import { evaluationService } from '../../services/api';
 import ArtifactViewer from '../../components/evaluation/ArtifactViewer';
@@ -18,8 +21,10 @@ import AnnotationPanel from '../../components/evaluation/AnnotationPanel';
 import ScoringPanel from '../../components/evaluation/ScoringPanel';
 import ArtifactCard from '../../components/evaluation/ArtifactCard';
 import AnnotationEditorDialog from '../../components/evaluation/AnnotationEditorDialog';
+import AppTheme from '../../shared-theme/AppTheme';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
-const EvaluationTaskDetail = () => {
+const EvaluationTaskDetail = (props) => {
   const { assignmentId } = useParams();
   const navigate = useNavigate();
 
@@ -33,6 +38,8 @@ const EvaluationTaskDetail = () => {
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
+  const [resultDialogOpen, setResultDialogOpen] = useState(false);
+  const [guideExpanded, setGuideExpanded] = useState(true);
   const [timeSpent, setTimeSpent] = useState(0);
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [startTime] = useState(Date.now());
@@ -69,6 +76,15 @@ const EvaluationTaskDetail = () => {
   const formatDateTime = (value) => {
     if (!value) return '—';
     return new Date(value).toLocaleString();
+  };
+
+  const getDaysRemaining = (dueDateString) => {
+    if (!dueDateString) return null;
+    const due = new Date(dueDateString);
+    const now = new Date();
+    const diffTime = due - now;
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
   };
 
   const isSnapshotTask = taskData?.artifacts?.some(
@@ -371,6 +387,7 @@ const EvaluationTaskDetail = () => {
 
   const isSubmitted = taskData?.status === 'SUBMITTED' || taskData?.status === 'REVIEWED';
   const dueDate = taskData?.assignment?.dueDate || taskData?.task?.dueDate || taskData?.dueDate || null;
+  const daysRemaining = getDaysRemaining(dueDate);
   const layoutMode = taskData?.assignment?.layoutMode || taskData?.layoutMode || 'SINGLE_PANEL';
   const comparisonMode = taskData?.assignment?.comparisonMode || taskData?.comparisonMode || 'TEXTUAL';
   const actualArtifactsCount = taskData?.artifacts?.length || 0;
@@ -485,15 +502,21 @@ const solidSeverityOptions = ['Critical', 'Major', 'Moderate', 'Minor', 'Very Mi
           : `Evaluation Criteria (${Object.keys(scores).length}/${requiredCriteriaCount || 0})`;
   const bugRequiredAnswered = (bugSeverity ? 1 : 0) + (bugReproducible ? 1 : 0);
   const solidRequiredAnswered = solidPrinciple ? 1 : 0;
-  const dialogCriteriaSummary = isSnapshotTask
-    ? `${snapshotDecision ? 1 : 0} / 1 required answered`
+  const answeredCount = isSnapshotTask
+    ? (snapshotDecision ? 1 : 0)
     : isCloneTask
-      ? `${cloneRelationship ? 1 : 0} / 1 required answered`
+      ? (cloneRelationship ? 1 : 0)
       : isBugTask
-        ? `${bugRequiredAnswered} / 2 required answered`
+        ? bugRequiredAnswered
         : isSolidTask
-          ? `${solidRequiredAnswered} / 1 required answered`
-          : `${Object.keys(scores).length} / ${(taskData?.criteriaItems?.length || 0)}`;
+          ? solidRequiredAnswered
+          : Object.keys(scores).length;
+  
+  const completionPercentage = requiredCriteriaCount > 0
+    ? Math.min(100, Math.round((answeredCount / requiredCriteriaCount) * 100))
+    : 0;
+
+  const dialogCriteriaSummary = `${answeredCount} / ${requiredCriteriaCount} required answered`;
 
 const renderSnapshotCriteria = () => (
   <Stack spacing={3}>
@@ -804,36 +827,36 @@ const renderSolidCriteria = () => (
   }
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      {/* Header */}
-      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+    <AppTheme {...props}>
+      <CssBaseline enableColorScheme />
+      <AppBar position="fixed" color="default" elevation={0}>
+        <Toolbar>
           <IconButton
+            edge="start"
             onClick={() => navigate('/participant/evaluation-tasks')}
-            sx={{
-              bgcolor: 'background.paper',
-              border: 1,
-              borderColor: 'divider',
-              '&:hover': { bgcolor: 'action.hover' }
-            }}
+            sx={{ mr: 1 }}
           >
             <ArrowBackIcon />
           </IconButton>
-          <Box>
-            <Typography variant="h5" fontWeight={700}>
-              {taskData.taskTitle}
-            </Typography>
-            <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-              <Chip label={taskData.taskTypeName} color="primary" size="small" />
-              <Chip
-                label={taskData.status === 'SUBMITTED' ? 'Submitted' : 'In Progress'}
-                color={taskData.status === 'SUBMITTED' ? 'success' : 'warning'}
-                size="small"
-              />
-              {saving && <Chip label="Saving..." size="small" variant="outlined" />}
-            </Stack>
-          </Box>
-        </Box>
+          <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+            {taskData.taskTitle || 'Evaluation Task'}
+          </Typography>
+          <ColorModeSelect size="small" />
+        </Toolbar>
+      </AppBar>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+        <Toolbar />
+        <Container maxWidth="xl">
+      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+        <Stack direction="row" spacing={1}>
+          <Chip label={taskData.taskTypeName} color="primary" size="small" />
+          <Chip
+            label={taskData.status === 'SUBMITTED' ? 'Submitted' : 'In Progress'}
+            color={taskData.status === 'SUBMITTED' ? 'success' : 'warning'}
+            size="small"
+          />
+          {saving && <Chip label="Saving..." size="small" variant="outlined" />}
+        </Stack>
 
         {!isSubmitted && (
           <Stack direction="row" spacing={2}>
@@ -858,12 +881,13 @@ const renderSolidCriteria = () => (
         )}
 
         {isSubmitted && (
-          <Chip
-            icon={<CheckCircleIcon />}
-            label="Evaluation Submitted"
-            color="success"
-            sx={{ fontSize: '1rem', p: 2 }}
-          />
+          <Button
+            variant="outlined"
+            startIcon={<AssessmentIcon />}
+            onClick={() => setResultDialogOpen(true)}
+          >
+            View Results
+          </Button>
         )}
       </Box>
 
@@ -876,67 +900,75 @@ const renderSolidCriteria = () => (
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} md={8}>
           <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 3, height: '100%' }}>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-              <InfoIcon color="primary" />
-              <Typography variant="h6" fontWeight={700}>
-                Task Guide
-              </Typography>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <InfoIcon color="primary" />
+                <Typography variant="h6" fontWeight={700}>
+                  Task Guide
+                </Typography>
+              </Stack>
+              <IconButton size="small" onClick={() => setGuideExpanded(!guideExpanded)}>
+                {guideExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+              </IconButton>
             </Stack>
-            {descriptionText && (
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                {descriptionText}
-              </Typography>
-            )}
-            {instructionsText.map((text, idx) => (
-              <Typography
-                key={idx}
-                variant={isSnapshotTask && idx === 0 ? 'subtitle1' : 'body1'}
-                fontWeight={isSnapshotTask && idx === 0 ? 700 : undefined}
-                sx={{ mb: idx === instructionsText.length - 1 ? 2 : 1 }}
-              >
-                {text}
-              </Typography>
-            ))}
-            <List dense>
-              <ListItem>
-                <ListItemIcon>
-                  <CollectionsIcon color="info" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Inspect each artifact panel carefully"
-                  secondary="Use the zoom controls and fullscreen buttons when needed."
-                />
-              </ListItem>
-              <ListItem>
-                <ListItemIcon>
-                  <RateReviewIcon color="secondary" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Capture annotations as you go"
-                  secondary="Highlight differences or issues so you can reference them later."
-                />
-              </ListItem>
-              <ListItem>
-                <ListItemIcon>
-                  <ChecklistIcon color="success" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Complete the scoring criteria"
-                  secondary="Each required criterion must be filled before submitting."
-                />
-              </ListItem>
-            </List>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 2 }}>
-              <Button variant="outlined" onClick={() => setActiveTab(0)}>
-                Go to Artifacts
-              </Button>
-              <Button variant="outlined" onClick={() => setActiveTab(1)}>
-                Go to Criteria
-              </Button>
-              <Button variant="outlined" onClick={() => setActiveTab(2)}>
-                Review Annotations
-              </Button>
-            </Stack>
+            <Collapse in={guideExpanded}>
+              {descriptionText && (
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                  {descriptionText}
+                </Typography>
+              )}
+              {instructionsText.map((text, idx) => (
+                <Typography
+                  key={idx}
+                  variant={isSnapshotTask && idx === 0 ? 'subtitle1' : 'body1'}
+                  fontWeight={isSnapshotTask && idx === 0 ? 700 : undefined}
+                  sx={{ mb: idx === instructionsText.length - 1 ? 2 : 1 }}
+                >
+                  {text}
+                </Typography>
+              ))}
+              <List dense>
+                <ListItem>
+                  <ListItemIcon>
+                    <CollectionsIcon color="info" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Inspect each artifact panel carefully"
+                    secondary="Use the zoom controls and fullscreen buttons when needed."
+                  />
+                </ListItem>
+                <ListItem>
+                  <ListItemIcon>
+                    <RateReviewIcon color="secondary" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Capture annotations as you go"
+                    secondary="Highlight differences or issues so you can reference them later."
+                  />
+                </ListItem>
+                <ListItem>
+                  <ListItemIcon>
+                    <ChecklistIcon color="success" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Complete the scoring criteria"
+                    secondary="Each required criterion must be filled before submitting."
+                  />
+                </ListItem>
+              </List>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 2 }}>
+                <Button variant="outlined" onClick={() => setActiveTab(0)}>
+                  Go to Artifacts
+                </Button>
+                <Button variant="outlined" onClick={() => setActiveTab(1)}>
+                  Go to Criteria
+                </Button>
+                <Button variant="outlined" onClick={() => setActiveTab(2)}>
+                  Review Annotations
+                </Button>
+              </Stack>
+            </Collapse>
+            {!guideExpanded && <Typography variant="body2" color="text.secondary">Expand to view instructions.</Typography>}
           </Paper>
         </Grid>
         <Grid item xs={12} md={4}>
@@ -946,11 +978,28 @@ const renderSolidCriteria = () => (
             </Typography>
             <Divider sx={{ mb: 2 }} />
             <Stack spacing={1.5}>
-              <Box>
-                <Typography variant="caption" color="text.secondary" textTransform="uppercase">
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">
                   Due Date
                 </Typography>
-                <Typography variant="body1">{formatDateTime(dueDate)}</Typography>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Typography variant="body2">{formatDateTime(dueDate)}</Typography>
+                  {dueDate && (
+                    <Chip
+                      label={daysRemaining >= 0 ? `${daysRemaining} days left` : 'Overdue'}
+                      size="small"
+                      color={daysRemaining < 3 ? 'warning' : 'default'}
+                      variant="outlined"
+                    />
+                  )}
+                </Stack>
+              </Box>
+              <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                <Stack direction="row" justifyContent="space-between" mb={1}>
+                  <Typography variant="caption" fontWeight={600}>Required Criteria</Typography>
+                  <Typography variant="caption">{answeredCount} / {requiredCriteriaCount}</Typography>
+                </Stack>
+                <LinearProgress variant="determinate" value={completionPercentage} sx={{ height: 8, borderRadius: 4 }} />
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary" textTransform="uppercase">
@@ -986,13 +1035,13 @@ const renderSolidCriteria = () => (
                   </Typography>
                 </Box>
               </Stack>
-              <Box>
-                <Typography variant="caption" color="text.secondary" textTransform="uppercase">
+              <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">
                   Time in Task
                 </Typography>
                 <Stack direction="row" spacing={1} alignItems="center">
                   <AccessTimeIcon fontSize="small" color="action" />
-                  <Typography variant="body1">{formatDuration(timeSpent)}</Typography>
+                  <Typography variant="body2" fontWeight={600}>{formatDuration(timeSpent)}</Typography>
                 </Stack>
               </Box>
               {lastSavedAt && (
@@ -1076,6 +1125,44 @@ const renderSolidCriteria = () => (
         </Box>
       </Paper>
 
+      {/* View Results Modal */}
+      <Dialog open={resultDialogOpen} onClose={() => setResultDialogOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="h6">Evaluation Results</Typography>
+            <IconButton onClick={() => setResultDialogOpen(false)} size="small">
+              <CloseIcon />
+            </IconButton>
+          </Box>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={3}>
+            <Box>
+              <Typography variant="subtitle2" color="text.secondary" gutterBottom>Status</Typography>
+              <Chip label={taskData?.status} color={taskData?.status === 'REVIEWED' ? 'success' : 'default'} />
+            </Box>
+            {taskData?.score !== undefined && (
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom>Score</Typography>
+                <Typography variant="h5" color="success.main">{taskData.score}</Typography>
+              </Box>
+            )}
+            <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+              <Typography variant="body2" fontWeight={600} gutterBottom>Your Submission</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {isSnapshotTask && `Decision: ${snapshotDecision}`}
+                {isCloneTask && `Relationship: ${cloneRelationship}`}
+                {isBugTask && `Severity: ${bugSeverity}`}
+                {isSolidTask && `Violation: ${solidPrinciple}`}
+              </Typography>
+            </Box>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setResultDialogOpen(false)} variant="contained">Close</Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Submit Confirmation Dialog */}
       <Dialog open={submitDialogOpen} onClose={() => setSubmitDialogOpen(false)}>
         <DialogTitle>Submit Evaluation?</DialogTitle>
@@ -1107,7 +1194,9 @@ const renderSolidCriteria = () => (
           </Button>
         </DialogActions>
       </Dialog>
-    </Container>
+        </Container>
+      </Box>
+    </AppTheme>
   );
 };
 
