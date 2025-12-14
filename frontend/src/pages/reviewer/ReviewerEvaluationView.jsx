@@ -41,9 +41,24 @@ import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
 const statusOptions = [
-  { value: 'VALID', label: 'Valid Evaluation' },
-  { value: 'SUSPICIOUS', label: 'Suspicious Evaluation' },
-  { value: 'INCOMPLETE', label: 'Incomplete Evaluation' }
+  { 
+    value: 'VALID', 
+    label: 'Valid Evaluation',
+    description: 'Evaluation is complete and meets quality standards',
+    color: 'success'
+  },
+  { 
+    value: 'SUSPICIOUS', 
+    label: 'Flagged as Suspicious',
+    description: 'Mark this submission for review - may contain inconsistencies, rushed completion, or quality concerns',
+    color: 'warning'
+  },
+  { 
+    value: 'INCOMPLETE', 
+    label: 'Incomplete Evaluation',
+    description: 'Evaluation is missing required information or criteria',
+    color: 'error'
+  }
 ];
 
 const formatDuration = (seconds) => {
@@ -524,8 +539,15 @@ const ReviewerEvaluationView = () => {
                 <Typography variant="h6" fontWeight={600} gutterBottom>
                   Reviewer Controls
                 </Typography>
+                
+                {form.status === 'SUSPICIOUS' && (
+                  <Alert severity="warning" sx={{ mb: 2 }}>
+                    <strong>Flagged Submission:</strong> This evaluation will be marked as suspicious and may require additional review or be excluded from final analysis.
+                  </Alert>
+                )}
+                
                 <FormControl component="fieldset" sx={{ mb: 3, width: '100%' }}>
-                  <FormLabel component="legend" sx={{ mb: 1 }}>
+                  <FormLabel component="legend" sx={{ mb: 2, fontWeight: 600 }}>
                     Evaluation Status
                   </FormLabel>
                   <RadioGroup
@@ -533,12 +555,34 @@ const ReviewerEvaluationView = () => {
                     onChange={(e) => handleFormChange('status', e.target.value)}
                   >
                     {statusOptions.map((option) => (
-                      <FormControlLabel
+                      <Box
                         key={option.value}
-                        value={option.value}
-                        control={<Radio />}
-                        label={option.label}
-                      />
+                        sx={{
+                          mb: 2,
+                          p: 2,
+                          border: '1px solid',
+                          borderColor: form.status === option.value ? `${option.color}.main` : 'divider',
+                          borderRadius: 1,
+                          bgcolor: form.status === option.value ? `${option.color}.50` : 'transparent',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        <FormControlLabel
+                          value={option.value}
+                          control={<Radio color={option.color} />}
+                          label={
+                            <Box>
+                              <Typography variant="body1" fontWeight={600}>
+                                {option.label}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                {option.description}
+                              </Typography>
+                            </Box>
+                          }
+                          sx={{ margin: 0 }}
+                        />
+                      </Box>
                     ))}
                   </RadioGroup>
                 </FormControl>
