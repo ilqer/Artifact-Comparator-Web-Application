@@ -146,8 +146,7 @@ const ResearcherOverview = ({ user, initialTab = 0, onTabChange }) => {
             {[
               { label: 'Total Studies', value: stats.totalStudies, icon: FolderIcon, color: 'primary', badge: `${stats.draftStudies} drafts` },
               { label: 'Active Studies', value: stats.activeStudies, icon: AssessmentIcon, color: 'success', badge: <TrendingUpIcon sx={{ fontSize: 20 }} /> },
-              { label: 'Total Participants', value: stats.totalParticipants, icon: PeopleIcon, color: 'info', badge: `${stats.averageCompletionRate}% avg completion` },
-              { label: 'Avg Rating', value: stats.averageRating.toFixed(1), icon: BarChartIcon, color: 'warning', badge: `out of 5.0` }
+              { label: 'Total Participants', value: stats.totalParticipants, icon: PeopleIcon, color: 'info', badge: `${stats.averageCompletionRate}% avg completion` }
             ].map((stat, i) => (
               <Grid item xs={12} sm={6} md={3} key={i}>
                 <Card

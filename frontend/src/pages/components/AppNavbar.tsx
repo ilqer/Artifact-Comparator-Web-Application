@@ -48,12 +48,12 @@ export default function AppNavbar() {
   const [open, setOpen] = React.useState(false);
 
   // 🔔 state’leri
-  const [notifAnchor, setNotifAnchor] = React.useState(null);
-  const [topNotifications, setTopNotifications] = React.useState([]);
+  const [notifAnchor, setNotifAnchor] = React.useState<null | HTMLElement>(null);
+  const [topNotifications, setTopNotifications] = React.useState<any[]>([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
   const [notifLoading, setNotifLoading] = React.useState(false);
 
-  const toggleDrawer = (newOpen /*: boolean*/) => () => {
+  const toggleDrawer = (newOpen: boolean) => () => {
     setOpen(newOpen);
   };
 
@@ -62,7 +62,7 @@ export default function AppNavbar() {
     try {
       const res = await notificationService.getMyNotifications();
       const all = res.data || [];
-      setUnreadCount(all.filter(n => !n.read).length);
+      setUnreadCount(all.filter((n: any) => !n.read).length);
       setTopNotifications(all.slice(0, 6)); // dropdown’da 6 tane göster
     } catch (e) {
       console.error('Failed to load notifications:', e);
@@ -71,14 +71,14 @@ export default function AppNavbar() {
     }
   };
 
-  const handleOpenNotifMenu = async (event) => {
+  const handleOpenNotifMenu = async (event: React.MouseEvent<HTMLElement>) => {
     setNotifAnchor(event.currentTarget);
     await loadNotificationsForDropdown(); // menü açılırken güncelle
   };
 
   const handleCloseNotifMenu = () => setNotifAnchor(null);
 
-  const handleClickNotification = async (n) => {
+  const handleClickNotification = async (n: any) => {
     try {
       if (!n.read) {
         await notificationService.markAsRead(n.id);

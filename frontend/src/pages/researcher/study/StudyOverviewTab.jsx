@@ -116,12 +116,6 @@ const StudyOverviewTab = () => {
             Create Evaluation Task
           </Button>
         )}
-        <Button
-          variant="outlined"
-          onClick={() => navigate(`/researcher/study/${studyId}/artifacts`)}
-        >
-          Manage Artifacts
-        </Button>
       </Stack>
     </Box>
   );

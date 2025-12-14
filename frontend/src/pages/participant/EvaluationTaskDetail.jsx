@@ -368,7 +368,7 @@ const EvaluationTaskDetail = (props) => {
       };
 
       await evaluationService.submitEvaluation(assignmentId, submissionData);
-      navigate('/participant/evaluation-tasks');
+      navigate('/dashboard?tab=Tasks');
 
       setSubmitDialogOpen(false);
 
@@ -802,7 +802,7 @@ const renderSolidCriteria = () => (
     return (
       <Container maxWidth="xl" sx={{ py: 4 }}>
         <Alert severity="error">Task not found</Alert>
-        <Button onClick={() => navigate('/participant/evaluation-tasks')} sx={{ mt: 2 }}>
+        <Button onClick={() => navigate('/dashboard?tab=Tasks')} sx={{ mt: 2 }}>
           Back to Tasks
         </Button>
       </Container>
@@ -833,7 +833,7 @@ const renderSolidCriteria = () => (
         <Toolbar>
           <IconButton
             edge="start"
-            onClick={() => navigate('/participant/evaluation-tasks')}
+            onClick={() => navigate('/dashboard?tab=Tasks')}
             sx={{ mr: 1 }}
           >
             <ArrowBackIcon />
@@ -1285,7 +1285,7 @@ function DynamicEvaluationTaskView({
       });
       onAnswersChange(answers);
       setMessage('Evaluation submitted successfully.');
-      navigate('/participant/evaluation-tasks', { replace: true });
+      navigate('/dashboard?tab=Tasks', { replace: true });
       return;
     } catch (err) {
       console.error('Failed to submit evaluation', err);
@@ -1621,7 +1621,7 @@ function DynamicEvaluationTaskView({
       });
       onAnswersChange(answers);
       setMessage('Evaluation submitted successfully.');
-      navigate('/participant/evaluation-tasks', { replace: true });
+      navigate('/dashboard?tab=Tasks', { replace: true });
       return;
     } catch (err) {
       console.error('Failed to submit evaluation', err);
@@ -1725,12 +1725,27 @@ function DynamicEvaluationTaskView({
   // Render side-by-side pair view
   if (isSideBySideMode && currentPair) {
     return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Stack spacing={3}>
-          <Box>
-            <Typography variant="h4" fontWeight={700}>
+      <AppTheme>
+        <CssBaseline enableColorScheme />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" onClick={() => navigate('/dashboard?tab=Tasks')} sx={{ mr: 1 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
               {taskData?.task?.title || 'Evaluation Task'}
             </Typography>
+            <ColorModeSelect size="small" />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          <Container maxWidth="xl" sx={{ py: 4 }}>
+            <Stack spacing={3}>
+              <Box>
+                <Typography variant="h4" fontWeight={700}>
+                  {taskData?.task?.title || 'Evaluation Task'}
+                </Typography>
             <Typography variant="body2" color="text.secondary">
               {taskData?.task?.instructions}
             </Typography>
@@ -1866,29 +1881,46 @@ function DynamicEvaluationTaskView({
               )}
             </Stack>
           </Stack>
-        </Stack>
+            </Stack>
 
-        <AnnotationEditorDialog
-          open={editorState.open}
-          annotation={editorState.annotation}
-          artifacts={currentPairArtifacts}
-          allowTagging={allowTagging}
-          onCancel={() => setEditorState({ open: false, annotation: null })}
-          onSave={handleSaveAnnotation}
-        />
-      </Container>
+            <AnnotationEditorDialog
+              open={editorState.open}
+              annotation={editorState.annotation}
+              artifacts={currentPairArtifacts}
+              allowTagging={allowTagging}
+              onCancel={() => setEditorState({ open: false, annotation: null })}
+              onSave={handleSaveAnnotation}
+            />
+          </Container>
+        </Box>
+      </AppTheme>
     );
   }
 
   // Render three-way triplet view
   if (isThreeWayMode && currentTriplet) {
     return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Stack spacing={3}>
-          <Box>
-            <Typography variant="h4" fontWeight={700}>
+      <AppTheme>
+        <CssBaseline enableColorScheme />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" onClick={() => navigate('/dashboard?tab=Tasks')} sx={{ mr: 1 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
               {taskData?.task?.title || 'Evaluation Task'}
             </Typography>
+            <ColorModeSelect size="small" />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          <Container maxWidth="xl" sx={{ py: 4 }}>
+            <Stack spacing={3}>
+              <Box>
+                <Typography variant="h4" fontWeight={700}>
+                  {taskData?.task?.title || 'Evaluation Task'}
+                </Typography>
             <Typography variant="body2" color="text.secondary">
               {taskData?.task?.instructions}
             </Typography>
@@ -2022,29 +2054,46 @@ function DynamicEvaluationTaskView({
               )}
             </Stack>
           </Stack>
-        </Stack>
+            </Stack>
 
-        <AnnotationEditorDialog
-          open={editorState.open}
-          annotation={editorState.annotation}
-          artifacts={currentPairArtifacts}
-          allowTagging={allowTagging}
-          onCancel={() => setEditorState({ open: false, annotation: null })}
-          onSave={handleSaveAnnotation}
-        />
-      </Container>
+            <AnnotationEditorDialog
+              open={editorState.open}
+              annotation={editorState.annotation}
+              artifacts={currentPairArtifacts}
+              allowTagging={allowTagging}
+              onCancel={() => setEditorState({ open: false, annotation: null })}
+              onSave={handleSaveAnnotation}
+            />
+          </Container>
+        </Box>
+      </AppTheme>
     );
   }
 
   // Render single artifact view (one per page)
   if (isSingleMode && currentSingle) {
     return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Stack spacing={3}>
-          <Box>
-            <Typography variant="h4" fontWeight={700}>
+      <AppTheme>
+        <CssBaseline enableColorScheme />
+        <AppBar position="fixed" color="default" elevation={0}>
+          <Toolbar>
+            <IconButton edge="start" onClick={() => navigate('/dashboard?tab=Tasks')} sx={{ mr: 1 }}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
               {taskData?.task?.title || 'Evaluation Task'}
             </Typography>
+            <ColorModeSelect size="small" />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+          <Toolbar />
+          <Container maxWidth="xl" sx={{ py: 4 }}>
+            <Stack spacing={3}>
+              <Box>
+                <Typography variant="h4" fontWeight={700}>
+                  {taskData?.task?.title || 'Evaluation Task'}
+                </Typography>
             <Typography variant="body2" color="text.secondary">
               {taskData?.task?.instructions}
             </Typography>
@@ -2173,28 +2222,45 @@ function DynamicEvaluationTaskView({
               )}
             </Stack>
           </Stack>
-        </Stack>
+            </Stack>
 
-        <AnnotationEditorDialog
-          open={editorState.open}
-          annotation={editorState.annotation}
-          artifacts={currentPairArtifacts}
-          allowTagging={allowTagging}
-          onCancel={() => setEditorState({ open: false, annotation: null })}
-          onSave={handleSaveAnnotation}
-        />
-      </Container>
+            <AnnotationEditorDialog
+              open={editorState.open}
+              annotation={editorState.annotation}
+              artifacts={currentPairArtifacts}
+              allowTagging={allowTagging}
+              onCancel={() => setEditorState({ open: false, annotation: null })}
+              onSave={handleSaveAnnotation}
+            />
+          </Container>
+        </Box>
+      </AppTheme>
     );
   }
 
   // Render normal view (non-side-by-side, non-three-way, non-single)
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Stack spacing={3}>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>
+    <AppTheme>
+      <CssBaseline enableColorScheme />
+      <AppBar position="fixed" color="default" elevation={0}>
+        <Toolbar>
+          <IconButton edge="start" onClick={() => navigate('/dashboard?tab=Tasks')} sx={{ mr: 1 }}>
+            <ArrowBackIcon />
+          </IconButton>
+          <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
             {taskData?.task?.title || 'Evaluation Task'}
           </Typography>
+          <ColorModeSelect size="small" />
+        </Toolbar>
+      </AppBar>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: '100vh' }}>
+        <Toolbar />
+        <Container maxWidth="lg" sx={{ py: 4 }}>
+          <Stack spacing={3}>
+            <Box>
+              <Typography variant="h4" fontWeight={700}>
+                {taskData?.task?.title || 'Evaluation Task'}
+              </Typography>
           <Typography variant="body2" color="text.secondary">
             {taskData?.task?.instructions}
           </Typography>
@@ -2285,18 +2351,20 @@ function DynamicEvaluationTaskView({
           <Button variant="contained" onClick={handleSubmit} disabled={submitting || isSubmitted}>
             {isSubmitted ? 'Submitted' : 'Submit Evaluation'}
           </Button>
-        </Stack>
-      </Stack>
+          </Stack>
+          </Stack>
 
-      <AnnotationEditorDialog
-        open={editorState.open}
-        annotation={editorState.annotation}
-        artifacts={annotationArtifacts}
-        allowTagging={allowTagging}
-        onCancel={() => setEditorState({ open: false, annotation: null })}
-        onSave={handleSaveAnnotation}
-      />
-    </Container>
+          <AnnotationEditorDialog
+            open={editorState.open}
+            annotation={editorState.annotation}
+            artifacts={annotationArtifacts}
+            allowTagging={allowTagging}
+            onCancel={() => setEditorState({ open: false, annotation: null })}
+            onSave={handleSaveAnnotation}
+          />
+        </Container>
+      </Box>
+    </AppTheme>
   );
 }
 

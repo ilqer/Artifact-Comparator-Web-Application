@@ -26,7 +26,10 @@ The selling points of our application lie in its modular design, extensibility t
 Adaptive Task Assignment:
 An extension for the Artifact Comparator platform is the addition of an adaptive task assignment mechanism. In many human subject studies, participants may have varied backgrounds, ranging from less experienced students to highly experienced professionals. Giving all participants the same evaluation tasks can lead to a number of problems: experts may find the tasks dull and basic, while beginners may find the artifacts too complicated, resulting in data that is either insufficient or of poor quality. The system can address this by dynamically adapting tasks to each participant's skill level based on the answers to the initial background questionnaire and competency quiz.
 
+6. Environment Variables
 
+Create a .env file in the backend directory with the following variables:
 
-
-
+GMAIL_USERNAME=your_gmail_address
+GMAIL_APP_PASSWORD=your_gmail_app_password
+JWT_SECRET=your_jwt_secret_key
