@@ -703,7 +703,7 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
       </Card>
 
       {invitations.length > 0 && (
-        <Card elevation={0} sx={{ border: 1, borderColor: 'divider', mt: 3, borderColor: 'warning.main' }}>
+        <Card elevation={0} sx={{ border: 1, borderColor: 'warning.main', mt: 3 }}>
           <CardContent sx={{ p: 3 }}>
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
               <Mail sx={{ verticalAlign: 'middle', mr: 1 }} />
