@@ -347,71 +347,78 @@ const SubmissionReviewDetail = () => {
         </Alert>
       )}
 
-      <Grid container spacing={3} sx={{ mb: 3 }} justifyContent="center">
-        <Grid item xs={12} md={6} lg={4} sx={{ 
-          ml: { 
-            xs: 0, 
-            md: 0, 
-            lg: 'calc((100% - 66.666%) / 2)' 
-          } 
-        }}>
-          <Stack spacing={3}>
-            <Card variant="outlined">
-              <CardContent>
+      <Grid container spacing={3} sx={{ mb: 3 }}>
+        <Grid item xs={12} md={4} sx={{ display: 'flex' }}>
+          <Card variant="outlined" sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
+            <CardContent sx={{ flex: 1 }}>
+              <Typography variant="subtitle2" color="text.secondary">
+                Participant
+              </Typography>
+              <Typography variant="h6" fontWeight={700}>
+                {assignment?.participantName}
+                {assignment?.participantUsername ? ` (${assignment?.participantUsername})` : ''}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Participant ID #{assignment?.participantId}
+              </Typography>
+              {detail.participantEmail && (
+                <Typography variant="body2" color="text.secondary">
+                  {detail.participantEmail}
+                </Typography>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid item xs={12} md={4} sx={{ display: 'flex' }}>
+          <Card variant="outlined" sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
+            <CardContent sx={{ flex: 1 }}>
+              <Typography variant="subtitle2" color="text.secondary">
+                Task
+              </Typography>
+              <Typography variant="h6" fontWeight={700}>
+                {detail?.task?.title}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Task ID #{detail?.task?.id}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {detail?.taskType?.artifactType}
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+        {detail.studyTitle && (
+          <Grid item xs={12} md={4} sx={{ display: 'flex' }}>
+            <Card variant="outlined" sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
+              <CardContent sx={{ flex: 1 }}>
                 <Typography variant="subtitle2" color="text.secondary">
-                  Participant
+                  Study
                 </Typography>
                 <Typography variant="h6" fontWeight={700}>
-                  {assignment?.participantName}
-                  {assignment?.participantUsername ? ` (${assignment?.participantUsername})` : ''}
+                  {detail.studyTitle}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Participant ID #{assignment?.participantId}
-                </Typography>
-                {detail.participantEmail && (
-                  <Typography variant="body2" color="text.secondary">
-                    {detail.participantEmail}
-                  </Typography>
-                )}
-                <Divider sx={{ my: 2 }} />
-                <Typography variant="subtitle2" color="text.secondary">
-                  Task
-                </Typography>
-                <Typography variant="body1" fontWeight={600}>
-                  {detail?.task?.title}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Task ID #{detail?.task?.id} · {detail?.taskType?.artifactType}
-                </Typography>
-                {detail.studyTitle && (
-                  <>
-                    <Divider sx={{ my: 2 }} />
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Study
-                    </Typography>
-                    <Typography variant="body1" fontWeight={600}>
-                      {detail.studyTitle}
-                    </Typography>
-                  </>
-                )}
               </CardContent>
             </Card>
-
-            {detail.task?.instructions && (
-              <Card variant="outlined">
-                <CardContent>
-                  <Typography variant="h6" fontWeight={600} gutterBottom>
-                    Task Instructions
-                  </Typography>
-                  <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-                    {detail.task.instructions}
-                  </Typography>
-                </CardContent>
-              </Card>
-            )}
-          </Stack>
-        </Grid>
+          </Grid>
+        )}
       </Grid>
+
+      {detail.task?.instructions && (
+        <Grid container spacing={3} sx={{ mb: 3 }}>
+          <Grid item xs={12}>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography variant="h6" fontWeight={600} gutterBottom>
+                  Task Instructions
+                </Typography>
+                <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+                  {detail.task.instructions}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+      )}
 
       <Grid container spacing={3} justifyContent="center">
         <Grid item xs={12} lg={8} sx={{ maxWidth: '100%' }}>
@@ -433,34 +440,6 @@ const SubmissionReviewDetail = () => {
                     value={formatDuration(submission?.timeSpentSeconds)}
                   />
                 </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="Snapshot Decision"
-                    value={submission?.snapshotDecision || '—'}
-                    subtitle={submission?.snapshotExplanation}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="Bug Severity"
-                    value={submission?.bugSeverity || '—'}
-                    subtitle={submission?.bugNotes}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="Clone Relationship"
-                    value={submission?.cloneRelationship || '—'}
-                    subtitle={submission?.cloneNotes}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <InfoCard
-                    title="SOLID Violation"
-                    value={submission?.solidViolatedPrinciple || '—'}
-                    subtitle={submission?.solidExplanation}
-                  />
-                </Grid>
               </Grid>
             </Paper>
 
@@ -468,22 +447,83 @@ const SubmissionReviewDetail = () => {
               <Typography variant="h6" fontWeight={600} gutterBottom>
                 Artifacts
               </Typography>
-              <Grid container spacing={2}>
-                {viewerArtifacts.map((artifact) => (
-                  <Grid
-                    item
-                    xs={12}
-                    md={layoutMode === 'THREE_WAY' ? 4 : layoutMode === 'SIDE_BY_SIDE' ? 6 : 12}
-                    key={(artifact.artifactId || '') + artifact.displayName || artifact.id}
-                  >
-                    <ArtifactCard
-                      artifact={artifact}
-                      annotations={combinedAnnotations}
-                      readOnly
-                    />
-                  </Grid>
-                ))}
-              </Grid>
+              {isSideBySide && pairCount > 0 ? (
+                <Stack spacing={3}>
+                  {Array.from({ length: pairCount }).map((_, pairIndex) => {
+                    const startIdx = pairIndex * 2;
+                    const pairArtifacts = viewerArtifacts.slice(startIdx, startIdx + 2);
+                    return (
+                      <Box key={`pair-${pairIndex}`}>
+                        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2, color: 'text.secondary' }}>
+                          Pair {pairIndex + 1}
+                        </Typography>
+                        <Grid container spacing={2}>
+                          {pairArtifacts.map((artifact) => (
+                            <Grid
+                              item
+                              xs={12}
+                              md={6}
+                              key={(artifact.artifactId || '') + artifact.displayName || artifact.id}
+                            >
+                              <ArtifactCard
+                                artifact={artifact}
+                                annotations={combinedAnnotations}
+                                readOnly
+                              />
+                            </Grid>
+                          ))}
+                        </Grid>
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              ) : isThreeWay && tripletCount > 0 ? (
+                <Stack spacing={3}>
+                  {Array.from({ length: tripletCount }).map((_, tripletIndex) => {
+                    const startIdx = tripletIndex * 3;
+                    const tripletArtifacts = viewerArtifacts.slice(startIdx, startIdx + 3);
+                    return (
+                      <Box key={`triplet-${tripletIndex}`}>
+                        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2, color: 'text.secondary' }}>
+                          Pair {tripletIndex + 1}
+                        </Typography>
+                        <Grid container spacing={2}>
+                          {tripletArtifacts.map((artifact) => (
+                            <Grid
+                              item
+                              xs={12}
+                              md={4}
+                              key={(artifact.artifactId || '') + artifact.displayName || artifact.id}
+                            >
+                              <ArtifactCard
+                                artifact={artifact}
+                                annotations={combinedAnnotations}
+                                readOnly
+                              />
+                            </Grid>
+                          ))}
+                        </Grid>
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              ) : (
+                <Grid container spacing={2}>
+                  {viewerArtifacts.map((artifact) => (
+                    <Grid
+                      item
+                      xs={12}
+                      key={(artifact.artifactId || '') + artifact.displayName || artifact.id}
+                    >
+                      <ArtifactCard
+                        artifact={artifact}
+                        annotations={combinedAnnotations}
+                        readOnly
+                      />
+                    </Grid>
+                  ))}
+                </Grid>
+              )}
             </Paper>
 
             <Paper sx={{ p: 2 }} elevation={0}>
