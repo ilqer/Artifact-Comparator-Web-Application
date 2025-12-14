@@ -41,10 +41,7 @@ import ErrorIcon from '@mui/icons-material/Error';
 import SpeedIcon from '@mui/icons-material/Speed';
 import StarIcon from '@mui/icons-material/Star';
 import AppNavbar from '../components/AppNavbar';
-import Header from '../components/Header';
-import SideMenu from '../components/SideMenu';
 import AppTheme from '../../shared-theme/AppTheme';
-import { useAuth } from '../../context/AuthContext';
 import {
   chartsCustomizations,
   dataGridCustomizations,
@@ -94,8 +91,6 @@ const formatDuration = (seconds) => {
 const ReviewerStudyDashboard = (props) => {
   const { studyId } = useParams();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const [currentTab, setCurrentTab] = useState('Reviewer Workspace');
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -152,15 +147,6 @@ const ReviewerStudyDashboard = (props) => {
   const handleClearFilters = () => {
     setFilters(initialFilters);
     loadDashboard(initialFilters, fastThreshold);
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
-  const handleProfileClick = () => {
-    navigate('/dashboard');
   };
 
   const qualitySeries = useMemo(() => {
@@ -810,13 +796,6 @@ const ReviewerStudyDashboard = (props) => {
     <AppTheme {...props} themeComponents={xThemeComponents}>
       <CssBaseline enableColorScheme />
       <Box sx={{ display: 'flex' }}>
-        <SideMenu
-          currentTab={currentTab}
-          onTabChange={setCurrentTab}
-          onLogout={handleLogout}
-          onProfileClick={handleProfileClick}
-          user={user}
-        />
         <AppNavbar />
         <Box
           component="main"
@@ -838,7 +817,6 @@ const ReviewerStudyDashboard = (props) => {
               mt: { xs: 8, md: 0 },
             }}
           >
-            <Header currentTab={currentTab} />
             {renderContent()}
           </Stack>
         </Box>
