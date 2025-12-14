@@ -59,6 +59,7 @@ import BlockIcon from '@mui/icons-material/Block';
 import FeedbackIcon from '@mui/icons-material/Feedback';
 import GradingIcon from '@mui/icons-material/Grading';
 import CheckIcon from '@mui/icons-material/Check';
+import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 
 const ROLE_TAB_MAPPING = {
   RESEARCHER: ['Overview', 'Studies', 'Artifacts', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
@@ -581,14 +582,88 @@ export default function Dashboard(props) {
           </Box>
         );
       case 'About':
+        const creators = [
+          'Altay İlker Yiğitel',
+          'Mustafa Mert Gülhan',
+          'Ece Bulut',
+          'Yasemin Altun',
+          'Efe Erdoğmuş'
+        ];
         return (
-          <Box sx={{ p: 3, width: '100%', maxWidth: 900 }}>
-            <Typography variant="h4" sx={{ mb: 3, fontWeight: 700 }}>
-              About
-            </Typography>
-            <Typography variant="body1">
-              Artifact Comparator - A research platform for comparative studies.
-            </Typography>
+          <Box sx={{ p: 3, width: '100%', maxWidth: 900, mx: 'auto' }}>
+            <Box sx={{ textAlign: 'center', mb: 4 }}>
+              <Typography variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
+                Insight Coding
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                A Research Platform for Software Artifact Evaluation
+              </Typography>
+            </Box>
+
+            <Stack spacing={3}>
+              <Card variant="outlined">
+                <CardContent sx={{ p: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                    <InfoRoundedIcon color="primary" />
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      About the Platform
+                    </Typography>
+                  </Box>
+                  <Typography variant="body1" color="text.secondary" sx={{ lineHeight: 1.7 }}>
+                    Insight Coding is a research platform designed for systematic evaluation of diverse software artifacts. 
+                    It enables researchers to conduct empirical studies, recruit participants, and gather comparative feedback 
+                    on source code, test cases, UML diagrams, and requirements documents.
+                  </Typography>
+                </CardContent>
+              </Card>
+
+              <Card variant="outlined">
+                <CardContent sx={{ p: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                    <PeopleIcon color="primary" />
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      Creators
+                    </Typography>
+                  </Box>
+                  <Grid container spacing={2}>
+                    {creators.map((creator, index) => (
+                      <Grid item xs={12} sm={6} key={index}>
+                        <Box sx={{ 
+                          p: 2, 
+                          borderRadius: 2, 
+                          bgcolor: 'action.hover', 
+                          textAlign: 'center' 
+                        }}>
+                          <Typography variant="body1">{creator}</Typography>
+                        </Box>
+                      </Grid>
+                    ))}
+                  </Grid>
+                </CardContent>
+              </Card>
+
+              <Card variant="outlined">
+                <CardContent sx={{ p: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                    <FeedbackIcon color="primary" />
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      Contact & Feedback
+                    </Typography>
+                  </Box>
+                  <Typography variant="body1" color="text.secondary" sx={{ mb: 2 }}>
+                    We welcome your feedback and suggestions.
+                  </Typography>
+                  <Button
+                    variant="outlined"
+                    startIcon={<FeedbackIcon />}
+                    href="mailto:insightLabService@gmail.com"
+                    sx={{ textTransform: 'none' }}
+                  >
+                    insightLabService@gmail.com
+                  </Button>
+                </CardContent>
+              </Card>
+            </Stack>
           </Box>
         );
       case 'Feedback':

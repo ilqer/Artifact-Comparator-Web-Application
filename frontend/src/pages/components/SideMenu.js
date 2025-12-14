@@ -54,7 +54,7 @@ export default function SideMenu({ currentTab, onTabChange, onLogout, onProfileC
           flexDirection: 'column',
         }}
       >
-        <MenuContent currentTab={currentTab} onTabChange={onTabChange} />
+        <MenuContent currentTab={currentTab} onTabChange={onTabChange} onLogout={onLogout} onProfileClick={onProfileClick} />
         {user?.role === 'ADMIN' && (
           <Box sx={{ p: 2 }}>
             <Button
@@ -93,7 +93,6 @@ export default function SideMenu({ currentTab, onTabChange, onLogout, onProfileC
             {user?.email || 'user@email.com'}
           </Typography>
         </Box>
-        <OptionsMenu onLogout={onLogout} onProfileClick={onProfileClick} />
       </Stack>
     </Drawer>
   );

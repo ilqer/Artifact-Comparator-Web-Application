@@ -5,12 +5,20 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import PeopleRoundedIcon from '@mui/icons-material/PeopleRounded';
 import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import HelpRoundedIcon from '@mui/icons-material/HelpRounded';
+import AccountCircleIcon from '@mui/icons-material/AccountCircle';
+import LogoutIcon from '@mui/icons-material/Logout';
 import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
 import FolderIcon from '@mui/icons-material/Folder';
 import QuizIcon from '@mui/icons-material/Quiz';
@@ -65,25 +73,70 @@ const getRoleSpecificItems = (role) => {
 };
 
 const secondaryListItems = [
-  { text: 'Settings', icon: <SettingsRoundedIcon /> },
+  { text: 'Profile', icon: <AccountCircleIcon /> },
   { text: 'About', icon: <InfoRoundedIcon /> },
-  { text: 'Feedback', icon: <HelpRoundedIcon /> },
+  { text: 'Logout', icon: <LogoutIcon /> },
 ];
 
-export default function MenuContent({ currentTab, onTabChange }) {
+export default function MenuContent({ currentTab, onTabChange, onLogout, onProfileClick }) {
   const { user } = useAuth();
   const roleSpecificItems = getRoleSpecificItems(user?.role);
+  const [logoutDialogOpen, setLogoutDialogOpen] = React.useState(false);
+
+  const handleItemClick = (itemText) => {
+    if (itemText === 'Logout') {
+      setLogoutDialogOpen(true);
+    } else if (itemText === 'Profile') {
+      onProfileClick();
+    } else {
+      onTabChange(itemText);
+    }
+  };
+
+  const handleLogoutConfirm = () => {
+    setLogoutDialogOpen(false);
+    onLogout();
+  };
 
   return (
-    <Stack sx={{ flexGrow: 1, p: 1, justifyContent: 'space-between' }}>
-      <Stack spacing={1}>
-        {/* Role-Specific Menu Items */}
+    <>
+      <Stack sx={{ flexGrow: 1, p: 1, justifyContent: 'space-between' }}>
+        <Stack spacing={1}>
+          {/* Role-Specific Menu Items */}
+          <List dense>
+            {roleSpecificItems.map((item, index) => (
+              <ListItem key={index} disablePadding sx={{ display: 'block' }}>
+                <ListItemButton 
+                  selected={currentTab === item.text}
+                  onClick={() => onTabChange(item.text)}
+                >
+                  <ListItemIcon>{item.icon}</ListItemIcon>
+                  <ListItemText primary={item.text} />
+                </ListItemButton>
+              </ListItem>
+            ))}
+          </List>
+        </Stack>
+        {/* Secondary Menu Items */}
         <List dense>
-          {roleSpecificItems.map((item, index) => (
+          {secondaryListItems.map((item, index) => (
             <ListItem key={index} disablePadding sx={{ display: 'block' }}>
-              <ListItemButton 
+              <ListItemButton
                 selected={currentTab === item.text}
-                onClick={() => onTabChange(item.text)}
+                onClick={() => handleItemClick(item.text)}
+                sx={{
+                  borderRadius: 1,
+                  mx: 1,
+                  '&:hover': {
+                    backgroundColor: item.text === 'Logout' ? 'error.light' : 'action.hover',
+                  },
+                  ...(item.text === 'Logout' && {
+                    color: 'error.main',
+                    '& .MuiListItemIcon-root': {
+                      color: 'error.main',
+                    },
+                  }),
+                }}
               >
                 <ListItemIcon>{item.icon}</ListItemIcon>
                 <ListItemText primary={item.text} />
@@ -92,20 +145,16 @@ export default function MenuContent({ currentTab, onTabChange }) {
           ))}
         </List>
       </Stack>
-      {/* Secondary Menu Items */}
-      <List dense>
-        {secondaryListItems.map((item, index) => (
-          <ListItem key={index} disablePadding sx={{ display: 'block' }}>
-            <ListItemButton
-              selected={currentTab === item.text}
-              onClick={() => onTabChange(item.text)}
-            >
-              <ListItemIcon>{item.icon}</ListItemIcon>
-              <ListItemText primary={item.text} />
-            </ListItemButton>
-          </ListItem>
-        ))}
-      </List>
-    </Stack>
+      <Dialog open={logoutDialogOpen} onClose={() => setLogoutDialogOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Confirm Logout</DialogTitle>
+        <DialogContent>
+          <Typography>Are you sure you want to logout?</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setLogoutDialogOpen(false)} variant="outlined">Cancel</Button>
+          <Button onClick={handleLogoutConfirm} variant="contained" color="error">Logout</Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 }

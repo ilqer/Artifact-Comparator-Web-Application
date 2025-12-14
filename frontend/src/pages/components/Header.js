@@ -56,8 +56,6 @@ export default function Header({ currentTab }) {
       <NavbarBreadcrumbs currentTab={currentTab} />
 
       <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
-        {/* Search ve tarih kaldırıldı */}
-
         <IconButton
           aria-label="Open notifications"
           onClick={() => navigate('/notifications')}

@@ -68,24 +68,7 @@ export default function OptionsMenu({ onLogout, onProfileClick }) {
           },
         }}
       >
-        <MenuItem onClick={handleProfile}>Profile</MenuItem>
-        <Divider />
         <MenuItem onClick={handleClose}>Add another account</MenuItem>
-        <Divider />
-        <MenuItem
-          onClick={handleLogout}
-          sx={{
-            [`& .${listItemIconClasses.root}`]: {
-              ml: 'auto',
-              minWidth: 0,
-            },
-          }}
-        >
-          <ListItemText>Logout</ListItemText>
-          <ListItemIcon>
-            <LogoutRoundedIcon fontSize="small" />
-          </ListItemIcon>
-        </MenuItem>
       </Menu>
     </React.Fragment>
   );
