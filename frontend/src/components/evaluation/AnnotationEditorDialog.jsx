@@ -103,7 +103,7 @@ const AnnotationEditorDialog = ({
           <TextField
             label="Annotation"
             multiline
-            minRows={3}
+            maxRows={8}
             fullWidth
             value={form.text}
             onChange={(event) => setForm((prev) => ({ ...prev, text: event.target.value }))}

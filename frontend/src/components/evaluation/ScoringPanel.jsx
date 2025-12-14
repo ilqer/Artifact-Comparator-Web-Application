@@ -249,14 +249,11 @@ const ScoringPanel = ({ criteriaItems, scores, onScoreChange, readOnly }) => {
 
                 <TextField
                   fullWidth
-                  size="small"
-                  label="Additional Notes (Optional)"
-                  multiline
-                  rows={2}
+                  label="Notes"
                   value={scores[criteria.id]?.notes || ''}
                   onChange={(e) => handleNotesChange(criteria.id, e.target.value)}
                   disabled={readOnly}
-                  placeholder="Add any additional comments or observations..."
+                  placeholder="Provide any notes or observations."
                 />
               </Paper>
             ))}
@@ -325,14 +322,11 @@ const ScoringPanel = ({ criteriaItems, scores, onScoreChange, readOnly }) => {
 
                 <TextField
                   fullWidth
-                  size="small"
-                  label="Additional Notes (Optional)"
-                  multiline
-                  rows={2}
+                  label="Notes"
                   value={scores[criteria.id]?.notes || ''}
                   onChange={(e) => handleNotesChange(criteria.id, e.target.value)}
                   disabled={readOnly}
-                  placeholder="Add any additional comments or observations..."
+                  placeholder="Provide any notes or observations."
                 />
               </Paper>
             ))}

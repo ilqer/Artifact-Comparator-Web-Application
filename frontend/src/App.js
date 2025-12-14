@@ -21,7 +21,7 @@ import StudyEvaluationTasksTab from './pages/researcher/study/StudyEvaluationTas
 import StudyParticipantsTab from './pages/researcher/study/StudyParticipantsTab';
 import StudyReviewersTab from './pages/researcher/study/StudyReviewersTab';
 import StudyQuizzesTab from './pages/researcher/study/StudyQuizzesTab';
-import AssignArtifacts from './pages/researcher/AssignArtifacts';
+
 import ParticipantEnrollment from './pages/researcher/ParticipantEnrollment';
 import StudyStatistics from './pages/researcher/StudyStatistics';
 import AIArtifactGenerator from './pages/researcher/AIArtifactGenerator';
@@ -51,7 +51,7 @@ import SubmissionReviewDetail from './pages/researcher/SubmissionReviewDetail';
 import AssignedStudyDetail from './pages/participant/AssignedStudyDetail';
 import QuizPage from './pages/participant/QuizPage';
 import ResultsFeedback from './pages/participant/ResultsFeedback';
-import EvaluationTasks from './pages/participant/EvaluationTasks';
+
 import ParticipantEvaluationTaskDetail from './pages/participant/EvaluationTaskDetail';
 import QuizResult from './pages/participant/QuizResult';
 
@@ -261,14 +261,7 @@ function App() {
               <Route path="reviewers" element={<StudyReviewersTab />} />
               <Route path="quizzes" element={<StudyQuizzesTab />} />
             </Route>
-            <Route
-              path="/researcher/study/:studyId/artifacts"
-              element={
-                <PrivateRoute allowedRoles={['RESEARCHER']}>
-                  <AssignArtifacts />
-                </PrivateRoute>
-              }
-            />
+
             <Route
               path="/researcher/study/:studyId/enrollments"
               element={
@@ -462,14 +455,7 @@ function App() {
               }
             />
             {/* ==================== PARTICIPANT ROUTES ==================== */}
-            <Route
-              path="/participant/evaluation-tasks"
-              element={
-                <PrivateRoute allowedRoles={['PARTICIPANT']}>
-                  <EvaluationTasks />
-                </PrivateRoute>
-              }
-            />
+
             <Route
               path="/participant/evaluation/:assignmentId"
               element={

@@ -392,7 +392,7 @@ const AssignedStudyDetail = (props) => {
                         variant="outlined"
                         fullWidth
                         startIcon={<AssignmentIcon />}
-                        onClick={() => navigate('/participant/evaluation-tasks')}
+                        onClick={() => navigate('/dashboard?tab=Tasks')}
                         size="large"
                       >
                         View Tasks

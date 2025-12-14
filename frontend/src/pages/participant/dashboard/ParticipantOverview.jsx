@@ -615,7 +615,7 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
               variant="outlined"
               size="small"
               startIcon={<Assignment />}
-              onClick={() => navigate('/participant/evaluation-tasks')}
+              onClick={() => navigate('/dashboard?tab=Tasks')}
             >
               View All Tasks
             </Button>
