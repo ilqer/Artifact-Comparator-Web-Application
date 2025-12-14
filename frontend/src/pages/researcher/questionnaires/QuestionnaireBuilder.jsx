@@ -196,6 +196,25 @@ const QuestionnaireBuilder = () => {
       
       if (!questionnaire.title.trim()) {
         setError('Questionnaire title is required');
+        setCurrentTab(0);
+        return;
+      }
+      
+      if (questionnaire.title.trim().length < 3) {
+        setError('Questionnaire title must be at least 3 characters');
+        setCurrentTab(0);
+        return;
+      }
+      
+      if (!questionnaire.description.trim()) {
+        setError('Description is required');
+        setCurrentTab(0);
+        return;
+      }
+      
+      if (questionnaire.description.trim().length < 3) {
+        setError('Description must be at least 3 characters');
+        setCurrentTab(0);
         return;
       }
       
