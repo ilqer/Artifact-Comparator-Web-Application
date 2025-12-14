@@ -263,9 +263,7 @@ const NotificationsPage = () => {
             <IconButton edge="start" color="inherit" onClick={() => navigate(-1)} sx={{ mr: 2 }}>
               <ArrowBackIcon />
             </IconButton>
-            <Typography variant="h6" noWrap sx={{ flexGrow: 1, fontWeight: 600 }}>
-              Notifications
-            </Typography>
+            <Box sx={{ flexGrow: 1 }} />
             <ColorModeSelect />
           </Toolbar>
         </AppBar>
