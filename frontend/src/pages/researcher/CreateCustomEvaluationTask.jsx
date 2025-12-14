@@ -387,7 +387,7 @@ const CreateCustomEvaluationTask = () => {
         dueDate: task.dueDate ? new Date(task.dueDate).toISOString() : null
       };
       await researcherEvaluationService.createCustomTask(studyId, payload);
-      navigate(`/researcher/evaluation-tasks`);
+      navigate(`/researcher/study/${studyId}/evaluation-tasks`);
     } catch (err) {
       console.error('Failed to create task', err);
       setError(err.response?.data?.message || 'Unable to create evaluation task.');

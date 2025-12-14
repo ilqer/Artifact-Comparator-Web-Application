@@ -656,10 +656,10 @@ export default function Dashboard(props) {
                   <Button
                     variant="outlined"
                     startIcon={<FeedbackIcon />}
-                    href="mailto:insightLabService@gmail.com"
+                    href="mailto:insightlabservice@gmail.com"
                     sx={{ textTransform: 'none' }}
                   >
-                    insightLabService@gmail.com
+                    insightlabservice@gmail.com
                   </Button>
                 </CardContent>
               </Card>
