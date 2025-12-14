@@ -538,15 +538,6 @@ const ArtifactDetails = () => {
               )}
             </Grid>
 
-            <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
-              <Button
-                variant="outlined"
-                onClick={() => navigate('/dashboard?tab=Artifacts')}
-              >
-                Back
-              </Button>
-            </Box>
-
           </Container>
         </Box>
       </Box>
