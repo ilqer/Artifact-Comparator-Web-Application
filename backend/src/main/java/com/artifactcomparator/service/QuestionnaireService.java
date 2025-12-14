@@ -35,7 +35,7 @@ public class QuestionnaireService {
         }
 
         // Validate scoring configuration and questions before creating
-        validateScoringConfiguration(dto.getPassingThreshold());
+        validateScoringConfiguration(dto.getType(), dto.getPassingThreshold());
         validateQuestions(dto.getQuestions());
 
         Questionnaire questionnaire = Questionnaire.builder()
@@ -45,6 +45,8 @@ public class QuestionnaireService {
                 .researcher(researcher)
                 // UC4-2: Set scoring configuration
                 .passingThreshold(dto.getPassingThreshold())
+                .intermediateThreshold(dto.getIntermediateThreshold())
+                .advancedThreshold(dto.getAdvancedThreshold())
                 .timeLimitMinutes(dto.getTimeLimitMinutes())
                 .showCorrectAnswers(dto.getShowCorrectAnswers())
                 .randomizeQuestions(dto.getRandomizeQuestions())
@@ -87,7 +89,7 @@ public class QuestionnaireService {
         }
     
         // Validate scoring configuration
-        validateScoringConfiguration(dto.getPassingThreshold());
+        validateScoringConfiguration(dto.getType(), dto.getPassingThreshold());
 
         // Update basic info
         questionnaire.setTitle(dto.getTitle());
@@ -96,6 +98,8 @@ public class QuestionnaireService {
     
         // UC4-2: Update scoring configuration
         questionnaire.setPassingThreshold(dto.getPassingThreshold());
+        questionnaire.setIntermediateThreshold(dto.getIntermediateThreshold());
+        questionnaire.setAdvancedThreshold(dto.getAdvancedThreshold());
         questionnaire.setTimeLimitMinutes(dto.getTimeLimitMinutes());
         questionnaire.setShowCorrectAnswers(dto.getShowCorrectAnswers());
         questionnaire.setRandomizeQuestions(dto.getRandomizeQuestions());
@@ -141,7 +145,7 @@ public class QuestionnaireService {
         
         // Validate the import data and scoring configuration
         validateImportData(importDTO);
-        validateScoringConfiguration(importDTO.getPassingThreshold());
+        validateScoringConfiguration(importDTO.getType(), importDTO.getPassingThreshold());
         
         Questionnaire questionnaire = Questionnaire.builder()
                 .title(importDTO.getTitle())
@@ -153,6 +157,8 @@ public class QuestionnaireService {
                 .build();
 
         questionnaire.setPassingThreshold(importDTO.getPassingThreshold());
+        questionnaire.setIntermediateThreshold(importDTO.getIntermediateThreshold());
+        questionnaire.setAdvancedThreshold(importDTO.getAdvancedThreshold());
         questionnaire.setTimeLimitMinutes(importDTO.getTimeLimitMinutes());
         questionnaire.setShowCorrectAnswers(
                 importDTO.getShowCorrectAnswers() != null ? importDTO.getShowCorrectAnswers() : Boolean.TRUE);
@@ -432,13 +438,16 @@ public class QuestionnaireService {
         }
     }
 
-    private void validateScoringConfiguration(Double passingThreshold) {
-        if (passingThreshold == null) {
-            throw new IllegalArgumentException("Passing threshold is required");
+    private void validateScoringConfiguration(Questionnaire.QuestionnaireType type, Double passingThreshold) {
+        if (type == Questionnaire.QuestionnaireType.COMPETENCY) {
+            if (passingThreshold == null) {
+                throw new IllegalArgumentException("Passing threshold is required for competency quizzes");
+            }
+            if (passingThreshold < 1 || passingThreshold > 100) {
+                throw new IllegalArgumentException("Passing threshold must be between 1 and 100");
+            }
         }
-        if (passingThreshold < 1 || passingThreshold > 100) {
-            throw new IllegalArgumentException("Passing threshold must be between 1 and 100");
-        }
+        // BACKGROUND quizzes don't require passing threshold
     }
     
     private QuestionnaireResponseDTO convertToResponseDTO(Questionnaire questionnaire) {
@@ -463,6 +472,8 @@ public class QuestionnaireService {
     
         // UC4-2: Set scoring configuration
         dto.setPassingThreshold(questionnaire.getPassingThreshold());
+        dto.setIntermediateThreshold(questionnaire.getIntermediateThreshold());
+        dto.setAdvancedThreshold(questionnaire.getAdvancedThreshold());
         dto.setTimeLimitMinutes(questionnaire.getTimeLimitMinutes());
         dto.setTotalPoints(questionnaire.getTotalPoints());
         dto.setShowCorrectAnswers(questionnaire.getShowCorrectAnswers());

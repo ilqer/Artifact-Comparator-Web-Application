@@ -39,4 +39,5 @@ public class StudyEnrollmentDTO {
     private LocalDateTime quizCompletedAt;
     private String quizTitle;
     private Long quizAssignmentId;
+    private String participantLevel; // BEGINNER, INTERMEDIATE, ADVANCED or null
 }

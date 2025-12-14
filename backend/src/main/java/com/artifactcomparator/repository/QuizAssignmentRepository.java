@@ -59,4 +59,18 @@ public interface QuizAssignmentRepository extends JpaRepository<QuizAssignment, 
             Long participantId,
             QuizAssignment.AssignmentStatus status,
             Boolean passed);
+    
+    @Query("SELECT qa FROM QuizAssignment qa WHERE qa.study.id = :studyId AND qa.participant.id = :participantId AND qa.status = :status")
+    Optional<QuizAssignment> findByStudyIdAndParticipantIdAndStatus(
+            @Param("studyId") Long studyId,
+            @Param("participantId") Long participantId,
+            @Param("status") QuizAssignment.AssignmentStatus status
+    );
+    
+    @Query("SELECT qa FROM QuizAssignment qa WHERE qa.study.id = :studyId AND qa.participant.id = :participantId AND qa.status = :status ORDER BY qa.completedAt DESC LIMIT 1")
+    Optional<QuizAssignment> findTopByStudyIdAndParticipantIdAndStatusOrderByCompletedAtDesc(
+            @Param("studyId") Long studyId,
+            @Param("participantId") Long participantId,
+            @Param("status") QuizAssignment.AssignmentStatus status
+    );
 }

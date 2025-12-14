@@ -833,28 +833,44 @@ public class StudyService {
             dto.setDaysRemaining(daysRemaining);
         }
 
-        List<QuizAssignment> quizAssignments = quizAssignmentRepository
-                .findByStudyIdAndParticipantIdOrderByAssignedAtDesc(
-                        enrollment.getStudy().getId(),
-                        enrollment.getParticipant().getId());
+        // Fetch latest completed quiz assignment using the repository method
+        Optional<QuizAssignment> latestAssignment =
+            quizAssignmentRepository
+                .findTopByStudyIdAndParticipantIdAndStatusOrderByCompletedAtDesc(
+                    enrollment.getStudy().getId(),
+                    enrollment.getParticipant().getId(),
+                    QuizAssignment.AssignmentStatus.COMPLETED
+                );
 
-        QuizAssignment latestCompleted = quizAssignments.stream()
-                .filter(a -> a.getStatus() == QuizAssignment.AssignmentStatus.COMPLETED)
-                .max(Comparator.comparing(
-                        QuizAssignment::getCompletedAt,
-                        Comparator.nullsLast(Comparator.naturalOrder())))
-                .orElse(null);
-
-        if (latestCompleted != null) {
+        if (latestAssignment.isPresent() && Boolean.TRUE.equals(latestAssignment.get().getPassed())) {
+            QuizAssignment assignment = latestAssignment.get();
             dto.setQuizCompleted(true);
-            dto.setQuizPassed(Boolean.TRUE.equals(latestCompleted.getPassed()));
-            dto.setQuizScore(latestCompleted.getScore());
-            dto.setQuizCompletedAt(latestCompleted.getCompletedAt());
-            dto.setQuizTitle(latestCompleted.getQuestionnaire().getTitle());
-            dto.setQuizAssignmentId(latestCompleted.getId());
+            dto.setQuizPassed(true);
+            dto.setQuizScore(assignment.getScore());
+            dto.setQuizCompletedAt(assignment.getCompletedAt());
+            dto.setQuizTitle(assignment.getQuestionnaire().getTitle());
+            dto.setQuizAssignmentId(assignment.getId());
+            
+            // Set participant level - trust the persisted level from database
+            ParticipantLevel level = assignment.getLevel();
+            dto.setParticipantLevel(
+                level != null ? level.name() : ParticipantLevel.BEGINNER.name()
+            );
+        } else if (latestAssignment.isPresent()) {
+            // Quiz completed but not passed
+            QuizAssignment assignment = latestAssignment.get();
+            dto.setQuizCompleted(true);
+            dto.setQuizPassed(false);
+            dto.setQuizScore(assignment.getScore());
+            dto.setQuizCompletedAt(assignment.getCompletedAt());
+            dto.setQuizTitle(assignment.getQuestionnaire().getTitle());
+            dto.setQuizAssignmentId(assignment.getId());
+            dto.setParticipantLevel(null);
         } else {
+            // No quiz completed
             dto.setQuizCompleted(false);
             dto.setQuizPassed(false);
+            dto.setParticipantLevel(null);
         }
 
         return dto;
