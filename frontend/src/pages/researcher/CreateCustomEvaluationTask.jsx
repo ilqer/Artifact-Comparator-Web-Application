@@ -215,26 +215,89 @@ const CreateCustomEvaluationTask = () => {
   };
 
   const handleAddArtifact = (artifact) => {
-    const alreadySelected = task.artifactReferences.some((ref) => ref.artifactId === artifact.id);
-    if (alreadySelected) return;
-    const newRef = {
-      id: `artifact-${Date.now()}`,
-      artifactId: artifact.id,
-      displayLabel: artifact.displayLabel || artifact.originalFilename,
-      displayOrder: task.artifactReferences.length + 1,
-      blinded: task.blindedMode
-    };
-    updateTask({
-      artifactReferences: [...task.artifactReferences, newRef]
-    });
+    // SINGLE layout için
+    if (task.layoutMode === 'SINGLE') {
+      const alreadySelected = task.artifactReferences.some((ref) => ref.artifactId === artifact.id);
+      if (alreadySelected) return;
+      const newRef = {
+        id: `artifact-${Date.now()}`,
+        artifactId: artifact.id,
+        displayLabel: artifact.displayLabel || artifact.originalFilename,
+        displayOrder: task.artifactReferences.length + 1,
+        blinded: task.blindedMode
+      };
+      updateTask({
+        artifactReferences: [...task.artifactReferences, newRef]
+      });
+    } 
+    // SIDE_BY_SIDE veya THREE_WAY layout için pair sistemi - otomatik pair bulma/yeni pair oluşturma
+    else if (task.layoutMode === 'SIDE_BY_SIDE' || task.layoutMode === 'THREE_WAY') {
+      const requiredArtifactsPerPair = task.layoutMode === 'SIDE_BY_SIDE' ? 2 : 3;
+      const pairs = getPairs();
+      let targetPairId = null;
+      
+      // Eksik artifact olan bir pair bul (1 veya 2 artifact olan)
+      const incompletePair = pairs.find((pair) => 
+        pair.artifacts.length < requiredArtifactsPerPair && 
+        !pair.artifacts.some((a) => a.artifactId === artifact.id)
+      );
+      
+      if (incompletePair) {
+        targetPairId = incompletePair.pairId;
+      } else {
+        // Yeni pair oluştur
+        const existingPairs = task.artifactReferences
+          .filter((ref) => ref.pairId)
+          .map((ref) => ref.pairId);
+        const maxPairNumber = existingPairs.length > 0 
+          ? Math.max(...existingPairs.map((id) => parseInt(id.split('-')[1]) || 0))
+          : 0;
+        targetPairId = `pair-${maxPairNumber + 1}`;
+      }
+      
+      // Bu artifact zaten bu pair'de var mı kontrol et
+      const pairRefs = task.artifactReferences.filter((ref) => ref.pairId === targetPairId);
+      const alreadyInPair = pairRefs.some((ref) => ref.artifactId === artifact.id);
+      if (alreadyInPair) return;
+      
+      // Bu pair'de zaten yeterli artifact var mı kontrol et (güvenlik için)
+      if (pairRefs.length >= requiredArtifactsPerPair) return;
+      
+      const newRef = {
+        id: `artifact-${Date.now()}`,
+        pairId: targetPairId,
+        artifactId: artifact.id,
+        displayLabel: artifact.displayLabel || artifact.originalFilename,
+        displayOrder: pairRefs.length + 1,
+        blinded: task.blindedMode
+      };
+      updateTask({
+        artifactReferences: [...task.artifactReferences, newRef]
+      });
+    }
   };
 
-  const handleRemoveArtifact = (index) => {
-    const updated = task.artifactReferences.filter((_, idx) => idx !== index).map((ref, idx) => ({
-      ...ref,
-      displayOrder: idx + 1
-    }));
-    updateTask({ artifactReferences: updated });
+  const handleRemoveArtifact = (index, pairId = null) => {
+    if (task.layoutMode === 'SINGLE') {
+      const updated = task.artifactReferences.filter((_, idx) => idx !== index).map((ref, idx) => ({
+        ...ref,
+        displayOrder: idx + 1
+      }));
+      updateTask({ artifactReferences: updated });
+    } else if (task.layoutMode === 'SIDE_BY_SIDE' && pairId) {
+      // Pair'den artifact'i kaldır
+      const updated = task.artifactReferences.filter((ref) => !(ref.pairId === pairId && ref.id === task.artifactReferences[index].id));
+      // Display order'ı güncelle
+      const pairRefs = updated.filter((ref) => ref.pairId === pairId);
+      const reordered = updated.map((ref) => {
+        if (ref.pairId === pairId) {
+          const pairIndex = pairRefs.findIndex((r) => r.id === ref.id);
+          return { ...ref, displayOrder: pairIndex + 1 };
+        }
+        return ref;
+      });
+      updateTask({ artifactReferences: reordered });
+    }
   };
 
   const handleReorderArtifact = (index, direction) => {
@@ -249,10 +312,46 @@ const CreateCustomEvaluationTask = () => {
     });
   };
 
-  const handleArtifactLabelChange = (index, value) => {
+  const handleArtifactLabelChange = (index, value, pairId = null) => {
     const updated = [...task.artifactReferences];
-    updated[index] = { ...updated[index], displayLabel: value };
+    if (task.layoutMode === 'SINGLE') {
+      updated[index] = { ...updated[index], displayLabel: value };
+    } else if (task.layoutMode === 'SIDE_BY_SIDE' && pairId) {
+      const ref = updated.find((ref) => ref.pairId === pairId && ref.id === task.artifactReferences[index].id);
+      if (ref) {
+        ref.displayLabel = value;
+      }
+    }
     updateTask({ artifactReferences: updated });
+  };
+
+  const removePair = (pairId) => {
+    const updated = task.artifactReferences.filter((ref) => ref.pairId !== pairId);
+    updateTask({ artifactReferences: updated });
+  };
+
+  const getPairs = () => {
+    if (task.layoutMode !== 'SIDE_BY_SIDE' && task.layoutMode !== 'THREE_WAY') return [];
+    const pairs = {};
+    task.artifactReferences.forEach((ref) => {
+      if (ref.pairId) {
+        if (!pairs[ref.pairId]) {
+          pairs[ref.pairId] = [];
+        }
+        pairs[ref.pairId].push(ref);
+      }
+    });
+    return Object.keys(pairs)
+      .sort((a, b) => {
+        const numA = parseInt(a.split('-')[1]) || 0;
+        const numB = parseInt(b.split('-')[1]) || 0;
+        return numA - numB;
+      })
+      .map((pairId) => ({
+        pairId,
+        pairNumber: parseInt(pairId.split('-')[1]) || 0,
+        artifacts: pairs[pairId].sort((a, b) => a.displayOrder - b.displayOrder)
+      }));
   };
 
   const addCriterion = (type) => {
@@ -346,6 +445,32 @@ const CreateCustomEvaluationTask = () => {
       if (task.artifactReferences.length === 0) {
         setError('Select at least one artifact.');
         return false;
+      }
+      // SIDE_BY_SIDE modunda her pair'de tam 2 artifact olmalı
+      if (task.layoutMode === 'SIDE_BY_SIDE') {
+        const pairs = getPairs();
+        if (pairs.length === 0) {
+          setError('Create at least one pair with 2 artifacts.');
+          return false;
+        }
+        const incompletePairs = pairs.filter((pair) => pair.artifacts.length !== 2);
+        if (incompletePairs.length > 0) {
+          setError(`Each pair must have exactly 2 artifacts. Pair ${incompletePairs[0].pairNumber} has ${incompletePairs[0].artifacts.length} artifact(s).`);
+          return false;
+        }
+      }
+      // THREE_WAY modunda her pair'de tam 3 artifact olmalı
+      if (task.layoutMode === 'THREE_WAY') {
+        const pairs = getPairs();
+        if (pairs.length === 0) {
+          setError('Create at least one pair with 3 artifacts.');
+          return false;
+        }
+        const incompletePairs = pairs.filter((pair) => pair.artifacts.length !== 3);
+        if (incompletePairs.length > 0) {
+          setError(`Each pair must have exactly 3 artifacts. Pair ${incompletePairs[0].pairNumber} has ${incompletePairs[0].artifacts.length} artifact(s).`);
+          return false;
+        }
       }
     }
     if (activeStep === 1) {
@@ -481,7 +606,10 @@ const CreateCustomEvaluationTask = () => {
               label="Layout Mode"
               fullWidth
               value={task.layoutMode}
-              onChange={(e) => updateTask({ layoutMode: e.target.value })}
+              onChange={(e) => {
+                // Layout mode değiştiğinde artifactReferences'ı temizle
+                updateTask({ layoutMode: e.target.value, artifactReferences: [] });
+              }}
             >
               {layoutLabels.map((option) => (
                 <MenuItem key={option.value} value={option.value}>
@@ -505,56 +633,150 @@ const CreateCustomEvaluationTask = () => {
                 </Button>
               </Stack>
               <Grid container spacing={2}>
-                {artifactOptions.map((artifact) => (
-                  <Grid item xs={12} md={6} key={artifact.id}>
-                    <Paper variant="outlined" sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Box>
-                        <Typography fontWeight={600}>{artifact.display}</Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {artifact.contentType} • {Math.round((artifact.sizeBytes || 0) / 1024)} KB
-                        </Typography>
-                      </Box>
-                      <Button size="small" onClick={() => handleAddArtifact(artifact)}>
-                        Add
-                      </Button>
-                    </Paper>
-                  </Grid>
-                ))}
+                {artifactOptions.map((artifact) => {
+                  // SIDE_BY_SIDE veya THREE_WAY modunda, bu artifact hangi pair'lerde kullanılmış kontrol et (bilgi amaçlı)
+                  const usedInPairs = (task.layoutMode === 'SIDE_BY_SIDE' || task.layoutMode === 'THREE_WAY')
+                    ? task.artifactReferences
+                        .filter((ref) => ref.artifactId === artifact.id && ref.pairId)
+                        .map((ref) => ref.pairId)
+                    : [];
+                  const isUsed = task.layoutMode === 'SINGLE'
+                    ? task.artifactReferences.some((ref) => ref.artifactId === artifact.id)
+                    : false;
+
+                  return (
+                    <Grid item xs={12} md={6} key={artifact.id}>
+                      <Paper variant="outlined" sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Box>
+                          <Typography fontWeight={600}>{artifact.display}</Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {artifact.contentType} • {Math.round((artifact.sizeBytes || 0) / 1024)} KB
+                          </Typography>
+                          {(task.layoutMode === 'SIDE_BY_SIDE' || task.layoutMode === 'THREE_WAY') && usedInPairs.length > 0 && (
+                            <Typography variant="caption" color="text.secondary">
+                              Used in: {usedInPairs.map((pid) => `Pair ${pid.split('-')[1]}`).join(', ')}
+                            </Typography>
+                          )}
+                        </Box>
+                        <Button 
+                          size="small" 
+                          onClick={() => handleAddArtifact(artifact)}
+                          disabled={task.layoutMode === 'SINGLE' ? isUsed : false}
+                        >
+                          {task.layoutMode === 'SINGLE' 
+                            ? (isUsed ? 'Added' : 'Add')
+                            : 'Add'
+                          }
+                        </Button>
+                      </Paper>
+                    </Grid>
+                  );
+                })}
               </Grid>
             </Box>
 
             <Box>
               <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
-                Selected Artifacts
+                {(task.layoutMode === 'SIDE_BY_SIDE' || task.layoutMode === 'THREE_WAY') ? 'Selected Pairs' : 'Selected Artifacts'}
               </Typography>
-              {task.artifactReferences.length === 0 && (
-                <Typography variant="body2" color="text.secondary">
-                  No artifacts selected.
-                </Typography>
+              
+              {task.layoutMode === 'SINGLE' ? (
+                <>
+                  {task.artifactReferences.length === 0 && (
+                    <Typography variant="body2" color="text.secondary">
+                      No artifacts selected.
+                    </Typography>
+                  )}
+                  <Stack spacing={1}>
+                    {task.artifactReferences.map((ref, index) => (
+                      <Paper key={ref.id} variant="outlined" sx={{ p: 2 }}>
+                        <Stack direction="row" spacing={2} alignItems="center">
+                          <TextField
+                            label={`Artifact ${index + 1} Label`}
+                            value={ref.displayLabel || ''}
+                            onChange={(e) => handleArtifactLabelChange(index, e.target.value)}
+                            sx={{ flex: 1 }}
+                          />
+                          <IconButton onClick={() => handleReorderArtifact(index, 'up')} disabled={index === 0}>
+                            <ArrowUpward fontSize="small" />
+                          </IconButton>
+                          <IconButton onClick={() => handleReorderArtifact(index, 'down')} disabled={index === task.artifactReferences.length - 1}>
+                            <ArrowDownward fontSize="small" />
+                          </IconButton>
+                          <IconButton color="error" onClick={() => handleRemoveArtifact(index)}>
+                            <Delete fontSize="small" />
+                          </IconButton>
+                        </Stack>
+                      </Paper>
+                    ))}
+                  </Stack>
+                </>
+              ) : (task.layoutMode === 'SIDE_BY_SIDE' || task.layoutMode === 'THREE_WAY') && (
+                <>
+                  {getPairs().length === 0 && (
+                    <Typography variant="body2" color="text.secondary">
+                      No pairs created. Add artifacts to create pairs.
+                    </Typography>
+                  )}
+                  <Stack spacing={2}>
+                    {getPairs().map((pair) => (
+                      <Paper key={pair.pairId} variant="outlined" sx={{ p: 2 }}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                          <Typography variant="subtitle1" fontWeight={600}>
+                            Pair {pair.pairNumber}
+                          </Typography>
+                          <IconButton 
+                            color="error" 
+                            size="small"
+                            onClick={() => removePair(pair.pairId)}
+                          >
+                            <Delete fontSize="small" />
+                          </IconButton>
+                        </Stack>
+                        <Stack spacing={2}>
+                          {pair.artifacts.map((artifact, idx) => (
+                            <Paper key={artifact.id} variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover' }}>
+                              <Stack direction="row" spacing={2} alignItems="center">
+                                <TextField
+                                  label={`Artifact ${idx + 1} Label`}
+                                  value={artifact.displayLabel || ''}
+                                  onChange={(e) => {
+                                    const artifactIndex = task.artifactReferences.findIndex((r) => r.id === artifact.id);
+                                    handleArtifactLabelChange(artifactIndex, e.target.value, pair.pairId);
+                                  }}
+                                  sx={{ flex: 1 }}
+                                  size="small"
+                                />
+                                <IconButton 
+                                  color="error" 
+                                  size="small"
+                                  onClick={() => {
+                                    const artifactIndex = task.artifactReferences.findIndex((r) => r.id === artifact.id);
+                                    handleRemoveArtifact(artifactIndex, pair.pairId);
+                                  }}
+                                >
+                                  <Delete fontSize="small" />
+                                </IconButton>
+                              </Stack>
+                            </Paper>
+                          ))}
+                          {(() => {
+                            const requiredCount = task.layoutMode === 'SIDE_BY_SIDE' ? 2 : 3;
+                            if (pair.artifacts.length < requiredCount) {
+                              return (
+                                <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                                  {requiredCount - pair.artifacts.length} more artifact needed
+                                </Typography>
+                              );
+                            }
+                            return null;
+                          })()}
+                        </Stack>
+                      </Paper>
+                    ))}
+                  </Stack>
+                </>
               )}
-              <Stack spacing={1}>
-                {task.artifactReferences.map((ref, index) => (
-                  <Paper key={ref.id} variant="outlined" sx={{ p: 2 }}>
-                    <Stack direction="row" spacing={2} alignItems="center">
-                      <TextField
-                        label={`Artifact ${index + 1} Label`}
-                        value={ref.displayLabel || ''}
-                        onChange={(e) => handleArtifactLabelChange(index, e.target.value)}
-                        sx={{ flex: 1 }}
-                      />
-                      <IconButton onClick={() => handleReorderArtifact(index, 'up')} disabled={index === 0}>
-                        <ArrowUpward fontSize="small" />
-                      </IconButton>
-                      <IconButton onClick={() => handleReorderArtifact(index, 'down')} disabled={index === task.artifactReferences.length - 1}>
-                        <ArrowDownward fontSize="small" />
-                      </IconButton>
-                      <IconButton color="error" onClick={() => handleRemoveArtifact(index)}>
-                        <Delete fontSize="small" />
-                      </IconButton>
-                    </Stack>
-                  </Paper>
-                ))}
-              </Stack>
             </Box>
           </Stack>
         </Paper>
