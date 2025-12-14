@@ -819,8 +819,6 @@ const ReviewerEvaluationView = () => {
 
                 <TextField
                   label="Reviewer Notes (optional)"
-                  multiline
-                  minRows={3}
                   fullWidth
                   value={form.notes}
                   onChange={(e) => handleFormChange('notes', e.target.value)}

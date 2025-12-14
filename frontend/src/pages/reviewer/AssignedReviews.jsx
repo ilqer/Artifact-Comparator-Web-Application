@@ -382,7 +382,7 @@ export default function AssignedReviews({ embedded = false }) {
                     direction={orderBy === 'status' ? order : 'asc'}
                     onClick={() => handleRequestSort('status')}
                   >
-                    Status
+                    Study Status
                   </TableSortLabel>
                 </TableCell>
                 <TableCell>
