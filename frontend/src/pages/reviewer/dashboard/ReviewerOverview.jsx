@@ -102,15 +102,6 @@ const ReviewerOverview = ({ user, initialTab = 0 }) => {
 
   return (
     <Container maxWidth="xl">
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-          Reviewer Dashboard
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Manage your review assignments and track your performance
-        </Typography>
-      </Box>
-
       {/* Tab Content */}
       {currentTab === 0 && renderOverviewTab()}
       {currentTab === 1 && <AssignedReviews embedded={true} />}

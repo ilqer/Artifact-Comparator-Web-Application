@@ -621,15 +621,6 @@ const ResearcherOverview = ({ user, initialTab = 0, onTabChange }) => {
 
   return (
     <Container maxWidth="xl">
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-          Researcher Dashboard
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Manage your research studies, questionnaires, and artifacts
-        </Typography>
-      </Box>
-
       {error && (
         <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
           {error}

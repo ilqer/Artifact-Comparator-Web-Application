@@ -126,19 +126,6 @@ const AdminOverview = ({ user, initialTab = 0 }) => {
 
   return (
     <Container maxWidth="xl">
-      {/* Header */}
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-          Dashboard
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          {tabTitles[currentTab]}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {tabSubtitles[currentTab]}
-        </Typography>
-      </Box>
-
       {/* Tab Content */}
       {currentTab === 0 && renderOverviewTab()}
       {currentTab === 1 && <UserManagement />}

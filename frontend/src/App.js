@@ -600,6 +600,14 @@ function App() {
               }
             />
             <Route
+              path="/admin/studies/:studyId"
+              element={
+                <PrivateRoute allowedRoles={['ADMIN']}>
+                  <AdminStudyDetails />
+                </PrivateRoute>
+              }
+            />
+            <Route
               path="/admin/artifact/:artifactId"
               element={
                 <PrivateRoute allowedRoles={['ADMIN']}>
