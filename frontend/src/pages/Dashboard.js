@@ -63,7 +63,7 @@ import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 
 const ROLE_TAB_MAPPING = {
   RESEARCHER: ['Overview', 'Studies', 'Artifacts', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
-  ADMIN: ['Overview', 'Users', 'Studies', 'Artifacts', 'System Settings'],
+  ADMIN: ['Overview', 'Users', 'Studies', 'Artifacts', 'Researcher Requests', 'Reactivation Requests'],
   PARTICIPANT: ['Overview', 'My Studies', 'Quizzes', 'History'],
   REVIEWER: ['Overview', 'Assigned Reviews', 'History'],
 };
@@ -551,6 +551,25 @@ export default function Dashboard(props) {
     // Role-specific dashboard tabs
     const currentRoleTabs = ROLE_TAB_MAPPING[user?.role] || [];
     
+    // Handle specific admin request tabs first
+    if (currentTab === 'Researcher Requests') {
+      const ResearcherRequestsContent = React.lazy(() => import('./admin/dashboard/ResearcherRequests'));
+      return (
+        <React.Suspense fallback={<div>Loading...</div>}>
+          <ResearcherRequestsContent />
+        </React.Suspense>
+      );
+    }
+    if (currentTab === 'Reactivation Requests') {
+      const ReactivationRequestsContent = React.lazy(() => import('./admin/dashboard/ReactivationRequests'));
+      return (
+        <React.Suspense fallback={<div>Loading...</div>}>
+          <ReactivationRequestsContent />
+        </React.Suspense>
+      );
+    }
+
+    
     // Check if current tab is a role-specific tab
     if (currentRoleTabs.includes(currentTab)) {
       const tabIndex = currentRoleTabs.indexOf(currentTab);
@@ -682,6 +701,7 @@ export default function Dashboard(props) {
           return <ArtifactManagement />;
         }
         return <ResearcherArtifacts />;
+
       default:
         return <MainGrid />;
     }
