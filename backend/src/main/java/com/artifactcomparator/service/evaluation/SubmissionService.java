@@ -1190,10 +1190,10 @@ public class SubmissionService {
                     contentStream.endText();
                 } else {
                     contentStream.setFont(PDType1Font.HELVETICA, 10);
+                    boolean isSideBySide = task.getLayoutMode() == EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+                    
                     for (Map<String, Object> response : criteriaResponses) {
                         String criteriaName = String.valueOf(response.getOrDefault("criteriaName", "Unknown"));
-                        Object valueObj = response.get("value");
-                        String value = valueObj != null ? valueObj.toString() : "—";
                         
                         // Question (criteria name)
                         contentStream.setFont(PDType1Font.HELVETICA_BOLD, 10);
@@ -1203,15 +1203,43 @@ public class SubmissionService {
                         contentStream.endText();
                         currentY -= 18;
 
-                        // Answer (value)
-                        contentStream.setFont(PDType1Font.HELVETICA, 10);
-                        List<String> answerLines = wrapText("A: " + value, 90);
-                        for (String line : answerLines) {
-                            contentStream.beginText();
-                            contentStream.newLineAtOffset(margin + 20, currentY);
-                            contentStream.showText(line);
-                            contentStream.endText();
-                            currentY -= 15;
+                        // Check if this is side-by-side mode with pair responses
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, Object>> pairResponses = (List<Map<String, Object>>) response.get("pairResponses");
+                        
+                        if (pairResponses != null && !pairResponses.isEmpty()) {
+                            // Side-by-side mode: show each pair's answer
+                            contentStream.setFont(PDType1Font.HELVETICA, 10);
+                            for (Map<String, Object> pairResponse : pairResponses) {
+                                Integer pairIndex = (Integer) pairResponse.get("pairIndex");
+                                Object valueObj = pairResponse.get("value");
+                                String value = valueObj != null ? valueObj.toString() : "—";
+                                
+                                String pairAnswerText = "Pair " + pairIndex + ": " + value;
+                                List<String> answerLines = wrapText(pairAnswerText, 90);
+                                for (String line : answerLines) {
+                                    contentStream.beginText();
+                                    contentStream.newLineAtOffset(margin + 20, currentY);
+                                    contentStream.showText(line);
+                                    contentStream.endText();
+                                    currentY -= 15;
+                                }
+                            }
+                        } else {
+                            // Normal mode: single answer
+                            Object valueObj = response.get("value");
+                            String value = valueObj != null ? valueObj.toString() : "—";
+                            
+                            // Answer (value)
+                            contentStream.setFont(PDType1Font.HELVETICA, 10);
+                            List<String> answerLines = wrapText("A: " + value, 90);
+                            for (String line : answerLines) {
+                                contentStream.beginText();
+                                contentStream.newLineAtOffset(margin + 20, currentY);
+                                contentStream.showText(line);
+                                contentStream.endText();
+                                currentY -= 15;
+                            }
                         }
                         
                         currentY -= 10; // Space between questions
@@ -1251,7 +1279,11 @@ public class SubmissionService {
             dateStyle.setDataFormat(createHelper.createDataFormat().getFormat("yyyy-mm-dd hh:mm"));
 
             // Get all unique criteria names to create dynamic columns
+            // For side-by-side mode, we'll create columns like "Criterion Name (Pair 1)", "Criterion Name (Pair 2)", etc.
             Set<String> allCriteriaNames = new LinkedHashSet<>();
+            boolean isSideBySide = task.getLayoutMode() == EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+            int maxPairCount = 0;
+            
             for (Map<String, Object> row : rows) {
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> criteriaResponses = (List<Map<String, Object>>) row.get("criteriaResponses");
@@ -1259,7 +1291,21 @@ public class SubmissionService {
                     for (Map<String, Object> response : criteriaResponses) {
                         String criteriaName = String.valueOf(response.getOrDefault("criteriaName", ""));
                         if (!criteriaName.isEmpty() && !"null".equals(criteriaName)) {
-                            allCriteriaNames.add(criteriaName);
+                            @SuppressWarnings("unchecked")
+                            List<Map<String, Object>> pairResponses = (List<Map<String, Object>>) response.get("pairResponses");
+                            if (isSideBySide && pairResponses != null && !pairResponses.isEmpty()) {
+                                // For side-by-side, add columns for each pair
+                                for (Map<String, Object> pairResponse : pairResponses) {
+                                    Integer pairIndex = (Integer) pairResponse.get("pairIndex");
+                                    if (pairIndex != null) {
+                                        allCriteriaNames.add(criteriaName + " (Pair " + pairIndex + ")");
+                                        maxPairCount = Math.max(maxPairCount, pairIndex);
+                                    }
+                                }
+                            } else {
+                                // Normal mode
+                                allCriteriaNames.add(criteriaName);
+                            }
                         }
                     }
                 }
@@ -1323,9 +1369,25 @@ public class SubmissionService {
                 if (criteriaResponses != null) {
                     for (Map<String, Object> response : criteriaResponses) {
                         String criteriaName = String.valueOf(response.getOrDefault("criteriaName", ""));
-                        Object value = response.get("value");
-                        String valueStr = value != null ? value.toString() : "";
-                        criteriaMap.put(criteriaName, valueStr);
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, Object>> pairResponses = (List<Map<String, Object>>) response.get("pairResponses");
+                        
+                        if (isSideBySide && pairResponses != null && !pairResponses.isEmpty()) {
+                            // For side-by-side mode, map each pair's answer
+                            for (Map<String, Object> pairResponse : pairResponses) {
+                                Integer pairIndex = (Integer) pairResponse.get("pairIndex");
+                                Object value = pairResponse.get("value");
+                                String valueStr = value != null ? value.toString() : "";
+                                if (pairIndex != null) {
+                                    criteriaMap.put(criteriaName + " (Pair " + pairIndex + ")", valueStr);
+                                }
+                            }
+                        } else {
+                            // Normal mode
+                            Object value = response.get("value");
+                            String valueStr = value != null ? value.toString() : "";
+                            criteriaMap.put(criteriaName, valueStr);
+                        }
                     }
                 }
 
