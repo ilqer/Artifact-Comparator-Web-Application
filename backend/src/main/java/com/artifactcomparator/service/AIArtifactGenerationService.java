@@ -36,6 +36,7 @@ public class AIArtifactGenerationService {
     private final ArtifactRepository artifactRepository;
     private final GeminiApiService geminiApiService;
     private final ObjectMapper objectMapper;
+    private final TagRepository tagRepository;
     
     @Value("${app.artifacts.storage-dir}")
     private String storageDir;
@@ -259,7 +260,17 @@ public class AIArtifactGenerationService {
                 .build();
         
         artifact = artifactRepository.save(artifact);
-        
+        // ✅ auto tag: ai-created
+        Tag aiTag = tagRepository.findByNameAndCreatedBy("ai-created", researcher)
+                .orElseGet(() -> tagRepository.save(Tag.builder()
+                        .name("ai-created")
+                        .color("#6366F1")
+                        .description("Automatically assigned to artifacts created by AI approval.")
+                        .createdBy(researcher)
+                        .build()));
+
+        artifact.addTag(aiTag);
+        artifact = artifactRepository.save(artifact);
         draft.setStatus(AIArtifactDraft.DraftStatus.APPROVED);
         draftRepository.save(draft);
         
