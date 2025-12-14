@@ -593,7 +593,7 @@ export default function Dashboard(props) {
           <Box sx={{ p: 3, width: '100%', maxWidth: 900, mx: 'auto' }}>
             <Box sx={{ textAlign: 'center', mb: 4 }}>
               <Typography variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
-                Insight Coding
+                Insight Lab
               </Typography>
               <Typography variant="body1" color="text.secondary">
                 A Research Platform for Software Artifact Evaluation
@@ -610,7 +610,7 @@ export default function Dashboard(props) {
                     </Typography>
                   </Box>
                   <Typography variant="body1" color="text.secondary" sx={{ lineHeight: 1.7 }}>
-                    Insight Coding is a research platform designed for systematic evaluation of diverse software artifacts. 
+                    Insight Lab is a research platform designed for systematic evaluation of diverse software artifacts. 
                     It enables researchers to conduct empirical studies, recruit participants, and gather comparative feedback 
                     on source code, test cases, UML diagrams, and requirements documents.
                   </Typography>
