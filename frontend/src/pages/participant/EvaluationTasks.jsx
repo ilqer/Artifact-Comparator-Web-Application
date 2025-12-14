@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   Box, Container, Typography, Card, CardContent, CardActions,
   Grid, Chip, Stack, IconButton, Alert, CircularProgress, Divider, Button,
-  Pagination, MenuItem, Select, FormControl, InputLabel
+  Pagination, Tabs, Tab, Paper, Skeleton,
+  Avatar, useTheme, alpha
 } from '@mui/material';
 import {
   Assignment as AssignmentIcon, ArrowForward as ArrowForwardIcon,
@@ -15,12 +16,15 @@ import { evaluationService } from '../../services/api';
 
 const EvaluationTasks = () => {
   const navigate = useNavigate();
+  const theme = useTheme();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [pageSize, setPageSize] = useState(20);
+
+  const [activeTab, setActiveTab] = useState('ALL');
 
   useEffect(() => {
     loadTasks();
@@ -124,96 +128,151 @@ const EvaluationTasks = () => {
     navigate(`/participant/evaluation/${assignmentId}`);
   };
 
-  if (loading && tasks.length === 0) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
+  // Filter tasks based on tab
+  const filteredTasks = tasks.filter((task) => {
+    const matchesStatus = activeTab === 'ALL' || task.status === activeTab;
+    return matchesStatus;
+  });
+
+  // Calculate stats
+  const stats = {
+    total: tasks.length,
+    pending: tasks.filter(t => t.status === 'PENDING').length,
+    inProgress: tasks.filter(t => t.status === 'IN_PROGRESS').length,
+    submitted: tasks.filter(t => t.status === 'SUBMITTED').length
+  };
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <IconButton
-            onClick={() => navigate('/dashboard')}
-            sx={{
-              bgcolor: 'background.paper',
-              border: 1,
-              borderColor: 'divider',
-              '&:hover': { bgcolor: 'action.hover' }
-            }}
-          >
-            <ArrowBackIcon />
-          </IconButton>
-          <Box>
-            <Typography variant="h4" fontWeight={700} gutterBottom>
-              My Evaluation Tasks
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              View and complete your assigned evaluation tasks
-            </Typography>
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      {/* Header with Stats */}
+      <Box sx={{ 
+        bgcolor: (theme) => alpha(theme.palette.background.paper, 0.95), 
+        borderBottom: 1, 
+        borderColor: 'divider', 
+        pt: 4, 
+        pb: 4, 
+        mb: 4 
+      }}>
+        <Container maxWidth="xl">
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
+            <Button
+              startIcon={<ArrowBackIcon />}
+              onClick={() => navigate('/dashboard')}
+              sx={{
+                textTransform: 'none',
+                color: 'text.secondary',
+                fontWeight: 600
+              }}
+            >
+              Back
+            </Button>
+            <Box>
+              <Typography variant="h4" fontWeight={700} gutterBottom>
+                My Evaluation Tasks
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                View and complete your assigned evaluation tasks
+              </Typography>
+            </Box>
           </Box>
-        </Box>
 
-        <FormControl size="small" sx={{ minWidth: 120 }}>
-          <InputLabel>Page Size</InputLabel>
-          <Select
-            value={pageSize}
-            label="Page Size"
-            onChange={(e) => {
-              setPageSize(e.target.value);
-              setPage(0);
-            }}
-          >
-            <MenuItem value={10}>10</MenuItem>
-            <MenuItem value={20}>20</MenuItem>
-            <MenuItem value={50}>50</MenuItem>
-          </Select>
-        </FormControl>
+          {/* Stats Cards */}
+          <Grid container spacing={3}>
+            {[
+              { label: 'Total Tasks', value: stats.total, icon: <AssignmentIcon />, color: 'text.primary', bg: 'grey.100' },
+              { label: 'In Progress', value: stats.inProgress, icon: <PlayArrowIcon />, color: 'primary.main', bg: 'primary.light' },
+              { label: 'Pending', value: stats.pending, icon: <AccessTimeIcon />, color: 'text.secondary', bg: 'grey.100' },
+              { label: 'Submitted', value: stats.submitted, icon: <CheckCircleIcon />, color: 'success.main', bg: 'success.light' }
+            ].map((stat, index) => (
+              <Grid item xs={12} sm={6} md={3} key={index}>
+                <Card variant="outlined" sx={{ borderRadius: 2, transition: 'box-shadow 0.3s', '&:hover': { boxShadow: theme.shadows[2] } }}>
+                  <CardContent sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 3 }}>
+                    <Box>
+                      <Typography variant="body2" color="text.secondary" gutterBottom>{stat.label}</Typography>
+                      <Typography variant="h4" fontWeight={700} color={stat.color}>{stat.value}</Typography>
+                    </Box>
+                    <Avatar sx={{ bgcolor: stat.bg, color: stat.color, width: 48, height: 48 }}>
+                      {stat.icon}
+                    </Avatar>
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        </Container>
       </Box>
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
-          {error}
-        </Alert>
-      )}
+      <Container maxWidth="xl">
+        {/* Tabs */}
+        <Paper elevation={0} variant="outlined" sx={{ p: 2, mb: 4, borderRadius: 2, bgcolor: 'background.paper' }}>
+          <Tabs
+              value={activeTab}
+              onChange={(e, v) => setActiveTab(v)}
+              variant="scrollable"
+              scrollButtons="auto"
+              textColor="primary"
+              indicatorColor="primary"
+            >
+              <Tab label="All Tasks" value="ALL" sx={{ textTransform: 'none', fontWeight: 600 }} />
+              <Tab label="Pending" value="PENDING" sx={{ textTransform: 'none', fontWeight: 600 }} />
+              <Tab label="In Progress" value="IN_PROGRESS" sx={{ textTransform: 'none', fontWeight: 600 }} />
+              <Tab label="Submitted" value="SUBMITTED" sx={{ textTransform: 'none', fontWeight: 600 }} />
+            </Tabs>
+        </Paper>
 
-      {tasks.length === 0 ? (
-        <Card elevation={0} sx={{ border: 1, borderColor: 'divider', p: 4, textAlign: 'center' }}>
-          <AssignmentIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-          <Typography variant="h6" color="text.secondary" mb={2}>
-            No evaluation tasks assigned
-          </Typography>
-          <Typography variant="body2" color="text.secondary" mb={3}>
-            You don't have any evaluation tasks at the moment. Check back later for new assignments.
-          </Typography>
-          <Button
-            variant="contained"
-            onClick={() => navigate('/dashboard')}
-          >
-            Back to Dashboard
-          </Button>
-        </Card>
-      ) : (
-        <>
+        {error && (
+          <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
+
+        {/* Loading State */}
+        {loading ? (
           <Grid container spacing={3}>
-            {tasks.map((assignment) => (
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <Grid item xs={12} md={6} lg={4} key={n}>
+                <Card variant="outlined" sx={{ borderRadius: 2, bgcolor: 'background.paper' }}>
+                  <CardContent>
+                    <Skeleton variant="text" width="60%" height={32} sx={{ mb: 1 }} />
+                    <Skeleton variant="text" width="40%" height={24} sx={{ mb: 2 }} />
+                    <Skeleton variant="rectangular" height={100} sx={{ borderRadius: 1 }} />
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        ) : filteredTasks.length === 0 ? (
+          <Paper variant="outlined" sx={{ p: 8, textAlign: 'center', bgcolor: 'background.paper', borderRadius: 2, border: 1, borderColor: 'divider' }}>
+            <AssignmentIcon sx={{ fontSize: 60, color: 'text.disabled', mb: 2 }} />
+            <Typography variant="h6" color="text.primary" gutterBottom>
+              No tasks found
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {activeTab !== 'ALL'
+                ? 'Try adjusting your tab selection.'
+                : 'You have no assigned tasks at the moment.'}
+            </Typography>
+          </Paper>
+        ) : (
+          <>
+            <Grid container spacing={3}>
+              {filteredTasks.map((assignment) => (
               <Grid item xs={12} md={6} lg={4} key={assignment.id}>
                 <Card
-                  elevation={0}
+                  variant="outlined"
                   sx={{
                     height: '100%',
-                    border: 1,
-                    borderColor: 'divider',
                     transition: 'all 0.3s',
-                    '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' },
-                    cursor: 'pointer'
+                    '&:hover': { boxShadow: theme.shadows[4], transform: 'translateY(-2px)' },
+                    cursor: 'pointer',
+                    borderRadius: 2,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    bgcolor: 'background.paper'
                   }}
                   onClick={() => handleViewTask(assignment.id, assignment.status)}
                 >
-                  <CardContent sx={{ p: 3 }}>
+                  <CardContent sx={{ p: 3, flexGrow: 1 }}>
                     <Stack direction="row" spacing={1} sx={{ mb: 2 }} flexWrap="wrap" gap={1}>
                       <Chip
                         label={getTaskTypeLabel(assignment.taskTypeName)}
@@ -346,22 +405,24 @@ const EvaluationTasks = () => {
                 </Card>
               </Grid>
             ))}
-          </Grid>
+            </Grid>
 
-          {totalPages > 1 && (
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-              <Pagination
-                count={totalPages}
-                page={page + 1}
-                onChange={(e, value) => setPage(value - 1)}
-                color="primary"
-                size="large"
-              />
-            </Box>
-          )}
-        </>
-      )}
-    </Container>
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
+                <Pagination
+                  count={totalPages}
+                  page={page + 1}
+                  onChange={(e, value) => setPage(value - 1)}
+                  color="primary"
+                  size="large"
+                />
+              </Box>
+            )}
+          </>
+        )}
+      </Container>
+    </Box>
   );
 };
 

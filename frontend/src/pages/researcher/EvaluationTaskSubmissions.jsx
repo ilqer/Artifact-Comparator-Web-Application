@@ -831,7 +831,10 @@ const EvaluationTaskSubmissions = () => {
         <CssBaseline />
         <AppBar position="fixed" color="default" elevation={0}>
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${taskId}`)} sx={{ mr: 1 }}>
+            <IconButton edge="start" color="inherit" onClick={() => {
+              const studyId = submissions[0]?.studyId;
+              studyId ? navigate(`/researcher/study/${studyId}/evaluation-tasks`) : navigate('/researcher/evaluation-tasks');
+            }} sx={{ mr: 1 }}>
               <ArrowBack />
             </IconButton>
             <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>

@@ -61,10 +61,11 @@ import GradingIcon from '@mui/icons-material/Grading';
 import CheckIcon from '@mui/icons-material/Check';
 import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 
+
 const ROLE_TAB_MAPPING = {
   RESEARCHER: ['Overview', 'Studies', 'Artifacts', 'Questionnaires', 'AI Artifacts', 'AI Questions'],
   ADMIN: ['Overview', 'Users', 'Studies', 'Artifacts', 'Researcher Requests', 'Reactivation Requests'],
-  PARTICIPANT: ['Overview', 'My Studies', 'Quizzes', 'History'],
+  PARTICIPANT: ['Overview', 'My Studies', 'Quizzes', 'Tasks', 'History'],
   REVIEWER: ['Overview', 'Assigned Reviews', 'History'],
 };
 
@@ -103,16 +104,12 @@ export default function Dashboard(props) {
   // Handle tab changes with navigation for certain tabs
   const handleTabChange = (newTab) => {
     // Navigate to specific routes for these tabs
-    if (newTab === 'Tasks' && user?.role === 'PARTICIPANT') {
-      navigate('/participant/evaluation-tasks');
-      return;
-    }
     if (newTab === 'Statistics' && user?.role === 'RESEARCHER') {
       navigate('/researcher/statistics');
       return;
     }
     
-    // For other tabs, just update the state (Quizzes shows on Overview dashboard)
+    // For other tabs, just update the state
     setCurrentTab(newTab);
   };
   

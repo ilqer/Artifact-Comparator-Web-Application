@@ -4,6 +4,7 @@ import { Box, Typography, Container, Grid, Card, CardContent, CardActions, Butto
 import { Assignment, CheckCircle, Schedule, TrendingUp, Visibility, Quiz, ThumbUp, ThumbDown, AccessTime, Mail, Dashboard, History, Cancel, ExpandMore, ExpandLess, Quiz as QuizIcon, Close, Assessment } from '@mui/icons-material';
 import { studyService, quizAssignmentService, quizSubmissionService, gradingService, evaluationService } from '../../../services/api';
 import ParticipantHistory from './ParticipantHistory';
+import ParticipantTasks from './ParticipantTasks';
 
 const ParticipantOverview = ({ user, initialTab = 0 }) => {
   const navigate = useNavigate();
@@ -303,7 +304,8 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
       {currentTab === 0 && renderOverviewTab()}
       {currentTab === 1 && renderMyStudiesTab()}
       {currentTab === 2 && renderQuizzesTab()}
-      {currentTab === 3 && <ParticipantHistory user={user} />}
+      {currentTab === 3 && <ParticipantTasks />}
+      {currentTab === 4 && <ParticipantHistory user={user} />}
 
       {/* Task Details Modal */}
       <Dialog 
