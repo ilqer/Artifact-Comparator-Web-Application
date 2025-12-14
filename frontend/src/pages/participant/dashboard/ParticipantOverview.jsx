@@ -588,8 +588,7 @@ const ParticipantOverview = ({ user, initialTab = 0 }) => {
         {[
           { label: 'Active Studies', value: stats.activeStudies, icon: Assignment, color: 'primary' },
           { label: 'Pending Quizzes', value: stats.pendingQuizzes, icon: Schedule, color: 'warning' },
-          { label: 'Completed Studies', value: stats.completedStudies, icon: CheckCircle, color: 'success' },
-          { label: 'Completed Quizzes', value: stats.completedQuizzes, icon: TrendingUp, color: 'info' }
+          { label: 'Completed Studies', value: stats.completedStudies, icon: CheckCircle, color: 'success' }
         ].map((stat, i) => (
           <Grid item xs={12} sm={6} md={3} key={i}>
             <Card elevation={0} sx={{ height: '100%', border: 1, borderColor: 'divider', transition: 'all 0.3s', '&:hover': { boxShadow: 4, transform: 'translateY(-4px)' } }}>
