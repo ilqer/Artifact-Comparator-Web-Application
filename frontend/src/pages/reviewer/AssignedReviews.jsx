@@ -96,7 +96,7 @@ export default function AssignedReviews({ embedded = false }) {
       status, // 'pending' | 'in-progress' | 'completed' | 'flagged'
       priority: 'medium', // şimdilik sabit
       completeness: a.progressPercentage ?? 0,
-      artifactsCount: a.totalEvaluations ?? 0,
+      participantsCount: a.totalParticipants ?? 0,
       issuesFound: flaggedCount,
     };
   };
@@ -394,17 +394,7 @@ export default function AssignedReviews({ embedded = false }) {
                     Priority
                   </TableSortLabel>
                 </TableCell>
-                <TableCell align="center">
-                  <TableSortLabel
-                    active={orderBy === 'completeness'}
-                    direction={orderBy === 'completeness' ? order : 'asc'}
-                    onClick={() => handleRequestSort('completeness')}
-                  >
-                    Completeness
-                  </TableSortLabel>
-                </TableCell>
-                <TableCell>Artifacts</TableCell>
-                <TableCell>Issues</TableCell>
+                <TableCell>Participants</TableCell>
                 <TableCell align="center">Actions</TableCell>
               </TableRow>
             </TableHead>
@@ -448,39 +438,8 @@ export default function AssignedReviews({ embedded = false }) {
                       variant="outlined"
                     />
                   </TableCell>
-                  <TableCell align="center">
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <LinearProgress 
-                        variant="determinate" 
-                        value={review.completeness} 
-                        sx={{ flexGrow: 1, height: 6, borderRadius: 1 }}
-                        color={
-                          review.completeness >= 80
-                            ? 'success'
-                            : review.completeness >= 50
-                            ? 'warning'
-                            : 'error'
-                        }
-                      />
-                      <Typography variant="caption" fontWeight="medium">
-                        {review.completeness}%
-                      </Typography>
-                    </Box>
-                  </TableCell>
                   <TableCell>
-                    <Chip label={review.artifactsCount} size="small" variant="outlined" />
-                  </TableCell>
-                  <TableCell>
-                    {review.issuesFound > 0 ? (
-                      <Chip 
-                        label={review.issuesFound} 
-                        size="small" 
-                        color="warning" 
-                        icon={<FlagIcon />}
-                      />
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">-</Typography>
-                    )}
+                    <Chip label={review.participantsCount} size="small" variant="outlined" />
                   </TableCell>
                   <TableCell align="center">
                     {review.status === 'pending' ? (
