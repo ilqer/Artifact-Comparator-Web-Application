@@ -258,16 +258,46 @@ public class SubmissionService {
             // Also include dynamic criteria from submission answers if available
             if (submission != null && submission.getAnswers() != null) {
                 JsonNode answers = submission.getAnswers();
+                boolean isSideBySide = task.getLayoutMode() == EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+                int pairCount = 0;
+                if (isSideBySide && task.getArtifacts() != null) {
+                    pairCount = (task.getArtifacts().size() + 1) / 2;
+                }
+                
                 if (task.getCriteria() != null) {
                     for (EvaluationCriterionDefinition criterion : task.getCriteria()) {
-                        JsonNode answerValue = answers.get(criterion.getId().toString());
-                        if (answerValue != null && !answerValue.isNull()) {
-                            Map<String, Object> criteriaResponse = new LinkedHashMap<>();
-                            criteriaResponse.put("criteriaName", criterion.getName());
-                            criteriaResponse.put("criteriaId", criterion.getId());
-                            criteriaResponse.put("value", answerValue.isTextual() ? answerValue.asText() : answerValue.toString());
-                            criteriaResponse.put("notes", null);
-                            criteriaResponses.add(criteriaResponse);
+                        if (isSideBySide && pairCount > 0) {
+                            // For side-by-side mode, collect answers for each pair
+                            List<Map<String, Object>> pairResponses = new ArrayList<>();
+                            for (int i = 0; i < pairCount; i++) {
+                                String pairKey = "pair_" + i + "_" + criterion.getId();
+                                JsonNode answerValue = answers.get(pairKey);
+                                if (answerValue != null && !answerValue.isNull()) {
+                                    Map<String, Object> pairResponse = new LinkedHashMap<>();
+                                    pairResponse.put("pairIndex", i + 1);
+                                    pairResponse.put("value", answerValue.isTextual() ? answerValue.asText() : answerValue.toString());
+                                    pairResponses.add(pairResponse);
+                                }
+                            }
+                            if (!pairResponses.isEmpty()) {
+                                Map<String, Object> criteriaResponse = new LinkedHashMap<>();
+                                criteriaResponse.put("criteriaName", criterion.getName());
+                                criteriaResponse.put("criteriaId", criterion.getId());
+                                criteriaResponse.put("pairResponses", pairResponses);
+                                criteriaResponse.put("notes", null);
+                                criteriaResponses.add(criteriaResponse);
+                            }
+                        } else {
+                            // Normal mode
+                            JsonNode answerValue = answers.get(criterion.getId().toString());
+                            if (answerValue != null && !answerValue.isNull()) {
+                                Map<String, Object> criteriaResponse = new LinkedHashMap<>();
+                                criteriaResponse.put("criteriaName", criterion.getName());
+                                criteriaResponse.put("criteriaId", criterion.getId());
+                                criteriaResponse.put("value", answerValue.isTextual() ? answerValue.asText() : answerValue.toString());
+                                criteriaResponse.put("notes", null);
+                                criteriaResponses.add(criteriaResponse);
+                            }
                         }
                     }
                 }
