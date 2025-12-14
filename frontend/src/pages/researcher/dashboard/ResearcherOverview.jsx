@@ -420,10 +420,10 @@ const ResearcherOverview = ({ user, initialTab = 0, onTabChange }) => {
             ) : (
               <Grid container spacing={3}>
                 {artifacts.slice(0, 3).map((artifact) => {
-                  const fileSize = artifact.fileSize
-                    ? artifact.fileSize > 1024 * 1024
-                      ? `${(artifact.fileSize / (1024 * 1024)).toFixed(1)} MB`
-                      : `${(artifact.fileSize / 1024).toFixed(1)} KB`
+                  const fileSize = artifact.sizeBytes
+                    ? artifact.sizeBytes > 1024 * 1024
+                      ? `${(artifact.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+                      : `${(artifact.sizeBytes / 1024).toFixed(1)} KB`
                     : 'Unknown size';
                   const uploadDate = artifact.createdAt
                     ? new Date(artifact.createdAt).toLocaleDateString()
