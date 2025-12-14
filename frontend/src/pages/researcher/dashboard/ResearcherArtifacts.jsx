@@ -50,7 +50,6 @@ const ResearcherArtifacts = () => {
     loadTags();
   }, []);
 
-  // Instant filter when search or tags change
   useEffect(() => {
     applyFilters();
   }, [artifacts, searchTerm, selectedTagIds]);
@@ -83,7 +82,6 @@ const ResearcherArtifacts = () => {
   const applyFilters = () => {
     let filtered = [...artifacts];
 
-    // Apply search filter
     if (searchTerm.trim()) {
       const query = searchTerm.toLowerCase();
       filtered = filtered.filter(artifact =>
@@ -94,7 +92,6 @@ const ResearcherArtifacts = () => {
       );
     }
 
-    // Apply tag filter
     if (selectedTagIds.length > 0) {
       filtered = filtered.filter(artifact => {
         const artifactTagIds = artifact.tags?.map(t => t.id) || [];
@@ -128,12 +125,12 @@ const ResearcherArtifacts = () => {
   const hasActiveFilters = searchTerm || selectedTagIds.length > 0;
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
+    <Container maxWidth="xl">
       <Box sx={{ mb: 4 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
           <Box>
             <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-              <FolderIcon />
+              <FolderIcon fontSize="inherit" />
               Artifacts
             </Typography>
             <Typography variant="body1" color="text.secondary">
@@ -152,7 +149,6 @@ const ResearcherArtifacts = () => {
         </Stack>
       </Box>
 
-      {/* Search and Filter Bar */}
       <Paper sx={{ p: 2, mb: 3 }}>
         <Grid container spacing={2} alignItems="center">
           <Grid item xs={12} md={8}>
@@ -232,7 +228,6 @@ const ResearcherArtifacts = () => {
         </Grid>
       </Paper>
 
-      {/* Results Summary */}
       <Box sx={{ mb: 2 }}>
         <Typography variant="body2" color="text.secondary">
           Showing <strong>{filteredArtifacts.length}</strong> of <strong>{totalArtifacts}</strong> artifacts
@@ -240,7 +235,6 @@ const ResearcherArtifacts = () => {
         </Typography>
       </Box>
 
-      {/* Artifacts List */}
       {loadingArtifacts ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', my: 3 }}>
           <CircularProgress />
