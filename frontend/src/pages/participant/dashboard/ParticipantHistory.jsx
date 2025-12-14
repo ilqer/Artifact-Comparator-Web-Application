@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Typography, Container, Grid, Card, CardContent, Chip, Stack, Divider, CircularProgress, Alert, Dialog, DialogTitle, DialogContent, DialogActions, Button, IconButton } from '@mui/material';
-import { CheckCircle, CalendarToday, Assessment, TrendingUp, Close } from '@mui/icons-material';
+import { Box, Typography, Container, Grid, Card, CardContent, Chip, Stack, Divider, CircularProgress, Alert, Dialog, DialogTitle, DialogContent, DialogActions, Button, IconButton, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
+import { CheckCircle, CalendarToday, Assessment, TrendingUp, Close, Assignment, Quiz as QuizIcon, ExpandMore, ExpandLess } from '@mui/icons-material';
 import { studyService } from '../../../services/api';
 
 const ParticipantHistory = () => {
-  const [completedStudies, setCompletedStudies] = useState([]);
+  const [historyData, setHistoryData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedStudy, setSelectedStudy] = useState(null);
   const [openModal, setOpenModal] = useState(false);
+  const [expandedStudies, setExpandedStudies] = useState({});
 
   const handleOpenSummary = (study) => {
     setSelectedStudy(study);
@@ -20,36 +21,36 @@ const ParticipantHistory = () => {
     setSelectedStudy(null);
   };
 
+  const toggleStudyExpansion = (studyId) => {
+    setExpandedStudies(prev => ({
+      ...prev,
+      [studyId]: !prev[studyId]
+    }));
+  };
+
   useEffect(() => {
-    const fetchCompletedStudies = async () => {
+    const fetchHistory = async () => {
       try {
         setLoading(true);
-        const response = await studyService.getMyCompletedStudies();
-        setCompletedStudies(response.data);
+        const response = await studyService.getParticipantHistory();
+        setHistoryData(response.data);
         setError(null);
       } catch (err) {
-        console.error('Error fetching completed studies:', err);
-        setError('Failed to load completed studies');
+        console.error('Error fetching participant history:', err);
+        setError('Failed to load history');
       } finally {
         setLoading(false);
       }
     };
-    fetchCompletedStudies();
+    fetchHistory();
   }, []);
 
-  const totalCompleted = completedStudies.length;
-
-  // Calculate statistics from completed studies
-  const totalTasks = completedStudies.reduce((sum, study) => {
-    // Assuming each study represents a task/evaluation
-    return sum + 1;
-  }, 0);
-
-  const totalEvaluations = totalTasks; // Each completed study is an evaluation
-
-  // Calculate average progress (as a proxy for score since we don't have actual scores yet)
-  const averageProgress = completedStudies.length > 0
-    ? Math.round(completedStudies.reduce((sum, study) => sum + (study.progress || 0), 0) / completedStudies.length)
+  // Calculate overall statistics
+  const totalCompleted = historyData.filter(h => h.enrollmentStatus === 'COMPLETED').length;
+  const totalTasks = historyData.reduce((sum, h) => sum + (h.totalTasksCompleted || 0), 0);
+  const totalEvaluations = historyData.reduce((sum, h) => sum + (h.totalEvaluationsCompleted || 0), 0);
+  const averageProgress = historyData.length > 0
+    ? Math.round(historyData.reduce((sum, h) => sum + (h.progress || 0), 0) / historyData.length)
     : 0;
 
   return (
@@ -86,7 +87,7 @@ const ParticipantHistory = () => {
 
       <Card elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
         <CardContent sx={{ p: 3 }}>
-          <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Completed Studies</Typography>
+          <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Study History</Typography>
           <Divider sx={{ mb: 3 }} />
           {loading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
@@ -94,79 +95,169 @@ const ParticipantHistory = () => {
             </Box>
           ) : error ? (
             <Alert severity="error">{error}</Alert>
-          ) : completedStudies.length === 0 ? (
+          ) : historyData.length === 0 ? (
             <Box sx={{ textAlign: 'center', py: 6 }}>
               <CheckCircle sx={{ fontSize: 48, color: 'text.secondary', mb: 2 }} />
-              <Typography variant="body1" color="text.secondary">No completed studies yet</Typography>
+              <Typography variant="body1" color="text.secondary">No study participation yet</Typography>
             </Box>
           ) : (
             <Stack spacing={3}>
-              {completedStudies.map(study => (
-                <Box 
-                  key={study.id} 
-                  sx={{ 
-                    p: 3, 
-                    border: 1, 
-                    borderColor: 'divider', 
-                    borderRadius: 1,
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                    '&:hover': {
-                      boxShadow: 2,
-                      borderColor: 'primary.main'
-                    }
-                  }}
-                  onClick={() => handleOpenSummary(study)}
-                >
-                  <Stack direction="row" justifyContent="space-between" alignItems="start" mb={2}>
-                    <Box>
-                      <Stack direction="row" spacing={1} alignItems="center" mb={1}>
-                        <Typography variant="h6" fontWeight={600}>{study.studyTitle}</Typography>
-                        <Chip label="Completed" size="small" color="success" icon={<CheckCircle />} />
-                      </Stack>
-                      <Typography variant="body2" color="text.secondary">{study.studyDescription || 'No description'}</Typography>
-                    </Box>
-                  </Stack>
-
-                  <Grid container spacing={2} sx={{ mt: 2, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}>
-                    <Grid item xs={6} md={4}>
-                      <Typography variant="body2" color="text.secondary">Progress</Typography>
-                      <Typography variant="body1" fontWeight={600}>{study.progress}%</Typography>
-                    </Grid>
-                    <Grid item xs={6} md={4}>
-                      <Typography variant="body2" color="text.secondary">Status</Typography>
-                      <Typography variant="body1" fontWeight={600}>{study.status}</Typography>
-                    </Grid>
-                    <Grid item xs={6} md={4}>
-                      <Typography variant="body2" color="text.secondary">Duration</Typography>
-                      <Typography variant="body1" fontWeight={600}>
-                        {study.completedAt && study.enrolledAt ? 
-                          Math.ceil((new Date(study.completedAt) - new Date(study.enrolledAt)) / (1000 * 60 * 60 * 24)) : 0} days
-                      </Typography>
-                    </Grid>
-                  </Grid>
-
-                  <Stack direction="row" spacing={2} sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: 'divider' }}>
-                    <Stack direction="row" spacing={0.5} alignItems="center">
-                      <CalendarToday sx={{ fontSize: 16, color: 'text.secondary' }} />
-                      <Typography variant="caption" color="text.secondary">
-                        Enrolled: {study.enrolledAt ? new Date(study.enrolledAt).toLocaleDateString() : 'N/A'}
-                      </Typography>
-                    </Stack>
-                    {study.completedAt && (
-                      <>
-                        <Typography variant="caption" color="text.secondary">•</Typography>
-                        <Stack direction="row" spacing={0.5} alignItems="center">
-                          <CheckCircle sx={{ fontSize: 16, color: 'text.secondary' }} />
-                          <Typography variant="caption" color="text.secondary">
-                            Completed: {new Date(study.completedAt).toLocaleDateString()}
-                          </Typography>
+              {historyData.map(study => {
+                const isExpanded = expandedStudies[study.studyId];
+                const hasCompletedTasks = study.completedTasks && study.completedTasks.length > 0;
+                
+                return (
+                  <Box 
+                    key={study.studyId} 
+                    sx={{ 
+                      p: 3, 
+                      border: 1, 
+                      borderColor: 'divider', 
+                      borderRadius: 1,
+                      transition: 'all 0.2s',
+                      '&:hover': {
+                        boxShadow: 2,
+                        borderColor: 'primary.main'
+                      }
+                    }}
+                  >
+                    <Stack direction="row" justifyContent="space-between" alignItems="start" mb={2}>
+                      <Box sx={{ flex: 1 }}>
+                        <Stack direction="row" spacing={1} alignItems="center" mb={1} flexWrap="wrap">
+                          <Typography variant="h6" fontWeight={600}>{study.studyTitle}</Typography>
+                          <Chip 
+                            label={study.enrollmentStatus === 'COMPLETED' ? 'Completed' : study.enrollmentStatus} 
+                            size="small" 
+                            color={study.enrollmentStatus === 'COMPLETED' ? 'success' : 'default'} 
+                            icon={study.enrollmentStatus === 'COMPLETED' ? <CheckCircle /> : null} 
+                          />
+                          {hasCompletedTasks && (
+                            <Chip 
+                              label={`${study.totalTasksCompleted} Tasks`} 
+                              size="small" 
+                              color="primary" 
+                              variant="outlined"
+                            />
+                          )}
                         </Stack>
-                      </>
+                        <Typography variant="body2" color="text.secondary">
+                          {study.studyDescription || 'No description'}
+                        </Typography>
+                      </Box>
+                    </Stack>
+
+                    <Grid container spacing={2} sx={{ mt: 2, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}>
+                      <Grid item xs={6} md={3}>
+                        <Typography variant="body2" color="text.secondary">Progress</Typography>
+                        <Typography variant="body1" fontWeight={600}>{study.progress || 0}%</Typography>
+                      </Grid>
+                      <Grid item xs={6} md={3}>
+                        <Typography variant="body2" color="text.secondary">Evaluations</Typography>
+                        <Typography variant="body1" fontWeight={600}>{study.totalEvaluationsCompleted || 0}</Typography>
+                      </Grid>
+                      <Grid item xs={6} md={3}>
+                        <Typography variant="body2" color="text.secondary">Quizzes</Typography>
+                        <Typography variant="body1" fontWeight={600}>{study.totalQuizzesCompleted || 0}</Typography>
+                      </Grid>
+                      <Grid item xs={6} md={3}>
+                        <Typography variant="body2" color="text.secondary">Total Tasks</Typography>
+                        <Typography variant="body1" fontWeight={600}>{study.totalTasksCompleted || 0}</Typography>
+                      </Grid>
+                    </Grid>
+
+                    <Stack direction="row" spacing={2} sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: 'divider' }} alignItems="center">
+                      <Stack direction="row" spacing={0.5} alignItems="center" flex={1}>
+                        <CalendarToday sx={{ fontSize: 16, color: 'text.secondary' }} />
+                        <Typography variant="caption" color="text.secondary">
+                          Enrolled: {study.enrolledAt ? new Date(study.enrolledAt).toLocaleDateString() : 'N/A'}
+                        </Typography>
+                      </Stack>
+                      {study.completedAt && (
+                        <>
+                          <Typography variant="caption" color="text.secondary">•</Typography>
+                          <Stack direction="row" spacing={0.5} alignItems="center" flex={1}>
+                            <CheckCircle sx={{ fontSize: 16, color: 'text.secondary' }} />
+                            <Typography variant="caption" color="text.secondary">
+                              Completed: {new Date(study.completedAt).toLocaleDateString()}
+                            </Typography>
+                          </Stack>
+                        </>
+                      )}
+                      
+                      {hasCompletedTasks && (
+                        <Button
+                          size="small"
+                          onClick={() => toggleStudyExpansion(study.studyId)}
+                          endIcon={isExpanded ? <ExpandLess /> : <ExpandMore />}
+                        >
+                          {isExpanded ? 'Hide' : 'View'} Tasks
+                        </Button>
+                      )}
+                    </Stack>
+
+                    {/* Completed Tasks List */}
+                    {hasCompletedTasks && isExpanded && (
+                      <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: 'divider' }}>
+                        <Typography variant="subtitle2" fontWeight={600} mb={2}>
+                          Completed Tasks ({study.completedTasks.length})
+                        </Typography>
+                        <List dense>
+                          {study.completedTasks.map((task, idx) => (
+                            <ListItem 
+                              key={idx}
+                              sx={{ 
+                                mb: 1, 
+                                bgcolor: 'background.paper',
+                                border: 1,
+                                borderColor: 'divider',
+                                borderRadius: 1
+                              }}
+                            >
+                              <ListItemIcon>
+                                {task.taskType === 'EVALUATION' ? (
+                                  <Assessment color="primary" />
+                                ) : (
+                                  <QuizIcon color="secondary" />
+                                )}
+                              </ListItemIcon>
+                              <ListItemText
+                                primary={
+                                  <Stack direction="row" spacing={1} alignItems="center">
+                                    <Typography variant="body2" fontWeight={500}>
+                                      {task.taskTitle}
+                                    </Typography>
+                                    <Chip 
+                                      label={task.taskType} 
+                                      size="small" 
+                                      color={task.taskType === 'EVALUATION' ? 'primary' : 'secondary'}
+                                      sx={{ height: 20 }}
+                                    />
+                                    {task.score != null && (
+                                      <Chip 
+                                        label={`Score: ${task.score}`} 
+                                        size="small" 
+                                        color="success"
+                                        variant="outlined"
+                                        sx={{ height: 20 }}
+                                      />
+                                    )}
+                                  </Stack>
+                                }
+                                secondary={
+                                  <Typography variant="caption" color="text.secondary">
+                                    Completed: {task.completedAt ? new Date(task.completedAt).toLocaleString() : 'N/A'}
+                                    {' • Status: '}{task.status || 'UNKNOWN'}
+                                  </Typography>
+                                }
+                              />
+                            </ListItem>
+                          ))}
+                        </List>
+                      </Box>
                     )}
-                  </Stack>
-                </Box>
-              ))}
+                  </Box>
+                );
+              })}
             </Stack>
           )}
         </CardContent>

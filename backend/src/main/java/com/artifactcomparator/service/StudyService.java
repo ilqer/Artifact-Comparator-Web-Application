@@ -6,9 +6,11 @@ import com.artifactcomparator.model.QuizAssignment;
 import com.artifactcomparator.model.Study.StudyStatus;
 import com.artifactcomparator.model.evaluation.EvaluationTask;
 import com.artifactcomparator.model.evaluation.ParticipantTaskAssignment;
+import com.artifactcomparator.model.evaluation.EvaluationSubmission;
 import com.artifactcomparator.repository.*;
 import com.artifactcomparator.repository.evaluation.EvaluationTaskRepository;
 import com.artifactcomparator.repository.evaluation.ParticipantTaskAssignmentRepository;
+import com.artifactcomparator.repository.evaluation.EvaluationSubmissionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
@@ -48,6 +50,8 @@ public class StudyService {
     private final EvaluationTaskRepository evaluationTaskRepository;
     private final StudyQuizRepository studyQuizRepository;
     private final QuizAssignmentRepository quizAssignmentRepository;
+    private final EvaluationSubmissionRepository evaluationSubmissionRepository;
+    private final QuizSubmissionRepository quizSubmissionRepository;
     private final NotificationService notificationService;
 
     
@@ -1284,4 +1288,109 @@ public class StudyService {
                 .lastActivityAt(lastActivity)
                 .build();
     }
+
+    @Transactional(readOnly = true)
+    public List<ParticipantHistoryDTO> getParticipantHistory() {
+        User participant = getCurrentUser();
+        
+        // Get all enrollments for this participant (not just completed)
+        List<StudyEnrollment> enrollments = enrollmentRepository.findByParticipantId(participant.getId());
+        
+        // Get all evaluation submissions by this participant
+        List<EvaluationSubmission> evaluationSubmissions = evaluationSubmissionRepository
+                .findByAssignmentParticipantId(participant.getId());
+        
+        // Get all quiz submissions by this participant
+        List<QuizSubmission> quizSubmissions = quizSubmissionRepository
+                .findByParticipantIdOrderByStartedAtDesc(participant.getId());
+        
+        // Group submissions by study
+        Map<Long, List<EvaluationSubmission>> evalsByStudy = evaluationSubmissions.stream()
+                .collect(Collectors.groupingBy(s -> s.getAssignment().getEvaluationTask().getStudy().getId()));
+        
+        Map<Long, List<QuizSubmission>> quizzesByStudy = quizSubmissions.stream()
+                .filter(s -> s.getQuizAssignment() != null && s.getQuizAssignment().getStudy() != null)
+                .collect(Collectors.groupingBy(s -> s.getQuizAssignment().getStudy().getId()));
+        
+        // Build history for each study
+        List<ParticipantHistoryDTO> history = new ArrayList<>();
+        
+        for (StudyEnrollment enrollment : enrollments) {
+            Study study = enrollment.getStudy();
+            Long studyId = study.getId();
+            
+            List<ParticipantHistoryDTO.CompletedTaskDTO> completedTasks = new ArrayList<>();
+            
+            // Add evaluation tasks
+            List<EvaluationSubmission> studyEvals = evalsByStudy.getOrDefault(studyId, List.of());
+            for (EvaluationSubmission submission : studyEvals) {
+                if (submission.getSubmittedAt() != null) {
+                    completedTasks.add(ParticipantHistoryDTO.CompletedTaskDTO.builder()
+                            .taskId(submission.getAssignment().getEvaluationTask().getId())
+                            .taskType("EVALUATION")
+                            .taskTitle(submission.getAssignment().getEvaluationTask().getTitle())
+                            .completedAt(submission.getSubmittedAt())
+                            .score(null) // EvaluationSubmission doesn't have a simple totalScore field
+                            .status(submission.getReviewerStatus() != null ? submission.getReviewerStatus().name() : "SUBMITTED")
+                            .build());
+                }
+            }
+            
+            // Add quiz tasks
+            List<QuizSubmission> studyQuizzes = quizzesByStudy.getOrDefault(studyId, List.of());
+            for (QuizSubmission submission : studyQuizzes) {
+                if (submission.getSubmittedAt() != null) {
+                    String quizTitle = submission.getQuestionnaire() != null 
+                            ? submission.getQuestionnaire().getTitle() 
+                            : "Quiz";
+                    completedTasks.add(ParticipantHistoryDTO.CompletedTaskDTO.builder()
+                            .taskId(submission.getId())
+                            .taskType("QUIZ")
+                            .taskTitle(quizTitle)
+                            .completedAt(submission.getSubmittedAt())
+                            .score(submission.getFinalScore() != null ? submission.getFinalScore().intValue() : null)
+                            .status(submission.getStatus() != null ? submission.getStatus().name() : "UNKNOWN")
+                            .build());
+                }
+            }
+            
+            // Sort tasks by completion date
+            completedTasks.sort(Comparator.comparing(ParticipantHistoryDTO.CompletedTaskDTO::getCompletedAt,
+                    Comparator.nullsLast(Comparator.naturalOrder())).reversed());
+            
+            int totalEvals = (int) completedTasks.stream().filter(t -> "EVALUATION".equals(t.getTaskType())).count();
+            int totalQuizzes = (int) completedTasks.stream().filter(t -> "QUIZ".equals(t.getTaskType())).count();
+            
+            // Calculate progress based on completed tasks vs total available tasks
+            int totalAvailableTasks = studyEvals.size() + studyQuizzes.size();
+            int progress = totalAvailableTasks > 0 ? (completedTasks.size() * 100 / totalAvailableTasks) : 0;
+            
+            history.add(ParticipantHistoryDTO.builder()
+                    .studyId(studyId)
+                    .studyTitle(study.getTitle())
+                    .studyDescription(study.getDescription())
+                    .enrolledAt(enrollment.getEnrolledAt())
+                    .completedAt(enrollment.getCompletedAt())
+                    .enrollmentStatus(enrollment.getStatus().name())
+                    .progress(progress)
+                    .completedTasks(completedTasks)
+                    .totalTasksCompleted(completedTasks.size())
+                    .totalEvaluationsCompleted(totalEvals)
+                    .totalQuizzesCompleted(totalQuizzes)
+                    .build());
+        }
+        
+        // Sort by most recent activity
+        history.sort((a, b) -> {
+            LocalDateTime aTime = a.getCompletedAt() != null ? a.getCompletedAt() : a.getEnrolledAt();
+            LocalDateTime bTime = b.getCompletedAt() != null ? b.getCompletedAt() : b.getEnrolledAt();
+            if (aTime == null && bTime == null) return 0;
+            if (aTime == null) return 1;
+            if (bTime == null) return -1;
+            return bTime.compareTo(aTime);
+        });
+        
+        return history;
+    }
 }
+

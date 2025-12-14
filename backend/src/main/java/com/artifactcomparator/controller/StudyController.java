@@ -92,6 +92,12 @@ public class StudyController {
         return ResponseEntity.ok(studies);
     }
     
+    @GetMapping("/participant-history")
+    public ResponseEntity<List<com.artifactcomparator.dto.ParticipantHistoryDTO>> getParticipantHistory() {
+        List<com.artifactcomparator.dto.ParticipantHistoryDTO> history = studyService.getParticipantHistory();
+        return ResponseEntity.ok(history);
+    }
+    
     @GetMapping("/status/{status}")
     public ResponseEntity<List<StudyResponseDTO>> getStudiesByStatus(@PathVariable String status) {
         try {
