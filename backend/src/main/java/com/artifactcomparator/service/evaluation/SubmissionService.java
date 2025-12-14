@@ -1421,34 +1421,80 @@ public class SubmissionService {
             ? request.getAnswers()
             : Collections.emptyMap();
 
+        // Check if this is a side-by-side layout mode task
+        boolean isSideBySide = task.getLayoutMode() == EvaluationTask.LayoutMode.SIDE_BY_SIDE;
+        
+        // Count artifact pairs for side-by-side mode
+        int pairCount = 0;
+        if (isSideBySide && task.getArtifacts() != null) {
+            pairCount = (task.getArtifacts().size() + 1) / 2; // Round up for odd numbers
+        }
+
         for (EvaluationCriterionDefinition criterion : task.getCriteria()) {
-            Object value = answers.get(criterion.getId());
-            if (criterion.isRequired()) {
+            if (isSideBySide && pairCount > 0) {
+                // For side-by-side mode, check each pair
+                boolean foundAnyAnswer = false;
+                for (int i = 0; i < pairCount; i++) {
+                    String pairKey = "pair_" + i + "_" + criterion.getId();
+                    Object value = answers.get(pairKey);
+                    
+                    if (value != null) {
+                        foundAnyAnswer = true;
+                        // Validate the value
+                        if (value instanceof String str && str.isBlank()) {
+                            if (criterion.isRequired()) {
+                                result.addError("Required field not filled for pair " + (i + 1) + ": " + criterion.getName());
+                            }
+                        } else if (value instanceof Iterable<?> iterable && !iterable.iterator().hasNext()) {
+                            if (criterion.isRequired()) {
+                                result.addError("Required field not filled for pair " + (i + 1) + ": " + criterion.getName());
+                            }
+                        } else {
+                            // Validate rating range if applicable
+                            if ("rating".equalsIgnoreCase(criterion.getType()) && value instanceof Number number) {
+                                double numericValue = number.doubleValue();
+                                if (criterion.getScaleMin() != null && numericValue < criterion.getScaleMin()) {
+                                    result.addError(criterion.getName() + " (pair " + (i + 1) + ") must be >= " + criterion.getScaleMin());
+                                }
+                                if (criterion.getScaleMax() != null && numericValue > criterion.getScaleMax()) {
+                                    result.addError(criterion.getName() + " (pair " + (i + 1) + ") must be <= " + criterion.getScaleMax());
+                                }
+                            }
+                        }
+                    } else if (criterion.isRequired()) {
+                        result.addError("Required field not filled for pair " + (i + 1) + ": " + criterion.getName());
+                    }
+                }
+            } else {
+                // Normal mode - check direct criterion ID
+                Object value = answers.get(criterion.getId());
+                if (criterion.isRequired()) {
+                    if (value == null) {
+                        result.addError("Required field not filled: " + criterion.getName());
+                        continue;
+                    }
+                    if (value instanceof String str && str.isBlank()) {
+                        result.addError("Required field not filled: " + criterion.getName());
+                        continue;
+                    }
+                    if (value instanceof Iterable<?> iterable && !iterable.iterator().hasNext()) {
+                        result.addError("Required field not filled: " + criterion.getName());
+                        continue;
+                    }
+                }
+
                 if (value == null) {
-                    result.addError("Required field not filled: " + criterion.getName());
                     continue;
                 }
-                if (value instanceof String str && str.isBlank()) {
-                    result.addError("Required field not filled: " + criterion.getName());
-                    continue;
-                }
-                if (value instanceof Iterable<?> iterable && !iterable.iterator().hasNext()) {
-                    result.addError("Required field not filled: " + criterion.getName());
-                    continue;
-                }
-            }
 
-            if (value == null) {
-                continue;
-            }
-
-            if ("rating".equalsIgnoreCase(criterion.getType()) && value instanceof Number number) {
-                double numericValue = number.doubleValue();
-                if (criterion.getScaleMin() != null && numericValue < criterion.getScaleMin()) {
-                    result.addError(criterion.getName() + " must be >= " + criterion.getScaleMin());
-                }
-                if (criterion.getScaleMax() != null && numericValue > criterion.getScaleMax()) {
-                    result.addError(criterion.getName() + " must be <= " + criterion.getScaleMax());
+                if ("rating".equalsIgnoreCase(criterion.getType()) && value instanceof Number number) {
+                    double numericValue = number.doubleValue();
+                    if (criterion.getScaleMin() != null && numericValue < criterion.getScaleMin()) {
+                        result.addError(criterion.getName() + " must be >= " + criterion.getScaleMin());
+                    }
+                    if (criterion.getScaleMax() != null && numericValue > criterion.getScaleMax()) {
+                        result.addError(criterion.getName() + " must be <= " + criterion.getScaleMax());
+                    }
                 }
             }
         }

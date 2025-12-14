@@ -1361,8 +1361,357 @@ function DynamicEvaluationTaskView({
     }
   };
 
+  // For SIDE_BY_SIDE mode, group artifacts into pairs
+  const artifactPairs = useMemo(() => {
+    if (layoutMode !== 'SIDE_BY_SIDE') {
+      return [];
+    }
+    const pairs = [];
+    for (let i = 0; i < viewerArtifacts.length; i += 2) {
+      if (i + 1 < viewerArtifacts.length) {
+        pairs.push([viewerArtifacts[i], viewerArtifacts[i + 1]]);
+      } else {
+        // If odd number, last artifact is alone
+        pairs.push([viewerArtifacts[i]]);
+      }
+    }
+    return pairs;
+  }, [viewerArtifacts, layoutMode]);
+
+  const [currentPairIndex, setCurrentPairIndex] = useState(0);
+  const isSideBySideMode = layoutMode === 'SIDE_BY_SIDE' && artifactPairs.length > 0;
+  const currentPair = isSideBySideMode ? artifactPairs[currentPairIndex] : null;
+  const currentPairArtifacts = useMemo(() => {
+    if (isSideBySideMode && currentPair) {
+      return currentPair.map((artifact) => ({
+        ...artifact,
+        id: artifact.artifactId || artifact.id
+      }));
+    }
+    return annotationArtifacts;
+  }, [isSideBySideMode, currentPair, annotationArtifacts]);
+
+  // For side-by-side mode, answers are stored per pair
+  const getPairAnswerKey = (criterionId) => {
+    if (!isSideBySideMode) return String(criterionId);
+    return `pair_${currentPairIndex}_${String(criterionId)}`;
+  };
+
+  const handlePairAnswerChange = (criterionId, value) => {
+    const key = getPairAnswerKey(criterionId);
+    handleChange(key, value);
+  };
+
+  const getPairAnswer = (criterionId) => {
+    const key = getPairAnswerKey(criterionId);
+    return answers[key];
+  };
+
+  const validateCurrentPair = () => {
+    const nextErrors = {};
+    criteria.forEach((criterion) => {
+      if (!criterion.required) return;
+      const value = getPairAnswer(criterion.id);
+      if (value === undefined || value === null || value === '') {
+        nextErrors[criterion.id] = 'Required';
+      }
+      if (Array.isArray(value) && value.length === 0) {
+        nextErrors[criterion.id] = 'Required';
+      }
+    });
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleNextPair = () => {
+    if (!validateCurrentPair()) {
+      return;
+    }
+    if (currentPairIndex < artifactPairs.length - 1) {
+      setCurrentPairIndex(currentPairIndex + 1);
+      setErrors({});
+    }
+  };
+
+  const handlePreviousPair = () => {
+    if (currentPairIndex > 0) {
+      setCurrentPairIndex(currentPairIndex - 1);
+      setErrors({});
+    }
+  };
+
+  const handleFinalSubmit = async () => {
+    if (!validateCurrentPair()) return;
+    
+    try {
+      setSubmitting(true);
+      setMessage('');
+      // answers already contains all pair answers in pair_X_Y format
+      await evaluationService.submitEvaluation(assignmentId, {
+        timeSpentSeconds: timeSpent,
+        answers: answers,
+        annotations: annotationsState
+      });
+      onAnswersChange(answers);
+      setMessage('Evaluation submitted successfully.');
+      navigate('/participant/evaluation-tasks', { replace: true });
+      return;
+    } catch (err) {
+      console.error('Failed to submit evaluation', err);
+      const errorMessage = err.response?.data?.message || err.response?.data?.errors?.join(', ') || 'Unable to submit evaluation.';
+      setMessage(errorMessage);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const renderFieldForPair = (criterion) => {
+    const value = getPairAnswer(criterion.id);
+    const disabled = submitting || isSubmitted;
+    switch (criterion.type) {
+      case 'rating':
+        return (
+          <Box sx={{ px: 2 }}>
+            <Slider
+              min={criterion.scaleMin ?? 1}
+              max={criterion.scaleMax ?? 5}
+              value={typeof value === 'number' ? value : criterion.scaleMin ?? 1}
+              onChange={(_, newValue) => handlePairAnswerChange(criterion.id, newValue)}
+              valueLabelDisplay="auto"
+              disabled={disabled}
+            />
+          </Box>
+        );
+      case 'single-choice':
+        return (
+          <RadioGroup value={value ?? ''} onChange={(e) => handlePairAnswerChange(criterion.id, e.target.value)}>
+            {(criterion.options || []).map((option) => (
+              <FormControlLabel
+                key={option}
+                value={option}
+                control={<Radio />}
+                label={option}
+                disabled={disabled}
+              />
+            ))}
+          </RadioGroup>
+        );
+      case 'multi-choice':
+        return (
+          <Stack spacing={1}>
+            {(criterion.options || []).map((option) => {
+              const selected = Array.isArray(value) ? value : [];
+              return (
+                <FormControlLabel
+                  key={option}
+                  control={
+                    <Checkbox
+                      checked={selected.includes(option)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          handlePairAnswerChange(criterion.id, [...selected, option]);
+                        } else {
+                          handlePairAnswerChange(criterion.id, selected.filter((item) => item !== option));
+                        }
+                      }}
+                      disabled={disabled}
+                    />
+                  }
+                  label={option}
+                />
+              );
+            })}
+          </Stack>
+        );
+      case 'yes-no':
+        return (
+          <Stack direction="row" spacing={2}>
+            {['Yes', 'No'].map((option) => (
+              <Button
+                key={option}
+                variant={value === option ? 'contained' : 'outlined'}
+                onClick={() => handlePairAnswerChange(criterion.id, option)}
+                disabled={disabled}
+              >
+                {option}
+              </Button>
+            ))}
+          </Stack>
+        );
+      default:
+        return (
+          <TextField
+            fullWidth
+            multiline
+            minRows={criterion.type === 'text' ? 3 : 1}
+            value={value ?? ''}
+            onChange={(e) => handlePairAnswerChange(criterion.id, e.target.value)}
+            placeholder={criterion.placeholder}
+            disabled={disabled}
+          />
+        );
+    }
+  };
+
   const columnWidth = layoutMode === 'THREE_WAY' ? 4 : layoutMode === 'SIDE_BY_SIDE' ? 6 : 12;
 
+  // Render side-by-side pair view
+  if (isSideBySideMode && currentPair) {
+    return (
+      <Container maxWidth="xl" sx={{ py: 4 }}>
+        <Stack spacing={3}>
+          <Box>
+            <Typography variant="h4" fontWeight={700}>
+              {taskData?.task?.title || 'Evaluation Task'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {taskData?.task?.instructions}
+            </Typography>
+            <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+              {allowHighlight && <Chip label="Highlight" size="small" />}
+              {allowAnnotation && <Chip label="Annotation" size="small" />}
+              {allowTagging && <Chip label="Tagging" size="small" />}
+              {blindedMode && <Chip label="Blinded" size="small" />}
+            </Stack>
+            <Box sx={{ mt: 2 }}>
+              <Chip 
+                label={`Pair ${currentPairIndex + 1} of ${artifactPairs.length}`}
+                color="primary"
+                size="medium"
+              />
+            </Box>
+          </Box>
+
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Compare These Two Artifacts
+            </Typography>
+            <Grid container spacing={3}>
+              {currentPair.map((artifact, idx) => (
+                <Grid item xs={12} md={6} key={(artifact.artifactId || '') + artifact.displayName + idx}>
+                  <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
+                    <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
+                      Artifact {idx === 0 ? 'A' : 'B'}
+                    </Typography>
+                    <ArtifactCard
+                      artifact={artifact}
+                      annotations={annotationsState.filter(a => 
+                        a.artifactId === artifact.artifactId || a.artifactId === artifact.id
+                      )}
+                      allowHighlight={allowHighlight}
+                      allowAnnotation={allowAnnotation}
+                      allowTagging={allowTagging}
+                      readOnly={isSubmitted}
+                      onStartHighlight={() => {}}
+                      onFinishHighlight={handleFinishHighlight}
+                      onDeleteAnnotation={handleDeleteAnnotation}
+                      onUpdateAnnotation={(annotation) => !isSubmitted && setEditorState({ open: true, annotation })}
+                      onTagAnnotation={handleTagUpdate}
+                    />
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </Paper>
+
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Evaluation Criteria for This Pair
+            </Typography>
+            <Stack spacing={2}>
+              {criteria.map((criterion) => (
+                <Box key={criterion.id}>
+                  <Typography fontWeight={600}>{criterion.name || 'Untitled Criterion'}</Typography>
+                  {criterion.description && (
+                    <Typography variant="body2" color="text.secondary">
+                      {criterion.description}
+                    </Typography>
+                  )}
+                  {renderFieldForPair(criterion)}
+                  {errors[criterion.id] && (
+                    <Typography variant="caption" color="error">
+                      {errors[criterion.id]}
+                    </Typography>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+
+          {showAnnotationSection && (
+            <Paper variant="outlined" sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ mb: 2 }}>
+                Annotations for This Pair
+              </Typography>
+              <AnnotationPanel
+                annotations={annotationsState.filter(a => 
+                  currentPairArtifacts.some(art => art.id === a.artifactId)
+                )}
+                artifacts={currentPairArtifacts}
+                onDelete={isSubmitted ? undefined : handleDeleteAnnotation}
+                onEdit={isSubmitted ? undefined : (annotation) => setEditorState({ open: true, annotation })}
+                onCreate={isSubmitted ? undefined : handleCreateFromPanel}
+                readOnly={isSubmitted}
+                allowTagging={allowTagging}
+              />
+            </Paper>
+          )}
+
+          {message && (
+            <Alert severity={message.includes('successfully') ? 'success' : 'error'}>
+              {message}
+            </Alert>
+          )}
+
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Stack direction="row" spacing={2}>
+              <Button
+                variant="outlined"
+                onClick={handlePreviousPair}
+                disabled={currentPairIndex === 0 || submitting || isSubmitted}
+              >
+                Previous Pair
+              </Button>
+              <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center' }}>
+                Time Spent: {Math.floor(timeSpent / 60)}m {timeSpent % 60}s
+              </Typography>
+            </Stack>
+            <Stack direction="row" spacing={2}>
+              {currentPairIndex < artifactPairs.length - 1 ? (
+                <Button
+                  variant="contained"
+                  onClick={handleNextPair}
+                  disabled={submitting || isSubmitted}
+                >
+                  Next Pair
+                </Button>
+              ) : (
+                <Button
+                  variant="contained"
+                  color="success"
+                  onClick={handleFinalSubmit}
+                  disabled={submitting || isSubmitted}
+                >
+                  {isSubmitted ? 'Submitted' : 'Submit Evaluation'}
+                </Button>
+              )}
+            </Stack>
+          </Stack>
+        </Stack>
+
+        <AnnotationEditorDialog
+          open={editorState.open}
+          annotation={editorState.annotation}
+          artifacts={currentPairArtifacts}
+          allowTagging={allowTagging}
+          onCancel={() => setEditorState({ open: false, annotation: null })}
+          onSave={handleSaveAnnotation}
+        />
+      </Container>
+    );
+  }
+
+  // Render normal view (non-side-by-side)
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stack spacing={3}>
