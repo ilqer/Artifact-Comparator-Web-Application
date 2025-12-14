@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Container, Typography, Paper, IconButton, Button, Alert, CircularProgress,
-  Chip, Grid, Divider, Card, CardContent, AppBar, Toolbar, CssBaseline
+  Chip, Grid, Divider, Card, CardContent, AppBar, Toolbar, CssBaseline,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Stack
 } from '@mui/material';
-import { ArrowBack, People, Edit, Delete, Assessment } from '@mui/icons-material';
-import { researcherEvaluationService } from '../../services/api';
+import { ArrowBack, People, Edit, Delete, Assessment, InsertDriveFile, Visibility } from '@mui/icons-material';
+import { researcherEvaluationService, artifactService } from '../../services/api';
 import AppTheme from '../../shared-theme/AppTheme';
 import ColorModeSelect from '../../shared-theme/ColorModeSelect';
 
@@ -15,6 +16,8 @@ const EvaluationTaskDetail = () => {
   const [task, setTask] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [artifacts, setArtifacts] = useState([]);
+  const [loadingArtifacts, setLoadingArtifacts] = useState(false);
 
   useEffect(() => {
     loadTask();
@@ -26,12 +29,52 @@ const EvaluationTaskDetail = () => {
       setError('');
       const response = await researcherEvaluationService.getTask(id);
       setTask(response.data);
+      
+      // Load artifact details if artifacts exist
+      if (response.data.artifacts && response.data.artifacts.length > 0) {
+        loadArtifactDetails(response.data.artifacts);
+      }
     } catch (err) {
       console.error('Error loading task:', err);
       setError('Failed to load task details. Please try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadArtifactDetails = async (artifactReferences) => {
+    try {
+      setLoadingArtifacts(true);
+      const artifactDetails = await Promise.all(
+        artifactReferences.map(async (ref) => {
+          try {
+            if (ref.artifactId) {
+              const artifactRes = await artifactService.getArtifactById(ref.artifactId);
+              return {
+                ...ref,
+                artifactDetails: artifactRes.data
+              };
+            }
+            return ref;
+          } catch (err) {
+            console.error(`Error loading artifact ${ref.artifactId}:`, err);
+            return ref; // Return reference even if details fail to load
+          }
+        })
+      );
+      setArtifacts(artifactDetails);
+    } catch (err) {
+      console.error('Error loading artifact details:', err);
+    } finally {
+      setLoadingArtifacts(false);
+    }
+  };
+
+  const formatFileSize = (bytes) => {
+    if (!bytes) return 'N/A';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
   };
 
   const handleDelete = async () => {
@@ -246,6 +289,103 @@ const EvaluationTaskDetail = () => {
           )}
         </Grid>
       </Paper>
+
+      {/* Artifact Details Section */}
+      {task.artifacts && task.artifacts.length > 0 && (
+        <Paper sx={{ p: 3, mt: 3 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+            <InsertDriveFile color="primary" />
+            <Typography variant="h6" fontWeight={600}>
+              Artifact Details
+            </Typography>
+            <Chip label={`${task.artifacts.length} artifact${task.artifacts.length > 1 ? 's' : ''}`} size="small" color="primary" />
+          </Box>
+          
+          {loadingArtifacts ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+              <CircularProgress size={24} />
+            </Box>
+          ) : (
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell><strong>Order</strong></TableCell>
+                    <TableCell><strong>Display Label</strong></TableCell>
+                    <TableCell><strong>Filename</strong></TableCell>
+                    <TableCell><strong>Type</strong></TableCell>
+                    <TableCell><strong>Size</strong></TableCell>
+                    <TableCell><strong>Status</strong></TableCell>
+                    <TableCell><strong>Actions</strong></TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {artifacts.map((artifact, index) => (
+                    <TableRow key={artifact.id || index} hover>
+                      <TableCell>
+                        {artifact.displayOrder !== null && artifact.displayOrder !== undefined
+                          ? artifact.displayOrder + 1
+                          : index + 1}
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" fontWeight={artifact.displayLabel ? 500 : 400}>
+                          {artifact.displayLabel || '—'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <InsertDriveFile fontSize="small" color="action" />
+                          <Typography variant="body2">
+                            {artifact.artifactDetails?.originalFilename || 'N/A'}
+                          </Typography>
+                        </Stack>
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={artifact.artifactDetails?.contentType?.split('/')[1]?.toUpperCase() || artifact.type || 'N/A'}
+                          size="small"
+                          variant="outlined"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" color="text.secondary">
+                          {formatFileSize(artifact.artifactDetails?.sizeBytes)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        {artifact.blinded ? (
+                          <Chip label="Blinded" size="small" color="warning" />
+                        ) : (
+                          <Chip label="Visible" size="small" color="success" />
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {artifact.artifactId && (
+                          <Button
+                            size="small"
+                            startIcon={<Visibility />}
+                            onClick={() => navigate(`/researcher/artifact/${artifact.artifactId}`, {
+                              state: { returnTo: `/researcher/evaluation-tasks/${id}` }
+                            })}
+                          >
+                            View
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+          
+          {artifacts.length === 0 && !loadingArtifacts && (
+            <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
+              No artifact details available
+            </Typography>
+          )}
+        </Paper>
+      )}
     </Container>
   );
 
