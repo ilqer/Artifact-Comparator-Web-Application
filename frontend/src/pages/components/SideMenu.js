@@ -55,18 +55,6 @@ export default function SideMenu({ currentTab, onTabChange, onLogout, onProfileC
         }}
       >
         <MenuContent currentTab={currentTab} onTabChange={onTabChange} onLogout={onLogout} onProfileClick={onProfileClick} />
-        {user?.role === 'ADMIN' && (
-          <Box sx={{ p: 2 }}>
-            <Button
-              component={RouterLink}
-              to="/admin"
-              variant="contained"
-              size="small"
-            >
-                Admin Panel
-            </Button>
-          </Box>
-        )}
       </Box>
       <Stack
         direction="row"

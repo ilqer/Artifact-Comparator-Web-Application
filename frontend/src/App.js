@@ -6,9 +6,7 @@ import './styles/App.css';
 import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
 import VerifyEmail from './pages/VerifyEmail';
-import AdminPanel from './pages/AdminPanel';
-import AdminResearcherRequests from './pages/AdminResearcherRequests';
-import AdminReactivationRequests from './pages/AdminReactivationRequests';
+
 import AdminUsers from './pages/AdminUsers';
 import PendingApproval from './pages/PendingApproval';
 import Rejected from './pages/Rejected';
@@ -568,30 +566,6 @@ function App() {
             />
 
             {/* ==================== ADMIN ROUTES ==================== */}
-            <Route
-              path="/admin"
-              element={
-                <PrivateRoute allowedRoles={['ADMIN']}>
-                  <AdminPanel />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/admin/researcher-requests"
-              element={
-                <PrivateRoute allowedRoles={['ADMIN']}>
-                  <AdminResearcherRequests />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/admin/reactivation-requests"
-              element={
-                <PrivateRoute allowedRoles={['ADMIN']}>
-                  <AdminReactivationRequests />
-                </PrivateRoute>
-              }
-            />
             <Route
               path="/admin/users"
               element={

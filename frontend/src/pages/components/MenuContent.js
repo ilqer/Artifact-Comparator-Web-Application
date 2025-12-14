@@ -43,9 +43,8 @@ const getRoleSpecificItems = (role) => {
         { text: 'Users', icon: <PeopleRoundedIcon />, navigate: false },
         { text: 'Studies', icon: <MonitorHeartIcon />, navigate: false },
         { text: 'Artifacts', icon: <Inventory2OutlinedIcon />, navigate: false },
-        { text: 'Researcher Requests', icon: <PersonAddIcon />, navigate: '/admin/researcher-requests' },
-        { text: 'Reactivation Requests', icon: <LockOpenIcon />, navigate: '/admin/reactivation-requests' },
-        { text: 'System Settings', icon: <SettingsRoundedIcon />, navigate: false },
+        { text: 'Researcher Requests', icon: <PersonAddIcon />, navigate: false },
+        { text: 'Reactivation Requests', icon: <LockOpenIcon />, navigate: false },
       ];
     case 'RESEARCHER':
       return [
@@ -77,8 +76,8 @@ const getRoleSpecificItems = (role) => {
 };
 
 const secondaryListItems = [
-  { text: 'Profile', icon: <AccountCircleIcon /> },
   { text: 'About', icon: <InfoRoundedIcon /> },
+  { text: 'Profile', icon: <AccountCircleIcon /> },
   { text: 'Logout', icon: <LogoutIcon /> },
 ];
 
@@ -123,7 +122,7 @@ export default function MenuContent({ currentTab, onTabChange, onLogout, onProfi
             <ListItem key={index} disablePadding sx={{ display: 'block' }}>
               <ListItemButton
                 selected={currentTab === item.text}
-                onClick={() => onTabChange(item.text)}
+                onClick={() => handleMenuClick(item)}
               >
                 <ListItemIcon>{item.icon}</ListItemIcon>
                 <ListItemText primary={item.text} />
