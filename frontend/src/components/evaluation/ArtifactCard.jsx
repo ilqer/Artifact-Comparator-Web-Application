@@ -859,7 +859,7 @@ const ArtifactCard = ({
           </Box>
         }
         title={
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#000' }}>
             {artifact.displayName || 'Artifact'}
           </Typography>
         }
