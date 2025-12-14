@@ -305,7 +305,7 @@ const EvaluationTaskParticipants = () => {
             </>
           )}
 
-          <Button variant="outlined" onClick={() => navigate('/researcher/evaluation-tasks')}>
+          <Button variant="outlined" onClick={() => task?.studyId ? navigate(`/researcher/study/${task.studyId}/evaluation-tasks`) : navigate('/researcher/evaluation-tasks')}>
             Back to All Tasks
           </Button>
         </Stack>
@@ -560,7 +560,7 @@ const EvaluationTaskParticipants = () => {
         <CssBaseline />
         <AppBar position="fixed" color="default" elevation={0}>
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => navigate(`/researcher/evaluation-tasks/${id}`)} sx={{ mr: 1 }}>
+            <IconButton edge="start" color="inherit" onClick={() => task?.studyId ? navigate(`/researcher/study/${task.studyId}/evaluation-tasks`) : navigate('/researcher/evaluation-tasks')} sx={{ mr: 1 }}>
               <ArrowBack />
             </IconButton>
             <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
