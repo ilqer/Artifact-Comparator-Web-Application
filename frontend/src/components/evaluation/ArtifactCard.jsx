@@ -252,7 +252,7 @@ const ArtifactCard = ({
           
           const response = await axios.get(fullUrl, {
             responseType: 'blob',
-            headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+            headers: { Authorization: `Bearer ${sessionStorage.getItem('token')}` }
           });
           if (cancelled) return;
           blob = response.data;
@@ -802,7 +802,7 @@ const ArtifactCard = ({
           
         const res = await axios.get(fullUrl, {
           responseType: 'blob',
-          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+          headers: { Authorization: `Bearer ${sessionStorage.getItem('token')}` }
         });
         blob = res.data;
       } else {
