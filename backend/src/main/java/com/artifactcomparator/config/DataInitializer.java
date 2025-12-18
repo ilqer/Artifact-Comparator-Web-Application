@@ -91,6 +91,57 @@ public class DataInitializer implements CommandLineRunner {
             logger.info("ℹ️ Participant user 'par' already exists. Skipping creation.");
             logger.info("ℹ️ Admin user 'admin' already exists. Skipping creation.");
         }
+
+        // Create additional researcher users (res2-res5)
+        for (int i = 2; i <= 5; i++) {
+            String username = "res" + i;
+            if (!userRepository.existsByUsername(username)) {
+                User researcher = new User();
+                researcher.setUsername(username);
+                researcher.setEmail(username + "@researcher.com");
+                researcher.setPassword(passwordEncoder.encode(username + "123"));
+                researcher.setFullName("Researcher " + i);
+                researcher.setRole(User.Role.RESEARCHER);
+                researcher.setActive(true);
+                researcher.setEmailVerified(true);
+                userRepository.save(researcher);
+                logger.info("Researcher user created - Username: {}, Password: {}123", username, username);
+            }
+        }
+
+        // Create additional participant users (par2-par5)
+        for (int i = 2; i <= 5; i++) {
+            String username = "par" + i;
+            if (!userRepository.existsByUsername(username)) {
+                User participant = new User();
+                participant.setUsername(username);
+                participant.setEmail(username + "@participant.com");
+                participant.setPassword(passwordEncoder.encode(username + "123"));
+                participant.setFullName("Participant " + i);
+                participant.setRole(User.Role.PARTICIPANT);
+                participant.setActive(true);
+                participant.setEmailVerified(true);
+                userRepository.save(participant);
+                logger.info("Participant user created - Username: {}, Password: {}123", username, username);
+            }
+        }
+
+        // Create additional reviewer users (rev2-rev5)
+        for (int i = 2; i <= 5; i++) {
+            String username = "rev" + i;
+            if (!userRepository.existsByUsername(username)) {
+                User reviewer = new User();
+                reviewer.setUsername(username);
+                reviewer.setEmail(username + "@reviewer.com");
+                reviewer.setPassword(passwordEncoder.encode(username + "123"));
+                reviewer.setFullName("Reviewer " + i);
+                reviewer.setRole(User.Role.REVIEWER);
+                reviewer.setActive(true);
+                reviewer.setEmailVerified(true);
+                userRepository.save(reviewer);
+                logger.info("Reviewer user created - Username: {}, Password: {}123", username, username);
+            }
+        }
     }
 }
 }
